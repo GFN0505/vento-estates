@@ -47,7 +47,12 @@ export async function tryToAppoint(contact: Member, company: Company) {
 export async function appoint(contact: Member, company: Company): Promise<string> {
   const { status, body } = await tryToAppoint(contact, company);
   expect(status).toBe(201);
-  expect(body.current.name).toBe(company.name);
+  expect(body.current).toEqual({
+    id: expect.any(String),
+    companyId: company.id,
+    name: company.name,
+    since: expect.any(String),
+  });
   return body.current.id;
 }
 

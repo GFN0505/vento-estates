@@ -181,6 +181,8 @@ export type CompanyAnswer = {
   current: {
     /** The appointment, not the company. Send it back as `currentId` with a change. */
     id: string;
+    /** The company, as in `CompanyFound`. */
+    companyId: string;
     name: string;
     /** When it was appointed. */
     since: string;

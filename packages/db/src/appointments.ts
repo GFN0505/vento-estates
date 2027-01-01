@@ -26,8 +26,8 @@ async function currentAppointment({ tx, estateId }: EstateAccess) {
 export async function getCurrentCompany(access: EstateAccess) {
   const current = await currentAppointment(access);
   if (!current) return null;
-  const { id, name, since } = current;
-  return { id, name, since: new Date(since).toISOString() };
+  const { id, companyId, name, since } = current;
+  return { id, companyId, name, since: new Date(since).toISOString() };
 }
 
 export type CodeAnswer = { id: string; name: string } | "company_not_found" | "too_many_tries";
