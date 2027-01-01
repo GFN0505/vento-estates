@@ -24,6 +24,8 @@ export function Button({
       className={`button ${look}`}
       aria-disabled={busy || undefined}
       onClick={(event) => {
+        // Safari doesn't focus a clicked button, so a dialog couldn't send focus back to it.
+        event.currentTarget.focus();
         if (busy) event.preventDefault();
         else onClick?.(event);
       }}

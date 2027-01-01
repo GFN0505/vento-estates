@@ -47,5 +47,6 @@ Know before you start:
 
 ## Not tested
 
-- Safari, Firefox, real phones, screen readers, and a real fingerprint, face or security key prompt. Passkeys were tested with software ones in Chromium.
+- Real phones, screen readers, and a real fingerprint, face or security key prompt. Passkeys were tested with software ones in Chromium.
+- The signed-in internal admin in Firefox and Safari. The estate admin's browser tests passed once in Firefox and in Safari's engine (WebKit) on 1 January 2027. CI runs them in Chromium only.
 - 1,000 homes on screen, a real SMS provider, a production proxy, and access ending at a real midnight (tested with set times instead).

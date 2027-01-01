@@ -167,6 +167,9 @@ test("opens in light mode, and keeps a choice of dark or the device's own", asyn
   await expect(page).toHaveTitle("Sign in · Vento Living");
   await expect(card).toHaveCSS("background-color", light);
 
+  // Tall enough to tap. Safari's own lists are not.
+  const list = await page.getByLabel("Appearance").boundingBox();
+  expect(list?.height).toBeGreaterThanOrEqual(44);
   await page.getByLabel("Appearance").selectOption("Dark");
   await expect(card).toHaveCSS("background-color", dark);
   await page.emulateMedia({ colorScheme: "light" });
