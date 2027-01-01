@@ -60,6 +60,33 @@ export const endOccupancyBody = z.strictObject({
 export const cancelEndBody = z.strictObject({ version });
 export const livesHereBody = z.strictObject({ version, livesHere: z.boolean() });
 
+/**
+ * `?limit=` for GET /estate/homes-to-check, from 0 to 1,000. 100 if it isn't given. 0 gives only
+ * the total.
+ */
+export const homesToCheckLimit = z
+  .string()
+  .regex(/^\d{1,4}$/, "Ask for 1,000 homes or fewer.")
+  .transform(Number)
+  .pipe(z.int().max(1_000, "Ask for 1,000 homes or fewer."))
+  .default(100);
+export const checkHomesBody = z.strictObject({
+  homes: z
+    .array(
+      z.strictObject({
+        homeId: idParam,
+        /** As it came from GET /estate/homes-to-check. */
+        seen: z.string().min(1).max(100),
+      }),
+    )
+    .min(1, "Choose at least one home.")
+    .max(50, "Check 50 homes or fewer at a time.")
+    .refine(
+      (homes) => new Set(homes.map(({ homeId }) => homeId)).size === homes.length,
+      "Choose each home once.",
+    ),
+});
+
 export const addRoleBody = z.strictObject({ role: z.enum(estateRoles), person });
 export const renamePersonBody = z.strictObject({
   fullName: name,
@@ -105,6 +132,7 @@ export type AddOccupancyBody = z.input<typeof addOccupancyBody>;
 export type EndOccupancyBody = z.input<typeof endOccupancyBody>;
 export type CancelEndBody = z.input<typeof cancelEndBody>;
 export type LivesHereBody = z.input<typeof livesHereBody>;
+export type CheckHomesBody = z.input<typeof checkHomesBody>;
 export type AddRoleBody = z.input<typeof addRoleBody>;
 export type RenamePersonBody = z.input<typeof renamePersonBody>;
 export type CheckCompanyBody = z.input<typeof checkCompanyBody>;

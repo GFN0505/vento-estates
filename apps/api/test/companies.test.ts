@@ -375,12 +375,11 @@ describe("the access review", () => {
     expect(
       (await moveIn(colleague, two, { fullName: "Real Resident", phone: testPhone() })).status,
     ).toBe(201);
-    expect((await review(contact)).homes).toEqual([]);
 
     const b = await newCompany();
     await appoint(contact, b);
-    const now = await choose(b, await newColleague(b, { fullName: "New" }), contact.estateId);
-    const { roles, homes } = await review(contact);
+    await choose(b, await newColleague(b, { fullName: "New" }), contact.estateId);
+    const { roles } = await review(contact);
     const under = (roleId: string) => roles.find(({ id }) => id === roleId)?.givenUnder;
     expect(roles).toHaveLength(5);
     expect(under(individual.roleId)).toBeNull();
@@ -392,19 +391,6 @@ describe("the access review", () => {
       phone: spare.phone,
       givenUnder: { name: a.name },
     });
-    expect(homes).toEqual([
-      {
-        id: expect.any(String),
-        personId: expect.any(String),
-        ...self,
-        homeId: one,
-        homeLabel: "House 1",
-        kind: "tenant",
-        lastDay: null,
-        company: { name: a.name },
-      },
-      expect.objectContaining({ fullName: "Spare Colleague", homeId: two, kind: "owner" }),
-    ]);
     // A home still opens the estate, as a resident only.
     expect(await opens(colleague)).toEqual([]);
 
@@ -415,15 +401,6 @@ describe("the access review", () => {
     for (const who of [guard, staff, early, individual]) {
       expect(await opens(who)).toBe("no_estate_access");
     }
-    // The new manager ends the homes.
-    for (const { id, homeId } of homes) {
-      const { version } = (await call("GET", `/estate/homes/${homeId}`, now)).body.home;
-      const path = `/estate/homes/${homeId}/occupancies/${id}/end`;
-      const ended = await call("POST", path, { ...now, body: { version, lastDay: null } });
-      expect(ended.status).toBe(200);
-    }
-    expect((await review(contact)).homes).toEqual([]);
-    expect(await opens(colleague)).toBe("no_estate_access");
   });
 
   test("lists the contact's own manager role, but never their contact role", async () => {

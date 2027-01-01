@@ -34,6 +34,8 @@ export type AuditEvent =
       targetId: string;
       details: OccupancyDetails & { livesHere: boolean; household: number };
     }
+  /** The links that were checked, for our own records. Screens don't get them. */
+  | { action: "home.checked"; targetId: string; details: { occupancyIds: string[] } }
   // From the owner contact.
   | { action: "company.appointed" | "company.ended"; targetId: string; details: CompanyDetails }
   | {
@@ -59,6 +61,7 @@ export type AuditDetails = Partial<
     TrialDetails &
     CompanyDetails & {
       previousCompanyId: string;
+      occupancyIds: string[];
       count: number;
       lastDay: LagosDate;
       household: number;
@@ -131,7 +134,8 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
 
   const entries = page.map((row) => {
     const { id, createdAt, action, actorId, personId, homeId, details } = row;
-    const { personId: _person, homeId: _home, companyId, previousCompanyId, ...rest } = details;
+    const { companyId, previousCompanyId, ...others } = details;
+    const { personId: _person, homeId: _home, occupancyIds: _links, ...rest } = others;
     const companyName = nameOf(companyId);
     return {
       id,

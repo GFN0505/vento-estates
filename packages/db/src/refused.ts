@@ -14,6 +14,8 @@ type Refusals = {
   ends_with_main: undefined;
   move_out_pending: undefined;
   only_owners_live_elsewhere: undefined;
+  check_one_by_one: undefined;
+  own_home: undefined;
   already_has_role: undefined;
   already_appointed: undefined;
   already_in_company: undefined;
@@ -46,6 +48,7 @@ const byConstraint = {
   occupancies_ended: "changed",
   occupancies_under_who_lives_here: "changed",
   occupancies_under_same_home: "not_found",
+  occupancies_not_own_check: "own_home",
   homes_archived: "changed",
   homes_archive_when_empty: "home_occupied",
   // A role given and ended at the same moment by two people.

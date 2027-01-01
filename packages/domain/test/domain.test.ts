@@ -52,11 +52,13 @@ describe("permissions", () => {
   });
 
   test("only the manager changes homes, and only the contact, manager and committee see them", () => {
-    const having = (permission: "homes.view" | "homes.edit" | "homes.phones" | "people.edit") =>
-      estateRoles.filter((role) => can([role], permission));
+    const having = (
+      permission: "homes.view" | "homes.edit" | "homes.phones" | "homes.check" | "people.edit",
+    ) => estateRoles.filter((role) => can([role], permission));
     expect(having("homes.view")).toEqual(["principal", "manager", "committee"]);
     expect(having("homes.edit")).toEqual(["manager"]);
     expect(having("homes.phones")).toEqual(["principal", "manager"]);
+    expect(having("homes.check")).toEqual(["principal", "manager"]);
     expect(having("people.edit")).toEqual(["principal", "manager"]);
   });
 

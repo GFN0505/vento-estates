@@ -140,7 +140,7 @@ describe("one person in many places", () => {
     ]);
   });
 
-  test("a resident chosen and then dropped by the company keeps the home, and is in the review", async () => {
+  test("a resident chosen and then dropped by the company keeps the home", async () => {
     const { contact, company, colleague } = await runByCompany();
     const person = await newColleague(company);
     await moveIn(colleague, "House 1", { fullName: person.fullName, phone: person.phone });
@@ -148,14 +148,9 @@ describe("one person in many places", () => {
     expect(await opens(resident)).toEqual([]);
     const { accessId } = await choose(company, person, contact.estateId);
     expect(await opens(resident)).toEqual(["manager"]);
-    expect((await review(contact)).homes).toEqual([]);
     expect((await endAccess(company, company, accessId)).status).toBe(204);
     expect(await opens(resident)).toEqual([]);
     expect(errorOf(await call("GET", "/estate/homes", resident))).toEqual([403, "not_allowed"]);
-    // The same company is still here, and the review names it.
-    expect((await review(contact)).homes).toMatchObject([
-      { phone: person.phone, company: { name: company.name } },
-    ]);
   });
 
   test("the review names the company of the time, also after gaps and a renewed appointment", async () => {
@@ -176,39 +171,6 @@ describe("one person in many places", () => {
       const role = roles.find(({ id }) => id === roleId);
       expect(role?.givenUnder).toEqual(company && { name: company.name });
     }
-  });
-});
-
-describe("a former manager who still has a home", () => {
-  test("is in the review, with no company if they never came from one", async () => {
-    const contact = await newEstate();
-    const manager = await addPerson(contact, "manager");
-    const person = { fullName: "A manager", phone: manager.phone };
-    await moveIn(manager, "House 1", person);
-    await moveIn(manager, "House 2", { fullName: "Real Resident", phone: testPhone() });
-    expect((await review(contact)).homes).toEqual([]);
-    expect((await call("DELETE", `/estate/roles/${manager.roleId}`, contact)).status).toBe(204);
-    expect((await review(contact)).homes).toMatchObject([
-      { ...person, homeLabel: "House 1", company: null },
-    ]);
-  });
-
-  test("isn't the contact, who loses nothing", async () => {
-    const contact = await newEstate();
-    const person = { fullName: "Owner Contact", phone: contact.phone };
-    const body = { role: "manager", person };
-    const { roleId } = (await call("POST", "/estate/roles", { ...contact, body })).body;
-    await moveIn(contact, "House 1", person);
-    expect((await call("DELETE", `/estate/roles/${roleId}`, contact)).status).toBe(204);
-    expect(await review(contact)).toEqual({ roles: [], homes: [] });
-  });
-
-  test("doesn't give away a company colleague who was never chosen for the estate", async () => {
-    const { contact, company, colleague } = await runByCompany();
-    const other = await newColleague(company);
-    await moveIn(colleague, "House 1", { fullName: other.fullName, phone: other.phone });
-    await appoint(contact, await newCompany());
-    expect((await review(contact)).homes).toEqual([]);
   });
 });
 
