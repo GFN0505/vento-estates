@@ -25,12 +25,13 @@ You need Docker, pnpm 12 and Node 24 or newer. Production targets Node 26.
 1. Run `pnpm install`.
 2. Copy `.env.example` to `.env` and fill in `AUTH_SECRET`.
 3. Run `pnpm db:up`, then `pnpm db:migrate`.
-4. Create an estate: `pnpm estate:create --name "Palm Court" --state Lagos --type association --contact "Ada Obi" --phone 08031234567`
-5. Run `pnpm dev:api`. Sign-in codes are printed in the terminal.
-6. In a second terminal, run `pnpm dev:estate-admin` and open http://localhost:5173. If that port is taken, run `SITE_PORT=5174 pnpm dev:estate-admin` and open http://localhost:5174.
+4. Run `pnpm dev:staff-api`, and `pnpm dev:internal-admin` in a second terminal.
+5. Run `pnpm staff:invite --name "Ada Obi"`. Open the link it prints, set up a passkey and sign in. Then set up an estate.
+6. Run `pnpm dev:api`. Sign-in codes for estate people are printed in its terminal.
+7. In another terminal, run `pnpm dev:estate-admin` and open http://localhost:5173. If that port is taken, run `SITE_PORT=5174 pnpm dev:estate-admin` and open http://localhost:5174.
 
-`pnpm check` runs the linter, type checks and tests. `pnpm e2e` tests the site in a real browser. Before its first run, install the browser with `pnpm --filter @vento-estates/e2e exec playwright install chromium`.
+`pnpm check` runs the linter, type checks and tests. `pnpm e2e` tests both sites in a real browser. Before its first run, install the browser with `pnpm --filter @vento-estates/e2e exec playwright install chromium`.
 
 ## Progress
 
-Stage 1a is built: sign-in, estates, roles, isolation and the audit log. So is the first part of 1b: homes, the people in them, and the estate admin site. Our own internal admin and management companies come next. No SMS provider is connected yet, so the API refuses to start in production.
+Stage 1a is built: sign-in, estates, roles, isolation and the audit log. So are two parts of 1b: homes and people with the estate admin site, and our internal admin. Management companies come next. No SMS provider is connected yet, so the API refuses to start in production.

@@ -10,19 +10,28 @@ See the main [README](../README.md#run-it-locally). `docker-compose.yml` holds t
 |---|---|---|
 | `vento_owner` | Migrations | Owns the tables |
 | `vento_app` | The API | Reads and writes one estate at a time. Owns nothing |
-| `vento_platform` | Platform tools | Sets up estates |
+| `vento_platform` | The staff server and `pnpm staff:invite` | Sets up estates and reads their account status. Can't read homes, people, roles or history |
 
-None may be a superuser or bypass row-level security. The API checks this when it starts and stops if it isn't true.
+None may be a superuser or bypass row-level security. Each server checks this when it starts and stops if it isn't true. Each also refuses to start in production if it is given another role's database address. So run migrations from their own environment.
 
 ## Before any real data (not done yet)
 
 - Choose a Nigerian host, and create the three roles with strong passwords.
 - Make `vento_owner` the owner of the database before migrating. Otherwise migration `0004` can't stop other roles making temporary tables, and PostgreSQL only warns about it.
 - Serve the estate admin site and the API from one address: pass `/api` to the API without the prefix, and keep the `Origin` header.
+- Choose the internal admin's address before inviting anyone. Passkeys are tied to its host name, so changing it makes every one useless. Set it as `STAFF_ORIGIN`.
+- Serve the internal admin site and the staff server from that one address, in the same way as the estate admin.
 - Connect an SMS provider. Until then the API refuses to start in production.
 - Put the API behind a proxy with HTTPS, and set `TRUSTED_PROXY_COUNT` to match.
 - Set up backups, and test a restore.
 - Set up monitoring and a written plan for a data breach.
+
+## Platform staff
+
+- **First admin:** run `pnpm staff:invite --name "…"` with the platform database address set. It prints a link that works once, for 24 hours. It refuses while any admin has a passkey.
+- **Keep two admins.** If one loses their device, the other revokes the passkey and sends a new link.
+- **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and invites a new admin. It appears in Activity.
+- **A lost phone or recycled number:** block it under Blocked numbers. Its sessions end at once.
 
 ## If `AUTH_SECRET` leaks
 

@@ -6,19 +6,21 @@
 Resident app ─┐
 Guard app ────┤
 Estate admin ─┼─▶ API (Hono, Node) ─▶ PostgreSQL ◀─ Worker (pg-boss)
-Internal admin┤        │                              │
-Pass page ────┘        └──▶ File storage ◀────────────┤
+Pass page ────┘        │                 ▲            │
+                       │                 │            │
+Internal admin ──▶ Staff server ─────────┘            │
+                       └──▶ File storage ◀────────────┤
                                                       ▼
                              Paystack, SMS, push, token provider
 ```
 
-One API and one worker share the same code packages. There is one database. We do not split into more services until something proves it necessary.
+One API, one staff server and one worker share the same code packages. There is one database. The staff server is a separate process in `apps/api`, so the public API never holds the platform database login, and the staff server never holds the API's. See [decision 0016](decisions/0016-staff-sign-in-and-server.md). We do not split into more services until something proves it necessary.
 
 ## Repository
 
 ```
 apps/
-  api/             Hono API. Also serves the visitor pass page as plain HTML
+  api/             Hono API and the separate staff server. The API also serves the visitor pass page as plain HTML
   worker/          Background jobs
   resident/        Expo app
   guard/           Expo app, Android first
@@ -29,6 +31,7 @@ packages/
   contracts/       zod schemas shared by server and apps
   db/              Schema, migrations, row-level security, estate access
   domain/          Pure rules: money, permissions, passes, pricing
+  ui-web/          Shared parts of both admin sites
 ```
 
 Packages are added when a stage needs them. `domain` has no database or network code, so its rules are quick to test.
@@ -43,11 +46,13 @@ Three layers. Any one of them should stop a leak on its own.
 
 Every estate table gets an automatic test that tries to read, change, insert and delete across estates. A further test fails the build if a table with `estate_id` lacks security rules.
 
-Worker jobs carry an estate id created by the server and go through the same path. Internal admin uses a separate database role that can see account status, and reads estate records only under a live support grant.
+Worker jobs carry an estate id created by the server and go through the same path. The staff server uses a separate database role that can see account status and can't read homes, people, roles or history. It makes its few changes to them through narrow database functions. Support access in 2c will add time-limited reading.
 
 ## Sign-in
 
 Sessions are random tokens held as hashes in the database, so they can be ended at once. Web apps use secure, http-only cookies. Mobile apps keep the token in the phone's secure storage. Each code is tied to the request that asked for it. Codes and guesses are limited by phone number and by network address, and the reply is the same whether or not the number is known.
+
+Platform staff sign in with a passkey, on their own site and server, for 8 hours at a time. Blocking a phone number ends its sessions for good: unblocking doesn't bring them back.
 
 ## The gate without internet
 
