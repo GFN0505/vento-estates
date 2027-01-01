@@ -26,8 +26,8 @@ import { createCompany, createEstate, testPhone, testUrls } from "../src/testing
 // What the database refuses by itself, whatever the server sends. The API's tests cover the rest.
 
 const urls = testUrls("db");
-const app = connect(urls.app, { max: 6 });
-const platform = connect(urls.platform, { max: 3 });
+const app = connect(urls.app, { max: 4 });
+const platform = connect(urls.platform, { max: 2 });
 const owner = new pg.Client({ connectionString: urls.owner });
 beforeAll(() => owner.connect());
 afterAll(() => Promise.all([app.close(), platform.close(), owner.end()]));

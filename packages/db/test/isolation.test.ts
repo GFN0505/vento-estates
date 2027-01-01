@@ -18,8 +18,8 @@ import * as schema from "../src/schema.ts";
 import { createCompany, createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
-const app = connect(urls.app, { max: 6 });
-const platform = connect(urls.platform, { max: 3 });
+const app = connect(urls.app, { max: 4 });
+const platform = connect(urls.platform, { max: 2 });
 const owner = new pg.Client({ connectionString: urls.owner });
 
 const newEstate = (phone = testPhone()) =>
