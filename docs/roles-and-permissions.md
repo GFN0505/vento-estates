@@ -24,7 +24,11 @@ One person can hold several links, such as tenant in one estate and owner in ano
 | Send an emergency alert          | If living there  |       Yes        |       Yes        |
 | See open accounts                |    If enabled    |    If enabled    |    If enabled    |
 
-"If allowed" means allowed by the owner or tenant who added them. An owner who has let their home does not see the tenant's visitors, bills or tokens. The tenant does not see the owner's.
+"If allowed" means allowed by the owner or tenant they live under. An owner who has let their home does not see the tenant's visitors, bills or tokens. The tenant does not see the owner's.
+
+These come only from the person's own current link to that home. No role gives them, and a home gives no role. `residentCan` checks them, apart from `can`. So far it covers seeing the home and managing the household.
+
+An owner living there and a tenant each see everyone who lives in the home. Each adds and removes only the people under them, and says which of them can answer gate requests. An owner living elsewhere, and a household member, see the home's name and their own link. Only a manager moves out an owner or tenant. Residents can add 10 people to a home, and each resident has 10 tries an hour. Adding never says whether the estate knew the number, unless that person is already linked to the same home. See [decision 0021](decisions/0021-what-a-home-lets-a-resident-do.md).
 
 ## Estate roles
 
@@ -77,7 +81,7 @@ Our staff can correct the owner contact's name, because nobody in the estate can
 
 Nobody can change a phone number, because that would hand over access.
 
-Someone whose only link is a home can open the estate but has no estate role, so every check above refuses them. What residents can do is added in stage 2a.
+Someone whose only link is a home can open the estate but has no estate role, so every check above refuses them. They have only what the residents table gives them in that home.
 
 ### The second-person rule
 

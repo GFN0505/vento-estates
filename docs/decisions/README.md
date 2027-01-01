@@ -24,3 +24,4 @@ Each record explains one choice and why we made it. To change a decision, add a 
 | [0018](0018-name-and-brand.md)                  | The name is Vento Living                                          | Accepted                                             |
 | [0019](0019-how-a-company-reaches-an-estate.md) | How a management company reaches an estate                        | Proposed. Owner to confirm. Risks updated by 0020    |
 | [0020](0020-who-stands-behind-a-home.md)        | Who stands behind a home                                          | Proposed. Owner to confirm                           |
+| [0021](0021-what-a-home-lets-a-resident-do.md)  | What a home lets a resident do                                    | Proposed. Owner to confirm                           |

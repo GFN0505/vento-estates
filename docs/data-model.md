@@ -62,10 +62,20 @@ These have no `estate_id` and are reached only through narrow server functions.
 - An ended occupancy never changes. Changing whether an owner lives there ends one and starts another at the same instant.
 - Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
 
+### Residents and their household
+
+- **A resident's powers come only from their current link to that home.** `withHome` reads it and passes a `HomeAccess`, which has no roles. Changes lock the home, then read the link again in a new statement.
+- **`typed_name`** is the name a resident typed. Only people a resident added have one, and it never changes. Residents see it in place of `estate_people.full_name`, which would say that the estate knew the number. Never give a resident the estate's name for someone with a `typed_name`.
+- **Adding runs the same statements** for every number that can be added. Don't branch on whether the number was known. A test compares the statements.
+- **`answers_gate`** is "Can answer gate requests". It starts off, and only the main person changes it. An owner living there and a tenant can always answer, though theirs is false.
+- **Tries are counted** in `sign_in_tries`, under a keyed hash of the user. A refusal after that is returned and not thrown, or the count would be undone.
+- **The limit of 10** people added by residents is in the trigger and in `householdLimits`. Change both.
+
 ### Homes to check
 
 - **Who stands behind each person** is on their `occupancies` row: `added_by` and `added_at`, then `checked_by` and `checked_at` for the latest check. History keeps every check. Empty means we don't know, and the home is listed.
 - **Triggers fill in all four.** The API may change `checked_at` only to ask for a check, and the time it sends doesn't count. `readAccess` sets `app.person_id` to the verified person. Every scope clears it.
+- **Someone a resident added** (they have a `typed_name`) takes `added_by` and `added_at` from the main person's latest check, or else from who added them. So `added_by` isn't who added them, and can even be themselves. `checked_by` stays empty until a real check.
 - **A link that replaces one in the same transaction** keeps all four, as when an owner starts or stops living there.
 - **The list is worked out** in `home-checks.ts` from the dated roles and company access, and never saved. Rows that touch are joined. Any gap is a stop.
 - **Trigger names matter.** PostgreSQL runs triggers for one event in name order. `occupancies_stand_behind` must come after `occupancies_rules`. `estate_roles_before_end` and `company_estate_access_before_end` must come before the triggers that set the time. A test checks this.
