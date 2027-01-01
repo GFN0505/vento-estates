@@ -205,13 +205,13 @@ function AlreadySaved({ id, phone }: { id: string; phone: string | undefined }) 
     <Page title="This estate is already saved">
       {phone ? (
         <p>
-          It was saved with the contact's number <strong>{showPhone(phone)}</strong>. Your later
+          It was saved with the contact's number <strong>{showPhone(phone)}</strong>. Any later
           changes were not saved. If that number is wrong, block it under Blocked numbers, then set
           up the estate again.
         </p>
       ) : (
         <p>
-          It was saved with different details, and what you typed here was not saved. If the
+          It was saved earlier, and its details may differ from what you typed here. If the
           contact's number was wrong when it was saved, block that number under Blocked numbers,
           then set up the estate again.
         </p>
