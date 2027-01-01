@@ -28,10 +28,15 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 
 ## Platform staff
 
-- **First admin:** run `pnpm staff:invite --name "…"` with the platform database address set. It prints a link that works once, for 24 hours. It refuses while any admin has a passkey.
+- **First admin:** run `pnpm staff:invite --name "…"`. It prints a link that works once, for 24 hours. It refuses while any admin has a passkey.
+- **Settings it needs in production:** `NODE_ENV=production`, `PLATFORM_DATABASE_URL`, `STAFF_ORIGIN` and `TRUSTED_PROXY_COUNT`. It stops if `DATABASE_URL` or `MIGRATION_DATABASE_URL` is set too. If `NODE_ENV` is wrong, the link may point to `localhost`.
 - **Keep two admins.** If one loses their device, the other revokes the passkey and sends a new link.
 - **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and invites a new admin. It appears in Activity.
 - **A lost phone or recycled number:** block it under Blocked numbers. Its sessions end at once.
+
+## Applying migration `0005`
+
+Stop the API, migrate, then start the new version. The old version can't save sessions after this migration. Codes already sent stop working, and people ask for a new one. Anyone signed in stays signed in.
 
 ## If `AUTH_SECRET` leaks
 
