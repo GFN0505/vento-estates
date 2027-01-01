@@ -228,7 +228,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
 
   app.get("/me/estates", signedIn, async (c) => {
     const estates = await listMyEstates(db, c.var.session.userId);
-    return c.json({ estates } satisfies MyEstates);
+    return c.json({ estates, companies: [] } satisfies MyEstates);
   });
 
   app.use("/estate/*", signedIn);

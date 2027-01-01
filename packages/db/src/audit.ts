@@ -113,6 +113,8 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
       actorName: nameOf(actorId),
       personName: nameOf(personId),
       homeLabel: nameOf(homeId),
+      companyName: null,
+      previousCompanyName: null,
       details: rest,
     };
   });

@@ -13,9 +13,12 @@ type Refusals = {
   move_out_pending: undefined;
   only_owners_live_elsewhere: undefined;
   already_has_role: undefined;
+  already_appointed: undefined;
+  already_in_company: undefined;
+  already_has_access: undefined;
+  not_yourself: undefined;
   // For our own staff.
   already_set_up: undefined;
-  not_yourself: undefined;
   link_not_valid: undefined;
   wrong_passkey: undefined;
 };

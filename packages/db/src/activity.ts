@@ -110,6 +110,7 @@ export async function readActivity({ tx }: StaffAccess, before?: string, limit =
     ...row,
     action: action as ActivityAction,
     createdAt: createdAt.toISOString(),
+    company: null,
     member: (action.startsWith("staff.") && targetId && members.get(targetId)) || null,
   }));
   return { entries, next: rows.length > limit ? (entries.at(-1)?.id ?? null) : null };

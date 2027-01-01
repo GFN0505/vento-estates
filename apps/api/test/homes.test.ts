@@ -305,7 +305,10 @@ describe("people in a home", () => {
     for (const who of everyone) {
       const refused = await call("GET", "/estate", who);
       expect([refused.status, refused.body.error.code]).toEqual([404, "no_estate_access"]);
-      expect((await call("GET", "/me/estates", who)).body).toEqual({ estates: [] });
+      expect((await call("GET", "/me/estates", who)).body).toEqual({
+        estates: [],
+        companies: [],
+      });
     }
     expect(await history(manager, "occupancy.ended")).toMatchObject([
       {

@@ -41,7 +41,10 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   move_out_pending: [409, "Cancel their move-out first."],
   only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
   already_has_role: [409, "This person already has that role."],
-  already_set_up: [409, "This estate is already set up, with different details."],
+  already_appointed: [409, "This company already manages this estate."],
+  already_in_company: [409, "Someone in this company already uses this phone number."],
+  already_has_access: [409, "This person can already open that estate."],
+  already_set_up: [409, "This is already set up, with different details."],
   not_yourself: [403, "You can't change your own access. Ask another admin."],
   link_not_valid: [410, "This link no longer works. Ask an admin for a new one."],
   wrong_passkey: [401, "That passkey didn't work. Please try again."],
@@ -50,6 +53,14 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
 export const notFound = () => new Refusal(404, "not_found", "We couldn't find that.");
 const noEstateAccess = () =>
   new Refusal(404, "no_estate_access", "You don't have access to this estate.");
+/** The same for a company that doesn't exist, so nobody learns which ids are real. */
+export const noCompanyAccess = () =>
+  new Refusal(404, "no_company_access", "You don't have access to this company.");
+/** The same for a wrong code and for a code that isn't for the company shown. */
+export const companyNotFound = () =>
+  new Refusal(404, "company_not_found", "No company has that code. Check it with the company.");
+export const tooManyWrongCodes = () =>
+  new Refusal(429, "too_many_tries", "Too many wrong codes. Please wait an hour.");
 export const notAllowed = () =>
   new Refusal(403, "not_allowed", "You don't have permission to do that.");
 

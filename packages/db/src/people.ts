@@ -133,10 +133,11 @@ export async function listPeople({ tx, estateId }: EstateAccess) {
     .orderBy(asc(estatePeople.fullName), asc(estatePeople.id), asc(estateRoles.id));
   type Person = Pick<(typeof rows)[number], "id" | "fullName" | "phone"> & {
     roles: { id: string; role: EstateRole }[];
+    company: { name: string } | null;
   };
   const people = new Map<string, Person>();
   for (const { id, fullName, phone, roleId, role } of rows) {
-    const person = people.get(id) ?? { id, fullName, phone, roles: [] };
+    const person = people.get(id) ?? { id, fullName, phone, roles: [], company: null };
     person.roles.push({ id: roleId, role });
     people.set(id, person);
   }
