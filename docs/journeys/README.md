@@ -132,7 +132,7 @@ _Not delivered or not answered within 30 seconds:_ the app says so plainly and s
 
 ### 18. Someone moves out
 
-1. The manager or main resident sets the end date.
+1. The manager sets the end date. Only a manager moves out an owner or main tenant. They can still remove the people in their own household, at once.
 2. Their active passes are cancelled and their access ends. Household members they added end too.
 3. Their billing account closes once settled. The next resident starts with a clean account.
 
