@@ -61,6 +61,10 @@ The owner contact can also end any staff or guard role, and may be the manager t
 
 The owner contact, managers and committee can see homes and who is in them. Only managers change them. Committee members don't see residents' phone numbers, because they are neighbours too. The owner agreed this on 1 January 2027. They do see the number of anyone with a role, such as a guard, even if that person also lives there.
 
+The owner contact and managers see the homes to check, and can check them. Nobody else can. Nobody checks their own home except the contact, or it could stay listed for ever. A home is listed when someone in it lost manager access or their last role, or when whoever added or last checked them stops managing. Only a manager can end a home. See [decision 0020](decisions/0020-who-stands-behind-a-home.md).
+
+When the contact or a manager ends a role, they are shown the homes that person has. Company admins are never told about homes.
+
 The owner contact, managers and committee can see when the estate's trial ends. Staff, guards and residents can't.
 
 History shows names, so a changed name could blame the wrong person. The server checks these rules:
@@ -87,7 +91,7 @@ Guards see visitor name, home, gate, time and pass status. They never see bills,
 
 ## Management companies
 
-- The owner contact appoints, replaces or ends a company, using the code the company gives them. Then they review everyone else who still has a role, and former managers who still have a home.
+- The owner contact appoints, replaces or ends a company, using the code the company gives them. Then they review everyone else who still has a role, and check the homes that the company's people added.
 - A **company admin** adds and removes company people, and chooses which appointed estates each can open. Admins open none until they are chosen too. Nobody can remove themselves.
 - Company people act as estate manager in those estates, until staff sets exist. They can't give themselves any role.
 - Only the company ends one person's access. The contact can ask the company, or end the appointment.

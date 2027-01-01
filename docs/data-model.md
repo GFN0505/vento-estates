@@ -62,6 +62,16 @@ These have no `estate_id` and are reached only through narrow server functions.
 - An ended occupancy never changes. Changing whether an owner lives there ends one and starts another at the same instant.
 - Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
 
+### Homes to check
+
+- **Who stands behind each person** is on their `occupancies` row: `added_by` and `added_at`, then `checked_by` and `checked_at` for the latest check. History keeps every check. Empty means we don't know, and the home is listed.
+- **Triggers fill in all four.** The API may change `checked_at` only to ask for a check, and the time it sends doesn't count. `readAccess` sets `app.person_id` to the verified person. Every scope clears it.
+- **A link that replaces one in the same transaction** keeps all four, as when an owner starts or stops living there.
+- **The list is worked out** in `home-checks.ts` from the dated roles and company access, and never saved. Rows that touch are joined. Any gap is a stop.
+- **Trigger names matter.** PostgreSQL runs triggers for one event in name order. `occupancies_stand_behind` must come after `occupancies_rules`. `estate_roles_before_end` and `company_estate_access_before_end` must come before the triggers that set the time. A test checks this.
+- **The person's lock,** `take_person`, comes after the homes, in id order. A check takes it before it reads what the person has lost. Ending a role or company access takes it before the time is set. It waits half a second at most.
+- **Names are read by themselves,** in a second query. Joining them to the list made PostgreSQL look up each person in turn, which took five seconds for 1,000 homes.
+
 ### Management companies
 
 - **Access is worked out, never saved as a role.** A company person is a manager while their `company_members` row, their `company_estate_access` row and its `management_appointments` row are all current. Use `companyAccessNow` in `access.ts`.
