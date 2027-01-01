@@ -1,5 +1,5 @@
-import type { HomeAnswer, HomeList } from "@vento-estates/contracts";
-import { lagosDate } from "@vento-estates/domain";
+import type { HomeAnswer, HomeList } from "@vento-living/contracts";
+import { lagosDate } from "@vento-living/domain";
 import { expect, open, type TestEstate, test, testPhone } from "../helpers.ts";
 
 /** A home with a tenant, Tola Tenant, and one household member, Hauwa Household. */

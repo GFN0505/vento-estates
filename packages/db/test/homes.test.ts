@@ -1,4 +1,4 @@
-import { endOfLagosDay, lagosDate } from "@vento-estates/domain";
+import { endOfLagosDay, lagosDate } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, describe, expect, test, vi } from "vitest";

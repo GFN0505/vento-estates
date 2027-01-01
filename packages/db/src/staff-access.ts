@@ -1,4 +1,4 @@
-import { type StaffPermission, type StaffRole, staffCan } from "@vento-estates/domain";
+import { type StaffPermission, type StaffRole, staffCan } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client.ts";
 import { asRefused } from "./refused.ts";

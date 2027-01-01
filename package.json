@@ -1,5 +1,5 @@
 {
-  "name": "vento-estates",
+  "name": "vento-living",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -8,19 +8,19 @@
   },
   "scripts": {
     "db:up": "docker compose up -d --wait",
-    "db:migrate": "pnpm --filter @vento-estates/db migrate",
-    "staff:invite": "pnpm --filter @vento-estates/api staff:invite",
-    "dev:api": "pnpm --filter @vento-estates/api dev",
-    "dev:staff-api": "pnpm --filter @vento-estates/api dev:staff",
-    "dev:estate-admin": "pnpm --filter @vento-estates/estate-admin dev",
-    "dev:internal-admin": "pnpm --filter @vento-estates/internal-admin dev",
+    "db:migrate": "pnpm --filter @vento-living/db migrate",
+    "staff:invite": "pnpm --filter @vento-living/api staff:invite",
+    "dev:api": "pnpm --filter @vento-living/api dev",
+    "dev:staff-api": "pnpm --filter @vento-living/api dev:staff",
+    "dev:estate-admin": "pnpm --filter @vento-living/estate-admin dev",
+    "dev:internal-admin": "pnpm --filter @vento-living/internal-admin dev",
     "build": "turbo run build",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "e2e": "pnpm build && pnpm --filter @vento-estates/e2e e2e"
+    "e2e": "pnpm build && pnpm --filter @vento-living/e2e e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

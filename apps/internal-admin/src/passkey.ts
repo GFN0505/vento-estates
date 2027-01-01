@@ -10,8 +10,8 @@ import type {
   SetUpStarted,
   StaffSignInStarted,
   StartSetUpBody,
-} from "@vento-estates/contracts";
-import { ApiFailure, api } from "@vento-estates/ui-web";
+} from "@vento-living/contracts";
+import { ApiFailure, api } from "@vento-living/ui-web";
 
 export const canUsePasskeys = browserSupportsWebAuthn;
 

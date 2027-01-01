@@ -1,5 +1,5 @@
-import type { EndOccupancyBody, Home, HomeAnswer, HomePerson } from "@vento-estates/contracts";
-import { lagosDate } from "@vento-estates/domain";
+import type { EndOccupancyBody, Home, HomeAnswer, HomePerson } from "@vento-living/contracts";
+import { lagosDate } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -16,7 +16,7 @@ import {
   Page,
   RadioGroup,
   showDay,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";

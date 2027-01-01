@@ -1,4 +1,4 @@
-import type { ActivityEntry, StaffStatus } from "@vento-estates/contracts";
+import type { ActivityEntry, StaffStatus } from "@vento-living/contracts";
 import {
   type BlockReason,
   blockReasons,
@@ -6,8 +6,8 @@ import {
   type StaffRole,
   type TrialReason,
   trialReasons,
-} from "@vento-estates/domain";
-import { count, lower, showDate, showDay, showTime, trialReasonNames } from "@vento-estates/ui-web";
+} from "@vento-living/domain";
+import { count, lower, showDate, showDay, showTime, trialReasonNames } from "@vento-living/ui-web";
 
 export const staffRoleNames: Record<StaffRole, string> = {
   admin: "Admin",

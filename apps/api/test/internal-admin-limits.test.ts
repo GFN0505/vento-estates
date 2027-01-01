@@ -1,5 +1,5 @@
-import { testPhone } from "@vento-estates/db/testing";
-import { lagosDate } from "@vento-estates/domain";
+import { testPhone } from "@vento-living/db/testing";
+import { lagosDate } from "@vento-living/domain";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { addPerson, askForCode, call, newEstate, origin, sent, signIn } from "./helpers.ts";
 import {

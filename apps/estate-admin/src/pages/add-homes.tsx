@@ -1,5 +1,5 @@
-import type { AddHomesBody, HomesAdded } from "@vento-estates/contracts";
-import { tidyText } from "@vento-estates/domain";
+import type { AddHomesBody, HomesAdded } from "@vento-living/contracts";
+import { tidyText } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -11,7 +11,7 @@ import {
   Page,
   problemOf,
   TextArea,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useChange, usePaths } from "../estate.ts";

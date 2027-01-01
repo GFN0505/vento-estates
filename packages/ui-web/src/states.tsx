@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 
@@ -50,6 +51,13 @@ export function ErrorState({
   );
 }
 
+const noticeIcons = {
+  info: Info,
+  good: CircleCheck,
+  warning: TriangleAlert,
+  danger: CircleAlert,
+};
+
 export function Notice({
   tone = "info",
   title,
@@ -59,10 +67,14 @@ export function Notice({
   title?: string;
   children: ReactNode;
 }) {
+  const Icon = noticeIcons[tone];
   return (
     <div className={`notice ${tone}`} role={tone === "danger" ? "alert" : "status"}>
-      {title && <strong>{title}</strong>}
-      <div>{children}</div>
+      <Icon className="notice-icon" size={20} />
+      <div className="notice-text">
+        {title && <strong>{title}</strong>}
+        <div>{children}</div>
+      </div>
     </div>
   );
 }

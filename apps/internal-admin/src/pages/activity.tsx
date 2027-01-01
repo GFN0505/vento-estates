@@ -1,5 +1,5 @@
-import type { ActivityEntry } from "@vento-estates/contracts";
-import { Page, PagedChanges } from "@vento-estates/ui-web";
+import type { ActivityEntry } from "@vento-living/contracts";
+import { Page, PagedChanges } from "@vento-living/ui-web";
 import { keys } from "../data.ts";
 import { describeActivity, whoDidIt } from "../words.ts";
 

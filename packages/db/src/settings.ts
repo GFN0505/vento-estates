@@ -1,4 +1,4 @@
-import { type LagosDate, lagosDate } from "@vento-estates/domain";
+import { type LagosDate, lagosDate } from "@vento-living/domain";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { recordStaffAction } from "./activity.ts";
 import { platformSettings } from "./platform-schema.ts";

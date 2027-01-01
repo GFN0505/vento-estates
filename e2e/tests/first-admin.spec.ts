@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inviteAdminByCommand } from "@vento-estates/db";
+import { inviteAdminByCommand } from "@vento-living/db";
 import { newStaffLink } from "../../apps/api/src/staff-link.ts";
 import { expect, signIn, test, testPhone } from "../helpers.ts";
 import { staffSiteUrl } from "../ports.ts";

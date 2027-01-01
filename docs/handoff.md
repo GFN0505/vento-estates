@@ -8,6 +8,8 @@ Updated at the end of each session. Last updated 1 January 2027.
 - **Stage 1b, part 1:** homes, owners, tenants and households, moving out, roles, history, and the estate admin site.
 - **Stage 1b, part 2:** our internal admin. Staff passkeys and invites, setting up an estate, trial dates, electricity switches, blocked numbers, correcting an owner contact's name, and a record of which member of staff did what. Platform staff can't read homes, people, roles or estate history.
 
+- **Name and brand:** the product is now Vento Living, with the shared Vento look and dark mode on both admin sites. See [brand](brand.md) and [decision 0018](decisions/0018-name-and-brand.md).
+
 ## Next
 
 **Stage 1b, part 3: management companies.** The [1b spec](specs/1b-people-and-admins.md) covers it, criteria 19-24. It still needs a plan. This is high-risk work, so follow those steps in `CLAUDE.md`.
@@ -29,6 +31,8 @@ Know before you start:
 - **A planned trial length can't be cancelled,** only replaced by another one for the same date.
 - One owner and one main tenant per home: [decision 0015](decisions/0015-one-owner-one-tenant.md).
 - On GitHub: turn on secret scanning and push protection, and a rule that `main` needs a pull request and a passing check.
+
+- **The name:** check "Vento Living" in both app stores, as a web address and as a trademark in Nigeria, before launch.
 
 ## Needed before a pilot
 

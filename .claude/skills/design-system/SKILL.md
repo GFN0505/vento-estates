@@ -13,8 +13,9 @@ Calm, clear and quick. A new estate manager should finish the main task on the f
 - Lists become stacked rows on phones. Never scroll sideways.
 
 **Look**
+- Follow `docs/brand.md` for the logo, colours, type, spacing and corners.
 - Use tokens from the shared styles, never loose colour values in components.
-- Body text is at least 16px. Contrast meets WCAG AA. Status is never shown by colour alone.
+- Body text is 14px, and fields are 16px on phones. Check light and dark. Contrast meets WCAG AA. Status is never shown by colour alone.
 - Touch targets are at least 44px. Focus is always visible.
 - Numbers use tabular figures.
 

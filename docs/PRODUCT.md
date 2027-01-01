@@ -6,7 +6,7 @@ Based on the owner's brief and the answers approved on 1 January 2027.
 
 The gate always works, and you can see where your money goes.
 
-Vento Estates is an app for gated residential estates in Nigeria. We win on a fast gate that works without internet, clear estate accounts, electricity that handles grid and generator power properly, and careful handling of personal data. We choose reliability and simplicity over more features.
+Vento Living is an app for gated residential estates in Nigeria. We win on a fast gate that works without internet, clear estate accounts, electricity that handles grid and generator power properly, and careful handling of personal data. We choose reliability and simplicity over more features.
 
 ## Customers
 
@@ -95,9 +95,11 @@ When an estate stops paying us, see [decision 0011](decisions/0011-unpaid-subscr
 - Every screen has loading, empty, error and offline states.
 - Readable text sizes, strong contrast and large touch targets.
 - The guard app works outdoors, at night and under pressure.
+- Light and dark modes, starting in light. The look is in [brand](brand.md).
+- Each estate may add its name and logo to the resident home screen, visitor pass, bills and receipts.
 
 ## Not in the first version
 
 Resident chat, marketplace, smart home, cameras, gate barriers, number plate recognition, polls, amenity booking, loans, a true stored-value wallet and AI features.
 
-Vento Real Estate ERP may later send homes and owners here at handover. We leave room for that and do not build it now.
+Vento Real Estate may later send homes and owners here at handover. We leave room for that and do not build it now.

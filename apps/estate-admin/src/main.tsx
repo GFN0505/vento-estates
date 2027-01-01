@@ -1,5 +1,5 @@
-import "@vento-estates/ui-web/styles.css";
-import { startSite } from "@vento-estates/ui-web";
+import "@vento-living/ui-web/styles.css";
+import { startSite } from "@vento-living/ui-web";
 import { pathsOf } from "./paths.ts";
 import { router } from "./routes.tsx";
 

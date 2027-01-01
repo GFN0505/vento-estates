@@ -1,4 +1,4 @@
-import { Crashed } from "@vento-estates/ui-web";
+import { Crashed } from "@vento-living/ui-web";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { AddHomes } from "./pages/add-homes.tsx";
 import { AddPerson } from "./pages/add-person.tsx";

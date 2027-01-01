@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
 import {
   AppShell,
   Button,
@@ -10,7 +9,7 @@ import {
   Notice,
   Page,
   problemOf,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { canUsePasskeys, setUpPasskey, startSetUp } from "../passkey.ts";
@@ -35,7 +34,7 @@ function useLinkToken(): string {
 export function SetUpPasskey() {
   const token = useLinkToken();
   return (
-    <AppShell brand={brand.displayName} context="Internal admin">
+    <AppShell look="sign-in" context="Internal admin">
       <Page
         title="Set up your passkey"
         intro="A passkey lets you sign in with your fingerprint, face or screen lock. There's no password."

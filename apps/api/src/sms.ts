@@ -1,4 +1,4 @@
-import { brand } from "@vento-estates/config/brand";
+import { brand } from "@vento-living/config/brand";
 
 export interface SmsSender {
   sendLoginCode(phone: string, code: string): Promise<void>;

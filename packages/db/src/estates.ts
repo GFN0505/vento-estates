@@ -1,4 +1,4 @@
-import { can } from "@vento-estates/domain";
+import { can } from "@vento-living/domain";
 import { and, eq, ne } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import { actorOf, recordAudit } from "./audit.ts";

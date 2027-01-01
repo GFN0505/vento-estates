@@ -5,11 +5,11 @@
 
 ## Why this came up
 
-We must never hold estate or resident money. With one Vento account and estates beneath it, third-party guides say refunds are taken from the main account, which would be ours.
+We must never hold estate or resident money. With one account of ours and estates beneath it, third-party guides say refunds are taken from the main account, which would be ours.
 
 ## Decision
 
-Each estate is the merchant on its own Paystack account. Our collection charge is split to a Vento account in the same payment.
+Each estate is the merchant on its own Paystack account. Our collection charge is split to our own account in the same payment.
 
 ## What follows from it
 
@@ -17,4 +17,4 @@ Refunds and disputes should sit with the estate. Onboarding is slower because ea
 
 ## What we turned down
 
-One Vento account with an estate sub-account for each customer: quicker to start, but it puts refunds on us.
+One account of ours with an estate sub-account for each customer: quicker to start, but it puts refunds on us.

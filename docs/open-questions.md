@@ -18,7 +18,7 @@ Nothing here is settled. Research was done on 1 January 2027, partly from second
 
 | Who             | Question                                                                                            | Blocks |
 | --------------- | --------------------------------------------------------------------------------------------------- | ------ |
-| Paystack        | Can each estate's account split our charge to a Vento account, with a different amount per payment? | 3b     |
+| Paystack        | Can each estate's account split our charge to our account, with a different amount per payment? | 3b     |
 | Paystack        | On a split payment, who is debited for refunds and chargebacks? Third parties say the main account. | 3b     |
 | Paystack        | When do each side's funds settle, and is VAT added to the fee?                                      | 3b     |
 | Apple           | Is the emergency alert acceptable, given its rule on crime-reporting apps?                          | 6a     |
@@ -30,9 +30,9 @@ Nothing here is settled. Research was done on 1 January 2027, partly from second
 | Question                                                                                                           | Our working choice until you say otherwise                                                  |
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | Which estate is the pilot? State, homes, gates, manager, meters. Share it privately, as this repository is public. | None. Needed before 2c.                                                                     |
-| The name "Vento" is already taken on Apple's store in Nigeria. What should the listing say?                        | "Vento Estates". Google Play and the trademark registry are still to check.                 |
+| Is "Vento Living" free in both app stores, as a web address and as a trademark in Nigeria? Check before launch. | Use it. Decided in [0018](decisions/0018-name-and-brand.md). None of the checks are done yet. |
 | Who pays each charge, owner or tenant?                                                                             | The estate chooses for each charge. Default: occupier for service charge, owner for levies. |
-| If a payment is refunded, do we return our collection charge?                                                      | Yes, as a credit on the estate's next Vento bill.                                           |
+| If a payment is refunded, do we return our collection charge?                                                      | Yes, as a credit on the estate's next bill from us.                                           |
 | How long can a gate phone work offline before passes turn amber?                                                   | 12 hours. The estate may choose 1 to 24.                                                    |
 | How long are visitor names kept?                                                                                   | 90 days.                                                                                    |
 | Our monthly fee, percentage and cap?                                                                               | No default. Must be set before the first paying estate.                                     |

@@ -208,7 +208,7 @@ Same tools as the estate admin, dev port 5175. Move the shared parts of `api.ts`
 
 ## Build order
 
-1. **backend:** contract types, error codes, domain rules, settings loader, `createEstate` moved to `@vento-estates/db/testing` under the same name, both passkey packages, a bare `apps/internal-admin/package.json`, and the lockfile. Commit, which unblocks frontend.
+1. **backend:** contract types, error codes, domain rules, settings loader, `createEstate` moved to `@vento-living/db/testing` under the same name, both passkey packages, a bare `apps/internal-admin/package.json`, and the lockfile. Commit, which unblocks frontend.
 2. In parallel worktrees. **backend:** migration, queries, `http.ts`, staff server, command, tests. **frontend:** shared parts, then screens against the types.
 3. **frontend:** join to the real server, then e2e.
 4. **tester**, then **reviewer**, **security** and **ui-designer**; one fix pass.

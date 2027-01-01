@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { EstateAccountAnswer, SetUpEstateBody } from "@vento-estates/contracts";
+import type { EstateAccountAnswer, SetUpEstateBody } from "@vento-living/contracts";
 import {
   type ManagementType,
   managementTypes,
   type NigerianState,
   nigerianStates,
   normalisePhone,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 import {
   api,
   Button,
@@ -23,7 +23,7 @@ import {
   Select,
   showPhone,
   useChange,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { keys } from "../data.ts";

@@ -1,5 +1,5 @@
 {
-  "name": "@vento-estates/db",
+  "name": "@vento-living/db",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,8 +12,8 @@
     "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts"
   },
   "dependencies": {
-    "@vento-estates/config": "workspace:*",
-    "@vento-estates/domain": "workspace:*",
+    "@vento-living/config": "workspace:*",
+    "@vento-living/domain": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "^8.23.1"
   },

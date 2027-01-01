@@ -1,5 +1,5 @@
-import type { EstateRole } from "@vento-estates/domain";
-import { api, ConfirmDialog, Field, messageOf, problemOf } from "@vento-estates/ui-web";
+import type { EstateRole } from "@vento-living/domain";
+import { api, ConfirmDialog, Field, messageOf, problemOf } from "@vento-living/ui-web";
 import { useState } from "react";
 import { useChange } from "./estate.ts";
 

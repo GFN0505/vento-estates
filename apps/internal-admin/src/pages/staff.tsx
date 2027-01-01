@@ -6,8 +6,8 @@ import type {
   StaffLinkAnswer,
   StaffMember,
   StaffMemberAnswer,
-} from "@vento-estates/contracts";
-import { type StaffRole, staffRoles } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { type StaffRole, staffRoles } from "@vento-living/domain";
 import {
   api,
   Badge,
@@ -27,7 +27,7 @@ import {
   useChange,
   useDialogs,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useBlocker, useLocation } from "react-router";
 import { useMe, useStaff } from "../data.ts";

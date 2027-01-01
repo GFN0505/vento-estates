@@ -1,4 +1,4 @@
-import type { StaffRole } from "@vento-estates/domain";
+import type { StaffRole } from "@vento-living/domain";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { recordStaffAction } from "./activity.ts";
 import type { Database, Transaction } from "./client.ts";

@@ -1,7 +1,7 @@
-import type { RoleGiven } from "@vento-estates/contracts";
-import { connect } from "@vento-estates/db";
-import { createEstate, testPhone, testUrls } from "@vento-estates/db/testing";
-import type { EstateRole } from "@vento-estates/domain";
+import type { RoleGiven } from "@vento-living/contracts";
+import { connect } from "@vento-living/db";
+import { createEstate, testPhone, testUrls } from "@vento-living/db/testing";
+import type { EstateRole } from "@vento-living/domain";
 import { afterAll, expect } from "vitest";
 import { createApp } from "../src/app.ts";
 

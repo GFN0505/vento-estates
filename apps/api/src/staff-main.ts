@@ -1,5 +1,5 @@
-import { loadStaffEnv } from "@vento-estates/config";
-import { assertSafeRole, connect } from "@vento-estates/db";
+import { loadStaffEnv } from "@vento-living/config";
+import { assertSafeRole, connect } from "@vento-living/db";
 import { clientAddressFrom } from "./client-address.ts";
 import { run } from "./run.ts";
 import { createStaffApp } from "./staff-app.ts";

@@ -1,4 +1,5 @@
 # Local development and tests only. Never use these passwords anywhere else.
+# The old product name, kept on purpose: a new one would leave existing local databases behind.
 name: vento-estates
 services:
   postgres:

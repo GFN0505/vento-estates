@@ -4,8 +4,8 @@ import type {
   HomeAnswer,
   HomePerson,
   PersonInput,
-} from "@vento-estates/contracts";
-import type { OccupancyKind } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import type { OccupancyKind } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -16,7 +16,7 @@ import {
   Page,
   RadioGroup,
   showDay,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";

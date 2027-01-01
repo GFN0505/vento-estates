@@ -1,5 +1,5 @@
 {
-  "name": "@vento-estates/e2e",
+  "name": "@vento-living/e2e",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,12 +8,12 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
-    "@vento-estates/api": "workspace:*",
-    "@vento-estates/contracts": "workspace:*",
-    "@vento-estates/db": "workspace:*",
-    "@vento-estates/domain": "workspace:*",
-    "@vento-estates/estate-admin": "workspace:*",
-    "@vento-estates/internal-admin": "workspace:*",
+    "@vento-living/api": "workspace:*",
+    "@vento-living/contracts": "workspace:*",
+    "@vento-living/db": "workspace:*",
+    "@vento-living/domain": "workspace:*",
+    "@vento-living/estate-admin": "workspace:*",
+    "@vento-living/internal-admin": "workspace:*",
     "hono": "^5.0.7"
   },
   "devDependencies": {
