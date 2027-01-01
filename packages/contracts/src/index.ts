@@ -30,6 +30,7 @@ export const verifyCodeBody = z.strictObject({
 export const editEstateBody = z.strictObject({ name });
 export const addPersonBody = z.strictObject({ fullName: name, phone, role: z.enum(estateRoles) });
 export const giveRoleBody = z.strictObject({ role: z.enum(estateRoles) });
-export const idParam = z.uuid();
+/** Lowercase, as the database writes them, so two spellings of one id always compare equal. */
+export const idParam = z.uuid().toLowerCase();
 
 export type ApiError = { error: { code: string; message: string; requestId: string } };
