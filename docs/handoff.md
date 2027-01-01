@@ -49,7 +49,7 @@ Know before you start:
 - An SMS provider, a host, backups and the other steps in the [runbook](RUNBOOK.md).
 - At least two admins with passkeys.
 - Alerts on unusual sign-in activity. [Decision 0014](decisions/0014-sign-in-and-sessions.md) explains the risk that remains. Our staff can now block a number.
-- A limit on requests per person. Someone who keeps loading a long list can use up the database connections and slow everyone for a few seconds.
+- More limits on requests. Each person now has at most 6 running and 20 waiting, in each server process ([decision 0021](decisions/0021-what-a-home-lets-a-resident-do.md)). Still missing: a limit on how many a person sends in a minute, one that several servers share, and one for people who aren't signed in, beyond the limits on sign-in codes. Several people together can still use up the connections.
 
 ## Small things left as they are
 

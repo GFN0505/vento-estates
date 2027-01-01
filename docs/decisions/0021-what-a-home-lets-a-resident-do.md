@@ -25,9 +25,11 @@ Until now a home opened the estate and nothing else. Residents now see their hom
 
 **Limits:** 10 tries an hour for each person, across all their homes, and 10 people added by residents in each home. Each person can also change the switch 30 times an hour. Setting it to what it is already doesn't count. A refused try counts. Sending the same person again doesn't, even with different capitals or spaces in the name, so a lost answer is safe to try again. A try that ends in `busy` doesn't count either, because nothing was saved.
 
-**One resident can't hold others up.** Their changes wait for each other before they join the home's queue. Each has about 0.7 seconds in all to get its locks, then says it is busy. That is less than the two seconds a change of company waits.
+**One resident can't hold others up with locks.** Their changes wait for each other before they join the home's queue. Each has about 0.7 seconds in all to get its locks, then says it is busy. That is less than the two seconds a change of company waits.
 
-**An estate that is busy doesn't hide the others.** The list of someone's homes leaves it out after half a second and says that the list is incomplete. So the app never takes a missing home as lost access.
+**Nobody can use up the database connections alone.** Each signed-in person, resident or not, has at most 6 requests running. The next 20 wait their turn, and any more are told at once that it is busy. Each session has the same limit before it is looked up, because that needs a connection too. Signing out counts only towards the session's limit. The count is kept in memory by each server process, so two processes allow twice as many.
+
+**An estate that is busy doesn't hide the others.** The list of someone's homes waits half a second at most for each busy estate, and about a second for all of them together. After that, each one left gets a twentieth of a second. The list leaves out those that are still busy and says that it is incomplete. So the app never takes a missing home as lost access.
 
 ## What follows from it
 
@@ -41,9 +43,11 @@ Until now a home opened the estate and nothing else. Residents now see their hom
 - `already_in_home` confirms that a number belongs to someone linked to this home, including an owner who lives elsewhere.
 - The estate's name for a new number is whatever the resident typed, and it stays after the person is removed. A manager or the contact can correct it. Once that person has run the estate, only the contact can.
 - The name and number of a stranger stay in the estate's records after they are removed. There is no date for deleting them yet.
-- A resident can add a manager to their home. That stops that manager checking it, because nobody checks a home they are linked to. The contact still can, and so can another manager. Any manager can end the link, or move out the main person.
+- A resident can add a manager to their home. That stops that manager checking it, because nobody checks a home they are linked to. The contact still can, and so can another manager who isn't linked to it. Any manager can end the link, or move out the main person.
 - A resident can add back someone a manager ended. The manager's last word is to move out the main person, which ends the whole household.
-- The time an answer takes could differ slightly for a number that the estate knows. We don't test for this. The limit on tries makes it hard to use.
+- Two people who add the same number at the same moment could once tell from the gap between their answers whether we knew it. Now every add of a number waits for the one before it, known or not (`lockNumber`). Tests check what the second one waits for.
+- The time an answer takes can still differ a little, because saving a new number is slightly more work. In 150 tries of each kind, this was too small to tell from chance. Many more tries might show it, and we don't test for it. The limit of 10 tries an hour slows that down.
+- Someone who adds a number at the very moment that the estate corrects that person's name waits for it. That says the number is known. They would have to guess both the number and the moment.
 - A resident can write up to 30 entries an hour in History with the switch.
 
 ## What we turned down
