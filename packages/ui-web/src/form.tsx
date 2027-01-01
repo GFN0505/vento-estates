@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 export function focusFirstProblem(form: HTMLFormElement) {
   // The errors aren't on the page until React has shown them.
   setTimeout(() => {
-    const field = form.querySelector<HTMLElement>(".has-error :is(input, textarea):not(:disabled)");
+    const field = form.querySelector<HTMLElement>(
+      ".has-error :is(input, select, textarea):not(:disabled)",
+    );
     field?.focus({ preventScroll: true });
     field?.closest(".has-error")?.scrollIntoView({ block: "center" });
   });

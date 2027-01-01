@@ -1,8 +1,7 @@
 import type { PersonInput } from "@vento-estates/contracts";
-import { Field, PhoneField } from "@vento-estates/ui-web";
+import { Field, FormProblem, PhoneField, phoneError, problemOf } from "@vento-estates/ui-web";
 import { useState } from "react";
-import { problemOf } from "./api.ts";
-import { FormProblem, phoneError, SamePersonDialog } from "./parts.tsx";
+import { SamePersonDialog } from "./parts.tsx";
 
 /** Name and phone number, with the question to ask when the number is saved under another name. */
 export function usePersonForm({

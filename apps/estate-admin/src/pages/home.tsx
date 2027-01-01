@@ -9,30 +9,33 @@ import type {
 } from "@vento-estates/contracts";
 import { can } from "@vento-estates/domain";
 import {
+  api,
   Badge,
   Button,
   ButtonLink,
   ConfirmDialog,
   EmptyState,
   Field,
+  FormProblem,
+  Loaded,
+  listNames,
+  messageOf,
   Notice,
+  Page,
+  problemOf,
   StackedList,
   StackedRow,
+  showDate,
+  showDay,
+  showPhone,
+  useDialogs,
+  useGone,
 } from "@vento-estates/ui-web";
 import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
-import { api, messageOf, problemOf } from "../api.ts";
 import { useEstate, useHome, useHomeChange, usePaths, usePeople } from "../estate.ts";
-import {
-  CorrectNameDialog,
-  FormProblem,
-  Loaded,
-  mayCorrectName,
-  Page,
-  useDialogs,
-  useGone,
-} from "../parts.tsx";
-import { describeLink, listNames, livesElsewhere, showDate, showDay, showPhone } from "../words.ts";
+import { CorrectNameDialog, mayCorrectName } from "../parts.tsx";
+import { describeLink, livesElsewhere } from "../words.ts";
 
 export function HomePage() {
   const { homeId = "" } = useParams();

@@ -1,8 +1,17 @@
 import { can, canGiveRole } from "@vento-estates/domain";
-import { ButtonLink, EmptyState, StackedList, StackedRow } from "@vento-estates/ui-web";
+import {
+  ButtonLink,
+  count,
+  describeTrialEnd,
+  EmptyState,
+  Loaded,
+  listNames,
+  Page,
+  StackedList,
+  StackedRow,
+} from "@vento-estates/ui-web";
 import { useEstate, useHomes, usePaths, usePeople } from "../estate.ts";
-import { Loaded, Page } from "../parts.tsx";
-import { count, listNames, roleNames } from "../words.ts";
+import { roleNames } from "../words.ts";
 
 export function Overview() {
   const estate = useEstate();
@@ -24,7 +33,7 @@ export function Overview() {
 }
 
 function EstateOverview() {
-  const { name, roles } = useEstate();
+  const { name, roles, trialEndsOn } = useEstate();
   const homes = useHomes();
   const people = usePeople();
   const paths = usePaths();
@@ -69,6 +78,13 @@ function EstateOverview() {
           );
         }}
       </Loaded>
+      {trialEndsOn && (
+        <StackedList label="Trial">
+          <StackedRow title={describeTrialEnd(trialEndsOn)}>
+            Nothing changes on this site when it ends, for now.
+          </StackedRow>
+        </StackedList>
+      )}
       <div className="actions">
         <ButtonLink look="quiet" to="/estates">
           Choose another estate

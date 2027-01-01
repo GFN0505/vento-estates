@@ -1,21 +1,26 @@
 import type { EndOccupancyBody, Home, HomeAnswer, HomePerson } from "@vento-estates/contracts";
 import { lagosDate } from "@vento-estates/domain";
 import {
+  api,
   Button,
   ButtonLink,
   ConfirmDialog,
   DateField,
   ErrorState,
   Form,
+  FormProblem,
+  Loaded,
+  listNames,
+  messageOf,
   Notice,
+  Page,
   RadioGroup,
+  showDay,
 } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { api, messageOf } from "../api.ts";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";
-import { FormProblem, Loaded, Page } from "../parts.tsx";
-import { describeLink, listNames, livesElsewhere, showDay } from "../words.ts";
+import { describeLink, livesElsewhere } from "../words.ts";
 
 export function MoveOut() {
   const { homeId = "", occupancyId = "" } = useParams();

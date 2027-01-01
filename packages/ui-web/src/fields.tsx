@@ -68,6 +68,37 @@ export function DateField(props: ComponentProps<typeof Field>) {
   return <Field {...props} type="date" />;
 }
 
+/** A list to pick from. Nothing is chosen at first, so nobody saves a wrong one by accident. */
+export function Select({
+  label,
+  hint,
+  error,
+  onValue,
+  options,
+  placeholder,
+  ...rest
+}: Common &
+  Omit<ComponentProps<"select">, "onChange" | "id" | "className" | "children"> & {
+    options: readonly string[];
+    placeholder: string;
+  }) {
+  const id = useId();
+  return (
+    <Wrapper id={id} label={label} hint={hint} error={error}>
+      <select
+        {...rest}
+        {...describe(id, hint, error)}
+        onChange={(event) => onValue(event.target.value)}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option}>{option}</option>
+        ))}
+      </select>
+    </Wrapper>
+  );
+}
+
 export function TextArea({
   label,
   hint,

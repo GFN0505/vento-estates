@@ -1,5 +1,6 @@
 import type { HistoryEntry, HomePerson } from "@vento-estates/contracts";
-import type { EstateRole, LagosDate } from "@vento-estates/domain";
+import type { EstateRole } from "@vento-estates/domain";
+import { count, lower, showDay, trialReasonNames } from "@vento-estates/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
   principal: "Estate owner contact",
@@ -15,37 +16,6 @@ export const kindNames = {
   household: "Household member",
 } as const;
 
-const inLagos = { timeZone: "Africa/Lagos" } as const;
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  ...inLagos,
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const timeFormat = new Intl.DateTimeFormat("en-GB", {
-  ...inLagos,
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-export const showDate = (iso: string) => dateFormat.format(new Date(iso));
-export const showTime = (iso: string) => timeFormat.format(new Date(iso));
-/** Noon, so the day is the same whichever way the clock is read. */
-export const showDay = (day: LagosDate) => showDate(`${day}T12:00:00Z`);
-
-/** Nigerian numbers the way people write them: 0803 123 4567. */
-export function showPhone(phone: string): string {
-  const local = /^\+234(\d{3})(\d{3})(\d{4})$/.exec(phone);
-  return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
-}
-
-export const count = (number: number, one: string, many: string) =>
-  `${number.toLocaleString("en-NG")} ${number === 1 ? one : many}`;
-
-/** "Ada", "Ada and Bola", "Ada, Bola and Chidi" */
-export const listNames = (names: string[]) =>
-  new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
-
 /** They don't live here, so ending their link ends ownership and nobody moves out. */
 export const livesElsewhere = ({ kind, livesHere }: HomePerson) => kind === "owner" && !livesHere;
 
@@ -58,8 +28,6 @@ export function describeLink(
   const main = everyone.find(({ id }) => id === underId);
   return main ? `Household of ${main.fullName}` : "Household member";
 }
-
-export const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 const householdOf = (size: number) => count(size, "household member", "household members");
 const withHousehold = (size: number | undefined) => (size ? `, with ${householdOf(size)}` : "");
@@ -102,6 +70,12 @@ export function describeEntry({ action, personName, homeLabel, details }: Histor
         : `Changed ${person} to living away from ${home}${
             details.household ? `. Ended access for ${householdOf(details.household)}` : ""
           }`;
+    case "trial.changed":
+      return `Changed the trial's last day${details.from ? ` from ${showDay(details.from)}` : ""}${
+        details.to ? ` to ${showDay(details.to)}` : ""
+      }${details.reason ? `. Reason: ${lower(trialReasonNames[details.reason])}` : ""}`;
+    case "electricity.changed":
+      return `Turned the electricity feature ${details.on ? "on" : "off"}`;
     default:
       return "Made a change";
   }

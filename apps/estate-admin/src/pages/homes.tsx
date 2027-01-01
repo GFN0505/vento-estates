@@ -3,26 +3,22 @@ import { can } from "@vento-estates/domain";
 import {
   Badge,
   ButtonLink,
+  count,
   EmptyState,
   Field,
+  Loaded,
+  matchesSearch,
   Notice,
+  Page,
   StackedList,
   StackedRow,
+  usePassedNotice,
 } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useEstate, useHomes, usePaths } from "../estate.ts";
-import { Loaded, Page, usePassedNotice } from "../parts.tsx";
-import { count } from "../words.ts";
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** Every word must appear in the home's name or its owner's or tenant's. */
-function matches({ label, owner, tenant }: HomeSummary, search: string): boolean {
-  const text = plain(`${label} ${owner ?? ""} ${tenant ?? ""}`);
-  return plain(search)
-    .split(/\s+/)
-    .every((word) => text.includes(word));
-}
+const matches = ({ label, owner, tenant }: HomeSummary, search: string) =>
+  matchesSearch(`${label} ${owner ?? ""} ${tenant ?? ""}`, search);
 
 export function Homes() {
   const { roles } = useEstate();

@@ -1,11 +1,13 @@
 import type { ApiError } from "@vento-estates/contracts";
 
-type Problem =
+export type Problem =
   | ApiError["error"]
   /** Never sent. */
   | { code: "offline"; message: string }
   /** Sent, but no clear answer came back, so a change may or may not have been saved. */
-  | { code: "unreachable"; message: string };
+  | { code: "unreachable"; message: string }
+  /** The browser's passkey prompt gave no answer, so nothing was sent. */
+  | { code: "passkey_prompt"; message: string };
 
 export class ApiFailure extends Error {
   problem: Problem;
@@ -67,7 +69,7 @@ function unreachable(method: string, estateId: string | undefined) {
 
 export const api = {
   get: <T>(path: string, estateId?: string) => call<T>("GET", path, estateId),
-  post: <T>(path: string, body: unknown, estateId?: string) =>
+  post: <T>(path: string, body?: unknown, estateId?: string) =>
     call<T>("POST", path, estateId, body),
   patch: <T>(path: string, body: unknown, estateId?: string) =>
     call<T>("PATCH", path, estateId, body),

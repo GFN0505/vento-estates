@@ -223,6 +223,7 @@ a {
 
 .shell-nav {
   display: flex;
+  flex-wrap: wrap;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -271,7 +272,7 @@ a {
   }
 
   .shell-nav {
-    flex-direction: column;
+    flex-flow: column nowrap;
     gap: var(--space-1);
     padding: var(--space-5) var(--space-3);
     border-right: 1px solid var(--line);
@@ -381,6 +382,7 @@ legend {
 }
 
 .field input:where(:not([type="radio"])),
+.field select,
 .field textarea {
   width: 100%;
   min-height: var(--touch);
@@ -403,6 +405,7 @@ legend {
 }
 
 .has-error input:where(:not([type="radio"])),
+.has-error select,
 .has-error textarea {
   border: 2px solid var(--danger);
 }
@@ -621,6 +624,28 @@ a.row:focus-visible {
 
 .dialog::backdrop {
   background: rgb(8 30 25 / 55%);
+}
+
+/* A phone number to check digit by digit. */
+.big-number {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+}
+
+.facts dd {
+  margin: 0;
 }
 
 .names {

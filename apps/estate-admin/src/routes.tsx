@@ -1,3 +1,4 @@
+import { Crashed } from "@vento-estates/ui-web";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { AddHomes } from "./pages/add-homes.tsx";
 import { AddPerson } from "./pages/add-person.tsx";
@@ -8,7 +9,7 @@ import { History } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { Homes } from "./pages/homes.tsx";
 import { MoveOut } from "./pages/move-out.tsx";
-import { Crashed, NotFound, NotFoundHere } from "./pages/not-found.tsx";
+import { NotFound, NotFoundHere } from "./pages/not-found.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { People } from "./pages/people.tsx";
 import { SignIn } from "./pages/sign-in.tsx";

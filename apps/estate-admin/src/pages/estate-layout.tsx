@@ -2,13 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { brand } from "@vento-estates/config/brand";
 import type { EstateAnswer } from "@vento-estates/contracts";
 import { can, type Permission } from "@vento-estates/domain";
-import { AppShell, ErrorState, type NavItem } from "@vento-estates/ui-web";
+import { AppShell, api, ErrorState, Loaded, type NavItem, SignOut } from "@vento-estates/ui-web";
 import { Outlet, useParams } from "react-router";
-import { api } from "../api.ts";
 import { useEstate } from "../estate.ts";
-import { Loaded } from "../parts.tsx";
 import { pathsOf } from "../paths.ts";
-import { SignOut } from "../sign-out.tsx";
 
 export function EstateLayout() {
   const { estateId = "" } = useParams();

@@ -1,18 +1,26 @@
 import type { RoleHolder } from "@vento-estates/contracts";
 import { can, canEndRole } from "@vento-estates/domain";
 import {
+  api,
   Badge,
   Button,
   ButtonLink,
   ConfirmDialog,
   EmptyState,
+  Loaded,
+  listNames,
+  lower,
+  messageOf,
+  Page,
   StackedList,
   StackedRow,
+  showPhone,
+  useDialogs,
+  useGone,
 } from "@vento-estates/ui-web";
-import { api, messageOf } from "../api.ts";
 import { useChange, useEstate, usePaths, usePeople } from "../estate.ts";
-import { CorrectNameDialog, Loaded, mayCorrectName, Page, useDialogs, useGone } from "../parts.tsx";
-import { listNames, lower, roleNames, showPhone } from "../words.ts";
+import { CorrectNameDialog, mayCorrectName } from "../parts.tsx";
+import { roleNames } from "../words.ts";
 
 type Held = RoleHolder["roles"][number];
 type Dialog =

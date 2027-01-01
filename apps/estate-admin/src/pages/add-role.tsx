@@ -1,11 +1,9 @@
 import type { AddRoleBody, PersonInput, RoleGiven } from "@vento-estates/contracts";
 import { canGiveRole, type EstateRole, estateRoles } from "@vento-estates/domain";
-import { Button, ButtonLink, Form, RadioGroup } from "@vento-estates/ui-web";
+import { api, Button, ButtonLink, Form, Page, RadioGroup } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api } from "../api.ts";
 import { useChange, useEstate, usePaths } from "../estate.ts";
-import { Page } from "../parts.tsx";
 import { PersonFields, usePersonForm } from "../person-form.tsx";
 import { roleNames } from "../words.ts";
 

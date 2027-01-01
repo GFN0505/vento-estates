@@ -1,12 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Home, HomeAnswer, HomeList, MyEstate, RoleHolders } from "@vento-estates/contracts";
-import { useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Home, HomeAnswer, HomeList, OpenEstate, RoleHolders } from "@vento-estates/contracts";
+import { api, useChange as useSharedChange } from "@vento-estates/ui-web";
 import { useOutletContext } from "react-router";
-import { ApiFailure, api } from "./api.ts";
 import { pathsOf } from "./paths.ts";
 
 /** The open estate. The server decides what it holds and what this person can do in it. */
-export const useEstate = () => useOutletContext<MyEstate>();
+export const useEstate = () => useOutletContext<OpenEstate>();
 
 export const usePaths = () => pathsOf(useEstate().id);
 
@@ -39,42 +38,12 @@ export function usePeople(enabled = true) {
   });
 }
 
-/**
- * Saves one change at a time, so a double tap sends one request. Afterwards every screen of this
- * estate loads the latest. `done` runs only if the screen is still open.
- */
+/** Saves one change, then every screen of this estate loads the latest. */
 export function useChange<Input, Answer>(
   change: (input: Input, estateId: string) => Promise<Answer>,
 ) {
   const { id } = useEstate();
-  const client = useQueryClient();
-  const sending = useRef(false);
-  const mutation = useMutation({
-    mutationFn: (input: Input) => change(input, id),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: [id] });
-    },
-    onError: async (error) => {
-      const code = error instanceof ApiFailure ? error.problem.code : undefined;
-      if (code === "offline" || code === "signed_out" || code === "no_estate_access") return;
-      const latest = client.invalidateQueries({ queryKey: [id] });
-      // Stay busy until the new version is here, or the next try would fail as well.
-      if (code === "changed") await latest;
-    },
-    onSettled: () => {
-      sending.current = false;
-    },
-  });
-  return {
-    busy: mutation.isPending,
-    error: mutation.error,
-    reset: mutation.reset,
-    send(input: Input, done?: (answer: Answer) => unknown) {
-      if (sending.current) return;
-      sending.current = true;
-      mutation.mutate(input, { onSuccess: (answer) => done?.(answer) });
-    },
-  };
+  return useSharedChange((input: Input) => change(input, id), [id]);
 }
 
 /**
