@@ -1,6 +1,6 @@
 # 1b. People and admins
 
-**Status:** Parts 1 and 2 built. Part 3 still needs a plan. Each **Choice** was made for the owner, who can change it.
+**Status:** All three parts built. Each **Choice** was made for the owner, who can change it.
 
 **Problem:** there are no screens, homes or residents yet. **Done when** we can set up an estate, move someone out, and replace its manager without losing history.
 
