@@ -30,7 +30,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 | `estates`                            | Name, state, type of management, status.                                                    |
 | `estate_people`                      | The estate's own record of a person, linked to the `user` with that phone number.           |
 | `home_types`, `homes`, `gates`       | Structure of the estate.                                                                    |
-| `occupancies`                        | Person, home, kind (owner, tenant, household), living there or not, dates, allowed actions. |
+| `occupancies`                        | Person, home, kind (owner, tenant, household), living there or not, dates.                  |
 | `estate_roles`                       | Person, role, permission sets, dates.                                                       |
 | `management_appointments`            | Company, dates. One current per estate.                                                     |
 | `company_estate_access`              | Which company people may open this estate, and as what.                                     |
@@ -39,6 +39,16 @@ These have no `estate_id` and are reached only through narrow server functions.
 | `audit_log`                          | Permanent record of sensitive actions.                                                      |
 
 `estate_people` is separate from `users` so an estate sees only the details given to it, and never learns that a person belongs to another estate.
+
+### Homes and occupancies
+
+- **Homes** have a name that is unique among the estate's homes in use, ignoring capitals. Homes are archived, never deleted. `version` goes up with every change to the home or its people, so a change based on an old view is refused.
+- **One owner and one main tenant** per home at a time. Date ranges in the database enforce it (decision 0015). Household members are under one of them, who must live there.
+- **Two end dates.** `own_ends_at` is what the manager chose for that person. `ends_at` is when access really stops, and only a trigger sets it. For household it is the earlier of their own date and their main person's. Always check `ends_at`, through `is_current()`. Never use `own_ends_at` to decide access.
+- A last day is stored as the next midnight in Lagos. Access stops then by itself, with no job.
+- An ended occupancy never changes. Changing whether an owner lives there ends one and starts another.
+- Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
+- Platform staff's database role can't read either table.
 
 ## Gate
 

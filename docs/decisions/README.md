@@ -18,3 +18,4 @@ Each record explains one choice and why we made it. To change a decision, add a 
 | [0012](0012-visitor-data-kept-apart.md)         | Visitor details are stored apart from gate records                | Accepted                                             |
 | [0013](0013-account-per-occupier.md)            | Each resident gets their own billing account                      | Proposed. Owner to confirm                           |
 | [0014](0014-sign-in-and-sessions.md)            | Phone codes and server-held sessions                              | Proposed. Owner to confirm                           |
+| [0015](0015-one-owner-one-tenant.md)            | One owner and one main tenant per home                            | Proposed. Owner to confirm                           |
