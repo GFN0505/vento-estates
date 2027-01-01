@@ -81,7 +81,7 @@ function EstateOverview() {
       {trialEndsOn && (
         <StackedList label="Trial">
           <StackedRow title={describeTrialEnd(trialEndsOn)}>
-            Nothing changes on this site when it ends, for now.
+            Nothing changes when it ends, for now.
           </StackedRow>
         </StackedList>
       )}

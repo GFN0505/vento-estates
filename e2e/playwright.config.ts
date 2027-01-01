@@ -1,5 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
-import { apiUrl, sitePort, siteUrl } from "./ports.ts";
+import { apiUrl, sitePort, siteUrl, staffApiUrl, staffSitePort, staffSiteUrl } from "./ports.ts";
+
+/** The built site, behind the same kind of proxy as production. */
+const site = (name: string, port: number, url: string, api: string) => ({
+  command: `pnpm --filter @vento-estates/${name} exec vite preview --port ${port}`,
+  env: { API_URL: api },
+  url,
+  reuseExistingServer: false,
+});
+
+const firstAdmin = /first-admin\.spec\.ts/;
+const internalAdmin = /internal-admin\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./tests",
@@ -8,18 +19,27 @@ export default defineConfig({
   reporter: "list",
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: siteUrl,
     viewport: { width: 360, height: 740 },
     hasTouch: true,
   },
+  projects: [
+    {
+      name: "estate-admin",
+      testIgnore: [firstAdmin, internalAdmin],
+      use: { baseURL: siteUrl },
+    },
+    // On its own first, because the command refuses once any admin has a passkey.
+    { name: "first-admin", testMatch: firstAdmin, use: { baseURL: staffSiteUrl } },
+    {
+      name: "internal-admin",
+      testMatch: internalAdmin,
+      dependencies: ["first-admin"],
+      use: { baseURL: staffSiteUrl },
+    },
+  ],
   webServer: [
     { command: "node server.ts", url: `${apiUrl}/health`, reuseExistingServer: false },
-    {
-      // The built site, behind the same kind of proxy as production.
-      command: `pnpm --filter @vento-estates/estate-admin exec vite preview --port ${sitePort}`,
-      env: { API_URL: apiUrl },
-      url: siteUrl,
-      reuseExistingServer: false,
-    },
+    site("estate-admin", sitePort, siteUrl, apiUrl),
+    site("internal-admin", staffSitePort, staffSiteUrl, staffApiUrl),
   ],
 });

@@ -13,6 +13,7 @@
     "@vento-estates/db": "workspace:*",
     "@vento-estates/domain": "workspace:*",
     "@vento-estates/estate-admin": "workspace:*",
+    "@vento-estates/internal-admin": "workspace:*",
     "hono": "^5.0.7"
   },
   "devDependencies": {

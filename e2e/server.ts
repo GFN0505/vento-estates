@@ -3,24 +3,32 @@ import { connect } from "@vento-estates/db";
 import { resetTestDatabase, testUrls } from "@vento-estates/db/testing";
 import { Hono } from "hono";
 import { createApp } from "../apps/api/src/app.ts";
-import { apiPort, siteUrl } from "./ports.ts";
+import { createStaffApp } from "../apps/api/src/staff-app.ts";
+import { apiPort, siteUrl, staffApiPort, staffSiteUrl } from "./ports.ts";
 
-// The real API on the e2e test database. Text messages stay in memory for the tests to read.
+// Both real servers on the e2e test database. Text messages stay in memory for the tests to read.
 await resetTestDatabase("e2e");
-const { db } = connect(testUrls("e2e").app);
+const urls = testUrls("e2e");
 const sent = new Map<string, string>();
 let address = 0;
+// A new address each time, or the sign-in limits would stop the tests.
+const clientAddress = () => `10.0.${Math.floor(address / 250)}.${address++ % 250}`;
 
 const app = new Hono();
 app.get("/test-codes/:phone", (c) => c.json({ code: sent.get(c.req.param("phone")) ?? null }));
 app.route(
   "/",
   createApp({
-    db,
+    db: connect(urls.app).db,
     env: { AUTH_SECRET: "test-secret-that-is-long-enough-to-use", WEB_ORIGINS: [siteUrl] },
     sms: { sendLoginCode: async (phone, code) => void sent.set(phone, code) },
-    // A new address each time, or the sign-in limits would stop the tests.
-    clientAddress: () => `10.0.${Math.floor(address / 250)}.${address++ % 250}`,
+    clientAddress,
   }),
 );
+const staffApp = createStaffApp({
+  db: connect(urls.platform).db,
+  origin: staffSiteUrl,
+  clientAddress,
+});
+serve({ fetch: staffApp.fetch, hostname: "127.0.0.1", port: staffApiPort });
 serve({ fetch: app.fetch, hostname: "127.0.0.1", port: apiPort });

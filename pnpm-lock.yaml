@@ -338,6 +338,9 @@ importers:
       '@vento-estates/estate-admin':
         specifier: workspace:*
         version: link:../apps/estate-admin
+      '@vento-estates/internal-admin':
+        specifier: workspace:*
+        version: link:../apps/internal-admin
       hono:
         specifier: ^5.0.7
         version: 5.0.7
