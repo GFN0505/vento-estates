@@ -3,8 +3,8 @@ import type {
   ChangeTrialLengthBody,
   SettingsAnswer,
   SwitchElectricityBody,
-} from "@vento-estates/contracts";
-import { lagosDate } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { lagosDate } from "@vento-living/domain";
 import {
   api,
   Badge,
@@ -20,7 +20,7 @@ import {
   showDay,
   useChange,
   useDialogs,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { keys, useMay, useSettings } from "../data.ts";
 import { days } from "../words.ts";

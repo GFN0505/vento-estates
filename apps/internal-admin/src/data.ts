@@ -6,9 +6,9 @@ import type {
   MeAnswer,
   SettingsAnswer,
   StaffList,
-} from "@vento-estates/contracts";
-import { type StaffPermission, staffCan } from "@vento-estates/domain";
-import { api } from "@vento-estates/ui-web";
+} from "@vento-living/contracts";
+import { type StaffPermission, staffCan } from "@vento-living/domain";
+import { api } from "@vento-living/ui-web";
 import { useOutletContext } from "react-router";
 
 export const keys = {

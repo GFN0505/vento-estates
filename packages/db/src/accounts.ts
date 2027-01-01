@@ -5,7 +5,7 @@ import {
   lagosDate,
   type ManagementType,
   type TrialReason,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { recordAccountAction, recordStaffAction } from "./activity.ts";
 import { recordAudit } from "./audit.ts";

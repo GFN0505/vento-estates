@@ -1,4 +1,4 @@
-import { Crashed } from "@vento-estates/ui-web";
+import { Crashed } from "@vento-living/ui-web";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { Activity } from "./pages/activity.tsx";
 import { BlockedNumbers } from "./pages/blocked-numbers.tsx";

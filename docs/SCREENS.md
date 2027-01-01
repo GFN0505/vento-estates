@@ -2,6 +2,8 @@
 
 Status: **planned**, **built** or **checked** (the ui-designer has reviewed it).
 
+Every screen in both sites has the logo, and a light or dark choice at the bottom. Colours and type follow [brand](brand.md).
+
 ## Estate admin (`apps/estate-admin`)
 
 Inside an estate, every address starts with `/e/:estateId`. All screens have loading, error and offline states. Shared parts are in `packages/ui-web`.

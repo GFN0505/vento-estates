@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { testUrls } from "@vento-estates/db/testing";
-import { lagosDate } from "@vento-estates/domain";
+import { testUrls } from "@vento-living/db/testing";
+import { lagosDate } from "@vento-living/domain";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { newEstate } from "./helpers.ts";

@@ -19,6 +19,6 @@ Approved by the owner on 1 January 2027. Every stage must also pass its tests, h
 | **5c. Real provider**     | One provider; Direct only if its payment route is agreed     | A test token works on a real meter, and payments match tokens daily.                                                  |
 | **6a. Daily life**        | Faults, notices, emergency alert                             | Alerts reach guards on real phones, with clear failure messages and no mention of police.                             |
 | **6b. Subscriptions**     | Monthly fees, reminders, grace period, export                | A lapsed estate pauses correctly while its gate and alert keep working.                                               |
-| **7. Launch**             | Final security review, load and device tests, store release  | No serious issues remain, a backup restore has been tested, and both stores have approved the apps.                   |
+| **7. Launch**             | Final security review, load and device tests, name checks, store release | No serious issues remain, a backup restore has been tested, and both stores have approved the apps.                   |
 
 If legal clearance for 3c or 5a is delayed, stages 4 and 6 can go ahead without it.

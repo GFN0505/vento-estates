@@ -3,7 +3,7 @@ import { apiUrl, sitePort, siteUrl, staffApiUrl, staffSitePort, staffSiteUrl } f
 
 /** The built site, behind the same kind of proxy as production. */
 const site = (name: string, port: number, url: string, api: string) => ({
-  command: `pnpm --filter @vento-estates/${name} exec vite preview --port ${port}`,
+  command: `pnpm --filter @vento-living/${name} exec vite preview --port ${port}`,
   env: { API_URL: api },
   url,
   reuseExistingServer: false,

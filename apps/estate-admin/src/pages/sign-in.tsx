@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
-import type { CodeSent, RequestCodeBody, SignedIn, VerifyCodeBody } from "@vento-estates/contracts";
+import type { CodeSent, RequestCodeBody, SignedIn, VerifyCodeBody } from "@vento-living/contracts";
 import {
   AppShell,
   api,
@@ -13,7 +12,7 @@ import {
   PhoneField,
   phoneError,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -22,7 +21,7 @@ export function SignIn() {
   const [requestId, setRequestId] = useState<string>();
   const notice = usePassedNotice();
   return (
-    <AppShell brand={brand.displayName}>
+    <AppShell look="sign-in">
       {requestId === undefined ? (
         <AskForCode phone={phone} setPhone={setPhone} onSent={setRequestId} notice={notice} />
       ) : (

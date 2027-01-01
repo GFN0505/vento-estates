@@ -1,4 +1,4 @@
-import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-estates/domain";
+import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-living/domain";
 
 // What the API answers. Times are ISO text in UTC.
 

@@ -1,5 +1,5 @@
-import type { PersonInput } from "@vento-estates/contracts";
-import { Field, FormProblem, PhoneField, phoneError, problemOf } from "@vento-estates/ui-web";
+import type { PersonInput } from "@vento-living/contracts";
+import { Field, FormProblem, PhoneField, phoneError, problemOf } from "@vento-living/ui-web";
 import { useState } from "react";
 import { SamePersonDialog } from "./parts.tsx";
 

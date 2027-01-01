@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { lagosDate } from "@vento-estates/domain";
+import { lagosDate } from "@vento-living/domain";
 import {
   codeFor,
   expect,

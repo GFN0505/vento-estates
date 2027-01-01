@@ -1,6 +1,5 @@
-import { brand } from "@vento-estates/config/brand";
-import { type StaffPermission, staffCan } from "@vento-estates/domain";
-import { AppShell, ButtonLink, Loaded, type NavItem, Page, SignOut } from "@vento-estates/ui-web";
+import { type StaffPermission, staffCan } from "@vento-living/domain";
+import { AppShell, ButtonLink, Loaded, type NavItem, Page, SignOut } from "@vento-living/ui-web";
 import { Outlet } from "react-router";
 import { useMay, useMe, useMeQuery } from "../data.ts";
 import { paths } from "../paths.ts";
@@ -19,7 +18,6 @@ export function StaffLayout() {
   const me = query.data;
   return (
     <AppShell
-      brand={brand.displayName}
       context="Internal admin"
       nav={me ? sections.filter(({ needs }) => staffCan(me.role, needs)) : []}
       account={

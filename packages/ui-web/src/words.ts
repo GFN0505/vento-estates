@@ -1,4 +1,4 @@
-import { type LagosDate, lagosDate, normalisePhone, type TrialReason } from "@vento-estates/domain";
+import { type LagosDate, lagosDate, normalisePhone, type TrialReason } from "@vento-living/domain";
 
 const inLagos = { timeZone: "Africa/Lagos" } as const;
 const dateFormat = new Intl.DateTimeFormat("en-GB", {

@@ -1,11 +1,11 @@
-import { type ApiError, type ErrorCode, idParam } from "@vento-estates/contracts";
+import { type ApiError, type ErrorCode, idParam } from "@vento-living/contracts";
 import {
   NoEstateAccess,
   Refused,
   type RefusedCode,
   StaffNotAllowed,
   StaffSignedOut,
-} from "@vento-estates/db";
+} from "@vento-living/db";
 import { type Context, type Env, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type RequestIdVariables, requestId } from "hono/request-id";

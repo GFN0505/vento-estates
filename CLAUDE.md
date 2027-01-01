@@ -1,4 +1,4 @@
-# Vento Estates: working rules
+# Vento Living: working rules
 
 Read this before changing anything. Full detail is in `docs/`.
 
@@ -25,8 +25,8 @@ Match the steps to the risk. Agents are in `.claude/agents/`, recipes in `.claud
 
 ## Names
 
-- This product is "Vento Estates" in docs and code. The other product is "Vento Real Estate ERP".
-- Residents see "Vento". That display name lives in one config value and is never typed into a screen.
+- This product is "Vento Living" everywhere. Never write "Vento" alone: it appears only inside the logo. The other product is "Vento Real Estate".
+- The name lives in one config value and is never typed into a screen. The look and the name rules are in `docs/brand.md`.
 - Use the words in `docs/DOMAIN.md`. Say "Estate balance", never "Wallet".
 
 ## Rules that cannot be broken

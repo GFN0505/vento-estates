@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type Browser, expect, type Page } from "@playwright/test";
-import type { connect } from "@vento-estates/db";
-import type { StaffRole } from "@vento-estates/domain";
+import type { connect } from "@vento-living/db";
+import type { StaffRole } from "@vento-living/domain";
 import { newStaffLink } from "../apps/api/src/staff-link.ts";
 import { siteUrl, staffSiteUrl } from "./ports.ts";
 

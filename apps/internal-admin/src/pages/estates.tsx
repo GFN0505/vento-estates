@@ -1,4 +1,4 @@
-import type { EstateAccount } from "@vento-estates/contracts";
+import type { EstateAccount } from "@vento-living/contracts";
 import {
   ButtonLink,
   count,
@@ -10,7 +10,7 @@ import {
   Page,
   StackedList,
   StackedRow,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useEstates, useMay } from "../data.ts";
 import { paths } from "../paths.ts";

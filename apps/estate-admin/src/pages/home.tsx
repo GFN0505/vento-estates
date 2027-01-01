@@ -6,8 +6,8 @@ import type {
   HomePerson,
   LivesHereBody,
   RenameHomeBody,
-} from "@vento-estates/contracts";
-import { can } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { can } from "@vento-living/domain";
 import {
   api,
   Badge,
@@ -30,7 +30,7 @@ import {
   showPhone,
   useDialogs,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
 import { useEstate, useHome, useHomeChange, usePaths, usePeople } from "../estate.ts";

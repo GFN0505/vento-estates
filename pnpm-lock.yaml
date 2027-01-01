@@ -209,16 +209,16 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.1
         version: 14.2.1
-      '@vento-estates/config':
+      '@vento-living/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@vento-estates/contracts':
+      '@vento-living/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@vento-estates/db':
+      '@vento-living/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       hono:
@@ -240,16 +240,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.109.0
         version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
-      '@vento-estates/config':
+      '@vento-living/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@vento-estates/contracts':
+      '@vento-living/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@vento-estates/ui-web':
+      '@vento-living/ui-web':
         specifier: workspace:*
         version: link:../../packages/ui-web
       react:
@@ -283,16 +283,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.109.0
         version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
-      '@vento-estates/config':
+      '@vento-living/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@vento-estates/contracts':
+      '@vento-living/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@vento-estates/ui-web':
+      '@vento-living/ui-web':
         specifier: workspace:*
         version: link:../../packages/ui-web
       react:
@@ -323,22 +323,22 @@ importers:
       '@hono/node-server':
         specifier: ^2.2.0
         version: 2.2.0(hono@5.0.7)
-      '@vento-estates/api':
+      '@vento-living/api':
         specifier: workspace:*
         version: link:../apps/api
-      '@vento-estates/contracts':
+      '@vento-living/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
-      '@vento-estates/db':
+      '@vento-living/db':
         specifier: workspace:*
         version: link:../packages/db
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../packages/domain
-      '@vento-estates/estate-admin':
+      '@vento-living/estate-admin':
         specifier: workspace:*
         version: link:../apps/estate-admin
-      '@vento-estates/internal-admin':
+      '@vento-living/internal-admin':
         specifier: workspace:*
         version: link:../apps/internal-admin
       hono:
@@ -360,7 +360,7 @@ importers:
 
   packages/contracts:
     dependencies:
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../domain
       zod:
@@ -373,10 +373,10 @@ importers:
 
   packages/db:
     dependencies:
-      '@vento-estates/config':
+      '@vento-living/config':
         specifier: workspace:*
         version: link:../config
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../domain
       drizzle-orm:
@@ -394,18 +394,27 @@ importers:
 
   packages/ui-web:
     dependencies:
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@tanstack/react-query':
         specifier: ^5.109.0
         version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
-      '@vento-estates/config':
+      '@vento-living/config':
         specifier: workspace:*
         version: link:../config
-      '@vento-estates/contracts':
+      '@vento-living/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@vento-estates/domain':
+      '@vento-living/domain':
         specifier: workspace:*
         version: link:../domain
+      lucide-react:
+        specifier: ^1.98.0
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -493,6 +502,12 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/geist@5.3.1':
+    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
+
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -1137,6 +1152,15 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
+  lucide-react@1.98.0:
+    resolution: {integrity: sha512-jqgXiyPvRkzU3rubWiLkUdxKnpbqINIL7CEFJVgky/uXlGtWDwKNkWsDgFF06ZrLmOSSDoQoxDkt/VtMtnk1xQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   magic-string@1.5.4:
     resolution: {integrity: sha512-h3hh94s2g376Fvz58EmyQopu6y+lwzlFt16iMSfhm8WY9NMCxbBszS/n6vrFU8HwZZOc+INayL+kqTi6wcOtPw==}
 
@@ -1454,6 +1478,10 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.12':
     optional: true
+
+  '@fontsource-variable/geist@5.3.1': {}
+
+  '@fontsource-variable/inter@5.3.2': {}
 
   '@hexagon/base64@1.1.28': {}
 
@@ -1882,6 +1910,12 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  lucide-react@1.98.0(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   magic-string@1.5.4:
     dependencies:

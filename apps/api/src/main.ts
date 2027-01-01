@@ -1,5 +1,5 @@
-import { loadApiEnv } from "@vento-estates/config";
-import { assertSafeRole, connect } from "@vento-estates/db";
+import { loadApiEnv } from "@vento-living/config";
+import { assertSafeRole, connect } from "@vento-living/db";
 import { createApp } from "./app.ts";
 import { clientAddressFrom } from "./client-address.ts";
 import { run } from "./run.ts";

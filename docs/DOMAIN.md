@@ -73,7 +73,7 @@ Use these words in the apps, docs and code. The code name is in brackets where i
 
 | Don't say                              | Say                                    |
 | -------------------------------------- | -------------------------------------- |
-| Wallet, funds with Vento               | Estate balance, held by your estate    |
+| Wallet, funds with Vento Living        | Estate balance, held by your estate    |
 | Tenant, for a customer account in code | Estate                                 |
 | Panic button, SOS, emergency services  | Emergency alert to guards and managers |
 | Defaulter                              | Home with an unpaid bill               |

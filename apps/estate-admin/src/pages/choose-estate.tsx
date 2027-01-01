@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
-import type { MyEstates } from "@vento-estates/contracts";
+import type { MyEstates } from "@vento-living/contracts";
 import {
   AppShell,
   api,
@@ -13,7 +12,7 @@ import {
   StackedList,
   StackedRow,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { pathsOf } from "../paths.ts";
 import { roleNames } from "../words.ts";
 
@@ -24,7 +23,7 @@ export function ChooseEstate() {
     queryFn: async () => (await api.get<MyEstates>("/me/estates")).estates,
   });
   return (
-    <AppShell brand={brand.displayName} account={<SignOut />}>
+    <AppShell account={<SignOut />}>
       <Page title="Choose estate">
         {notice && <Notice tone="warning">{notice}</Notice>}
         <Loaded query={query}>

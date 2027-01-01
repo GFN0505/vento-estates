@@ -4,7 +4,7 @@ import {
   type LagosDate,
   lagosDate,
   type OccupancyKind,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import { type AuditEvent, actorOf, recordAudit } from "./audit.ts";

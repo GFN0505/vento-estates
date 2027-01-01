@@ -1,5 +1,5 @@
-import type { BlockPhoneBody, UnblockPhoneBody } from "@vento-estates/contracts";
-import { type BlockReason, blockReasons, normalisePhone } from "@vento-estates/domain";
+import type { BlockPhoneBody, UnblockPhoneBody } from "@vento-living/contracts";
+import { type BlockReason, blockReasons, normalisePhone } from "@vento-living/domain";
 import {
   api,
   Banner,
@@ -16,7 +16,7 @@ import {
   RadioGroup,
   showPhone,
   useChange,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { blockReasonNames } from "../words.ts";
 

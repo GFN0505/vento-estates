@@ -1,5 +1,4 @@
-import { brand } from "@vento-estates/config/brand";
-import { AppShell, ButtonLink, Page } from "@vento-estates/ui-web";
+import { AppShell, ButtonLink, Page } from "@vento-living/ui-web";
 
 /** For an address inside an estate, where the header and sections are already showing. */
 export function NotFoundHere() {
@@ -14,7 +13,7 @@ export function NotFoundHere() {
 
 export function NotFound() {
   return (
-    <AppShell brand={brand.displayName}>
+    <AppShell>
       <NotFoundHere />
     </AppShell>
   );

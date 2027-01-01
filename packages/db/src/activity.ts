@@ -1,4 +1,4 @@
-import type { BlockReason, LagosDate, StaffRole, TrialReason } from "@vento-estates/domain";
+import type { BlockReason, LagosDate, StaffRole, TrialReason } from "@vento-living/domain";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { recordAudit } from "./audit.ts";
 import type { Transaction } from "./client.ts";
