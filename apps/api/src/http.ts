@@ -46,7 +46,7 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   check_one_by_one: [409, "Check this home by itself."],
   own_home: [
     409,
-    "You're linked to this home, so you can't check it. The owner contact can. If you don't live there, a manager can end your link, or move out the main person.",
+    "You're linked to this home, so you can't check it. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.",
   ],
   already_has_role: [409, "This person already has that role."],
   already_appointed: [409, "This company already manages this estate."],

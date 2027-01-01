@@ -342,7 +342,7 @@ describe("checking", () => {
     expect(errorOf(refused)).toEqual([409, "own_home"]);
     // A resident may have added them, so it says what they can do about it.
     expect(refused.body.error.message).toBe(
-      "You're linked to this home, so you can't check it. The owner contact can. If you don't live there, a manager can end your link, or move out the main person.",
+      "You're linked to this home, so you can't check it. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.",
     );
     const other = (await read(manager)).homes.find((home) => home.mayCheck) as HomeToCheck;
     expect(errorOf(await check(manager, other, own))).toEqual([409, "own_home"]);
