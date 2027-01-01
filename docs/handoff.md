@@ -12,20 +12,27 @@ Updated at the end of each session. Last updated 1 January 2027.
 
 Stage 1b is complete.
 
+- **Stage 2a, part 1:** homes to check. The contact and managers see homes left by former role holders, and homes added by someone who has stopped managing. Every home link records who stands behind it. See the [spec](specs/2a-online-gate.md), approved by the owner, and [decision 0020](decisions/0020-who-stands-behind-a-home.md).
+
 ## Next
 
-**Stage 2a.** See the [delivery plan](delivery-plan.md). It needs a spec first, and the high-risk steps in `CLAUDE.md`.
+**Stage 2a, part 2: the resident app.** Follow the [spec](specs/2a-online-gate.md) and the high-risk steps in `CLAUDE.md`. It starts with a plan from the architect.
 
 Know before you start:
 
-- A current home opens the estate. Today that is an empty page. From 2a it lets someone do things, such as create visitor passes. A former manager or a company colleague may have given themselves a home under another number. Former committee, staff and guards with a home also keep opening it, and the access review doesn't list them. Read the risks in decision 0019, and decide what the contact or new manager should be shown.
+- **A household member added by a resident must take who stands behind them from their main person.** Otherwise their home goes on the list at once. This needs its own migration, in part 2.
+- A home still opens an empty page. Part 2 is the first time it lets someone do something.
 - Every estate request now shares a lock on its estate, and waits up to four seconds while the company is being changed. Keep requests short.
 - A new estate table must be hidden from a company's own view as well. The isolation tests fail until it is. See [data model](data-model.md).
-- `0001` to `0007` are applied. Never edit them.
+- `0001` to `0008` are applied once part 1 is merged. Never edit them. Stop the API before applying `0008`: see the [runbook](RUNBOOK.md).
 
 `draft/stage-1b` is an old local draft. Nobody reviewed it. Don't merge it.
 
 ## Waiting for the owner
+
+- **Who stands behind a home:** decision 0020.
+- **The confirmation rule:** the design rules ask for confirmation only when something ends access or moves money. Checking a home by itself also asks. Should the design-system skill list that exception?
+- **For 2a parts 6 and 7:** a Google Firebase project, a paid Apple Developer account for iPhones, test phones, and a way to get sign-in codes to them.
 
 - **Rescue command:** `--lost-passkeys` lets whoever holds the platform database password replace every admin's passkey, if the only admin loses their device. It is logged.
 - **Staff sign-in and what staff can reach:** decisions 0016 and 0017.
@@ -42,8 +49,12 @@ Know before you start:
 - An SMS provider, a host, backups and the other steps in the [runbook](RUNBOOK.md).
 - At least two admins with passkeys.
 - Alerts on unusual sign-in activity. [Decision 0014](decisions/0014-sign-in-and-sessions.md) explains the risk that remains. Our staff can now block a number.
+- A limit on requests per person. Someone who keeps loading a long list can use up the database connections and slow everyone for a few seconds.
 
 ## Small things left as they are
+
+- With very large text on a phone, the estate's name runs under **Sign out** in the header.
+- The log line for a slow query has no request id, so it can't be matched to a person's report.
 
 - Blocking then unblocking a number nobody uses creates an account with no estate. That person could then sign in to an empty list.
 - Repeating an estate set-up after the estate renamed itself says it was set up with other details. Nothing is saved wrongly.

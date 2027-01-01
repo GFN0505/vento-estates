@@ -1,6 +1,6 @@
 # 2a. Online gate
 
-**Status:** Approved by the owner on 1 January 2027. Nothing is built yet.
+**Status:** Approved by the owner on 1 January 2027. Part 1 is built.
 
 Each **Choice** was made for the owner, who can change it. **Choice (changes …)** means it differs from a document already agreed.
 
