@@ -10,7 +10,7 @@ const site = (name: string, port: number, url: string, api: string) => ({
 });
 
 const firstAdmin = /first-admin\.spec\.ts/;
-const internalAdmin = /internal-admin\.spec\.ts/;
+const internalAdmin = /internal-admin.*\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./tests",
