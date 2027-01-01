@@ -6,14 +6,14 @@ import type {
   PersonInput,
 } from "@vento-estates/contracts";
 import type { OccupancyKind } from "@vento-estates/domain";
-import { Button, ButtonLink, ErrorState, RadioGroup } from "@vento-estates/ui-web";
+import { Button, ButtonLink, ErrorState, Form, RadioGroup } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../api.ts";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";
 import { Loaded, Page } from "../parts.tsx";
 import { PersonFields, usePersonForm } from "../person-form.tsx";
-import { kindNames, showDay } from "../words.ts";
+import { kindNames, livesElsewhere, showDay } from "../words.ts";
 
 export function AddPerson() {
   const { homeId = "" } = useParams();
@@ -55,7 +55,7 @@ function blocked(home: Home, kind: OccupancyKind): string | undefined {
   if (!taken) return undefined;
   return taken.lastDay
     ? `${taken.fullName}'s last day is ${showDay(taken.lastDay)}. You can add someone new after that.`
-    : `${taken.fullName} is the ${kind === "owner" ? "owner" : "main tenant"} now. Move them out first.`;
+    : `${taken.fullName} is the ${kind === "owner" ? "owner" : "main tenant"} now. ${livesElsewhere(taken) ? "End their ownership" : "Move them out"} first.`;
 }
 
 function AddPersonForm({ home }: { home: Home }) {
@@ -101,11 +101,8 @@ function AddPersonForm({ home }: { home: Home }) {
     return { value, label: kindNames[value], hint: why ?? hint, disabled: why !== undefined };
   };
   return (
-    <form
-      className="form"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
+    <Form
+      onSubmit={() => {
         setChecked(true);
         form.submit(!errors.kind && !errors.livesHere && !errors.under);
       }}
@@ -156,6 +153,6 @@ function AddPersonForm({ home }: { home: Home }) {
           Cancel
         </ButtonLink>
       </div>
-    </form>
+    </Form>
   );
 }

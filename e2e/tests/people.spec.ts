@@ -74,3 +74,17 @@ test("a guard finds nothing here yet", async ({ page, estate }) => {
   await expect(page.getByText("Nothing for you here yet")).toBeVisible();
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });
+
+test("says so when someone else ended the role first", async ({ page, estate }) => {
+  await open(page, estate.contact.phone, estate, "/people");
+  const person = page.getByRole("listitem").filter({ hasText: "Mary Manager" });
+  await person.getByRole("button", { name: "End role" }).click();
+  const dialog = page.getByRole("dialog", { name: "End Mary Manager's role as estate manager?" });
+  await expect(dialog.getByRole("button", { name: "Go back" })).toBeFocused();
+  await estate.contact.send("DELETE", `/estate/roles/${estate.manager.roleId}`);
+  await dialog.getByRole("button", { name: "End role" }).click();
+  await expect(page.getByText("Someone else already changed this.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(person).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});

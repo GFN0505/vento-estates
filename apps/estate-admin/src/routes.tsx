@@ -8,7 +8,7 @@ import { History } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { Homes } from "./pages/homes.tsx";
 import { MoveOut } from "./pages/move-out.tsx";
-import { Crashed, NotFound } from "./pages/not-found.tsx";
+import { Crashed, NotFound, NotFoundHere } from "./pages/not-found.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { People } from "./pages/people.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
@@ -58,7 +58,7 @@ export const router = createBrowserRouter([
             element: <Needs permission="audit.view" />,
             children: [{ path: "history", element: <History /> }],
           },
-          { path: "*", element: <NotFound /> },
+          { path: "*", element: <NotFoundHere /> },
         ],
       },
       { path: "*", element: <NotFound /> },

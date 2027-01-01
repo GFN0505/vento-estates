@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   DateField,
   ErrorState,
+  Form,
   Notice,
   RadioGroup,
 } from "@vento-estates/ui-web";
@@ -14,7 +15,7 @@ import { useNavigate, useParams } from "react-router";
 import { api, messageOf } from "../api.ts";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";
 import { FormProblem, Loaded, Page } from "../parts.tsx";
-import { describeLink, listNames, showDay } from "../words.ts";
+import { describeLink, listNames, livesElsewhere, showDay } from "../words.ts";
 
 export function MoveOut() {
   const { homeId = "", occupancyId = "" } = useParams();
@@ -23,7 +24,13 @@ export function MoveOut() {
   const person = query.data?.current.find(({ id }) => id === occupancyId);
   return (
     <Page
-      title={person ? `Move out ${person.fullName}` : "Move out"}
+      title={
+        !person
+          ? "Move out"
+          : livesElsewhere(person)
+            ? `End ${person.fullName}'s ownership`
+            : `Move out ${person.fullName}`
+      }
       back={{ to: paths.home(homeId), label: query.data?.label ?? "Home" }}
       intro={person && query.data ? describeLink(person, query.data.current) : undefined}
     >
@@ -60,6 +67,8 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
         estateId,
       ),
   );
+  const elsewhere = livesElsewhere(person);
+  const endNow = elsewhere ? "End ownership now" : "End access now";
   const today = lagosDate(new Date());
   const dayError = !lastDay
     ? "Choose their last day."
@@ -72,11 +81,8 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
   const back = (notice: string) =>
     navigate(paths.home(home.id), { state: { notice }, flushSync: true });
   return (
-    <form
-      className="form"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
+    <Form
+      onSubmit={() => {
         setChecked(true);
         if (when === "now") {
           reset();
@@ -92,8 +98,13 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
           keeps that day.
         </Notice>
       )}
+      {person.kind === "owner" && person.livesHere && (
+        <Notice tone="warning" title="This also ends their ownership record here">
+          If they still own this home, go back and choose "Change to lives elsewhere".
+        </Notice>
+      )}
       <RadioGroup
-        legend="When does their access stop?"
+        legend={elsewhere ? "When does their ownership end?" : "When does their access stop?"}
         options={[
           { value: "now", label: "Now", hint: "You can't undo this, but you can add them again." },
           {
@@ -104,7 +115,13 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
         ]}
         value={when}
         onValue={setWhen}
-        error={checked && !when ? "Choose when their access stops." : undefined}
+        error={
+          checked && !when
+            ? elsewhere
+              ? "Choose when their ownership ends."
+              : "Choose when their access stops."
+            : undefined
+        }
       />
       {when === "day" && (
         <DateField
@@ -123,7 +140,7 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
       {!confirming && <FormProblem error={error} />}
       <div className="actions">
         <Button type="submit" look={when === "now" ? "danger" : "primary"} busy={busy}>
-          {when === "now" ? "End access now" : "Save last day"}
+          {when === "now" ? endNow : "Save last day"}
         </Button>
         <ButtonLink look="secondary" to={paths.home(home.id)}>
           Go back
@@ -131,14 +148,19 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
       </div>
       {confirming && (
         <ConfirmDialog
-          title={`End ${person.fullName}'s access to ${home.label}?`}
-          confirmLabel="End access now"
+          title={`End ${person.fullName}'s ${elsewhere ? "ownership of" : "access to"} ${home.label}?`}
+          confirmLabel={endNow}
           busy={busy}
           error={messageOf(error)}
-          onConfirm={() => send(null, () => back(`${person.fullName}'s access has ended.`))}
+          onConfirm={() =>
+            send(null, () =>
+              back(`${person.fullName}'s ${elsewhere ? "ownership" : "access"} has ended.`),
+            )
+          }
           onClose={() => setConfirming(false)}
         >
           <p>
+            {person.kind === "owner" && "They stop being the owner here. "}
             Access stops straight away
             {household.length > 0 && (
               <>
@@ -149,6 +171,6 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
           </p>
         </ConfirmDialog>
       )}
-    </form>
+    </Form>
   );
 }

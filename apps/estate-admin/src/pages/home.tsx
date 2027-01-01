@@ -29,9 +29,10 @@ import {
   Loaded,
   mayCorrectName,
   Page,
-  usePassedNotice,
+  useDialogs,
+  useGone,
 } from "../parts.tsx";
-import { describeLink, listNames, showDate, showDay, showPhone } from "../words.ts";
+import { describeLink, listNames, livesElsewhere, showDate, showDay, showPhone } from "../words.ts";
 
 export function HomePage() {
   const { homeId = "" } = useParams();
@@ -64,13 +65,7 @@ function HomeDetails({ home }: { home: Home }) {
       holders.find(({ id }) => id === personId)?.roles.map((r) => r.role) ?? [],
     );
   const paths = usePaths();
-  const passed = usePassedNotice();
-  const [saved, setSaved] = useState(passed);
-  const [dialog, setDialog] = useState<Dialog>();
-  const close = (notice?: string) => {
-    setDialog(undefined);
-    if (notice) setSaved(notice);
-  };
+  const { dialog, banner, open, close, closeAsGone, clear, say } = useDialogs<Dialog>();
   const cancelEnd = useHomeChange(home.id, (person: HomePerson, path, estateId) =>
     api.post<HomeAnswer>(
       `${path}/occupancies/${person.id}/cancel-end`,
@@ -91,25 +86,36 @@ function HomeDetails({ home }: { home: Home }) {
         <Button
           look="quiet"
           busy={cancelEnd.busy}
-          onClick={() =>
-            cancelEnd.send(person, () => setSaved(`${person.fullName} is no longer moving out.`))
-          }
+          onClick={() => {
+            clear();
+            cancelEnd.send(person, () =>
+              say(
+                livesElsewhere(person)
+                  ? `${person.fullName} stays the owner.`
+                  : `${person.fullName} is no longer moving out.`,
+              ),
+            );
+          }}
         >
-          Cancel move-out
+          {livesElsewhere(person) ? "Keep as owner" : "Cancel move-out"}
         </Button>
       )}
       {canEdit && (
         <ButtonLink look="quiet" to={paths.moveOut(home.id, person.id)}>
-          {person.lastDay && !person.endsWithMain ? "Change last day" : "Move out"}
+          {person.lastDay && !person.endsWithMain
+            ? "Change last day"
+            : livesElsewhere(person)
+              ? "End ownership"
+              : "Move out"}
         </ButtonLink>
       )}
       {canEdit && person.kind === "owner" && !person.lastDay && (
-        <Button look="quiet" onClick={() => setDialog({ kind: "livesHere", person })}>
-          {person.livesHere ? "Now lives elsewhere" : "Now lives here"}
+        <Button look="quiet" onClick={() => open({ kind: "livesHere", person })}>
+          {person.livesHere ? "Change to lives elsewhere" : "Change to lives here"}
         </Button>
       )}
       {canCorrect(person) && (
-        <Button look="quiet" onClick={() => setDialog({ kind: "name", person })}>
+        <Button look="quiet" onClick={() => open({ kind: "name", person })}>
           Correct name
         </Button>
       )}
@@ -123,7 +129,7 @@ function HomeDetails({ home }: { home: Home }) {
           This home was archived on {showDate(home.archivedAt)}. Its history stays here.
         </Notice>
       )}
-      {saved && <Notice tone="good">{saved}</Notice>}
+      {banner}
       {problemOf(cancelEnd.error)?.code === "ends_with_main" ? (
         <Notice tone="danger">
           Nothing was changed. This person still stops when the person they live with moves out. To
@@ -194,11 +200,11 @@ function HomeDetails({ home }: { home: Home }) {
         <section className="section" aria-labelledby="this-home">
           <h2 id="this-home">This home</h2>
           <div className="actions">
-            <Button look="secondary" onClick={() => setDialog({ kind: "rename" })}>
+            <Button look="secondary" onClick={() => open({ kind: "rename" })}>
               Rename home
             </Button>
             {home.current.length === 0 && (
-              <Button look="secondary" onClick={() => setDialog({ kind: "archive" })}>
+              <Button look="secondary" onClick={() => open({ kind: "archive" })}>
                 Archive home
               </Button>
             )}
@@ -209,21 +215,25 @@ function HomeDetails({ home }: { home: Home }) {
         </section>
       )}
 
-      {dialog?.kind === "rename" && <RenameDialog home={home} onClose={close} />}
-      {dialog?.kind === "archive" && <ArchiveDialog home={home} onClose={close} />}
+      {dialog?.kind === "rename" && (
+        <RenameDialog home={home} onClose={close} onGone={closeAsGone} />
+      )}
+      {dialog?.kind === "archive" && (
+        <ArchiveDialog home={home} onClose={close} onGone={closeAsGone} />
+      )}
       {dialog?.kind === "name" && (
         <CorrectNameDialog person={latest(dialog.person)} onClose={close} />
       )}
       {dialog?.kind === "livesHere" && (
-        <LivesHereDialog home={home} person={dialog.person} onClose={close} />
+        <LivesHereDialog home={home} person={dialog.person} onClose={close} onGone={closeAsGone} />
       )}
     </>
   );
 }
 
-type DialogProps = { home: Home; onClose: (notice?: string) => void };
+type DialogProps = { home: Home; onClose: (notice?: string) => void; onGone: () => void };
 
-function RenameDialog({ home, onClose }: DialogProps) {
+function RenameDialog({ home, onClose, onGone }: DialogProps) {
   const [label, setLabel] = useState(home.label);
   const [missing, setMissing] = useState(false);
   const { busy, error, send } = useHomeChange(home.id, (name: string, path, estateId) =>
@@ -233,6 +243,7 @@ function RenameDialog({ home, onClose }: DialogProps) {
       estateId,
     ),
   );
+  useGone(error, home.archivedAt !== null, onGone);
   return (
     <ConfirmDialog
       title={`Rename ${home.label}`}
@@ -259,7 +270,7 @@ function RenameDialog({ home, onClose }: DialogProps) {
   );
 }
 
-function ArchiveDialog({ home, onClose }: DialogProps) {
+function ArchiveDialog({ home, onClose, onGone }: DialogProps) {
   const { busy, error, send } = useHomeChange(home.id, (_: null, path, estateId) =>
     api.post<HomeAnswer>(
       `${path}/archive`,
@@ -267,6 +278,7 @@ function ArchiveDialog({ home, onClose }: DialogProps) {
       estateId,
     ),
   );
+  useGone(error, home.archivedAt !== null, onGone);
   return (
     <ConfirmDialog
       title={`Archive ${home.label}?`}
@@ -284,7 +296,7 @@ function ArchiveDialog({ home, onClose }: DialogProps) {
   );
 }
 
-function LivesHereDialog({ home, person, onClose }: DialogProps & { person: HomePerson }) {
+function LivesHereDialog({ home, person, onClose, onGone }: DialogProps & { person: HomePerson }) {
   const livesHere = !person.livesHere;
   const household = home.current.filter(({ underId }) => underId === person.id);
   const names = listNames(household.map(({ fullName }) => fullName));
@@ -295,6 +307,7 @@ function LivesHereDialog({ home, person, onClose }: DialogProps & { person: Home
       estateId,
     ),
   );
+  useGone(error, !home.current.some(({ id }) => id === person.id), onGone);
   return (
     <ConfirmDialog
       title={
@@ -307,8 +320,8 @@ function LivesHereDialog({ home, person, onClose }: DialogProps & { person: Home
         household.length > 0
           ? "Save and end household access"
           : livesHere
-            ? "Lives here"
-            : "Lives elsewhere"
+            ? "Save: lives here"
+            : "Save: lives elsewhere"
       }
       busy={busy}
       error={messageOf(error)}

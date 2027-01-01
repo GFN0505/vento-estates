@@ -6,15 +6,13 @@ import {
   ButtonLink,
   ConfirmDialog,
   EmptyState,
-  Notice,
   StackedList,
   StackedRow,
 } from "@vento-estates/ui-web";
-import { useState } from "react";
 import { api, messageOf } from "../api.ts";
 import { useChange, useEstate, usePaths, usePeople } from "../estate.ts";
-import { CorrectNameDialog, Loaded, mayCorrectName, Page, usePassedNotice } from "../parts.tsx";
-import { listNames, roleNames, showPhone } from "../words.ts";
+import { CorrectNameDialog, Loaded, mayCorrectName, Page, useDialogs, useGone } from "../parts.tsx";
+import { listNames, lower, roleNames, showPhone } from "../words.ts";
 
 type Held = RoleHolder["roles"][number];
 type Dialog =
@@ -26,13 +24,7 @@ export function People() {
   const canEdit = can(roles, "people.edit");
   const paths = usePaths();
   const query = usePeople();
-  const passed = usePassedNotice();
-  const [saved, setSaved] = useState(passed);
-  const [dialog, setDialog] = useState<Dialog>();
-  const close = (notice?: string) => {
-    setDialog(undefined);
-    if (notice) setSaved(notice);
-  };
+  const { dialog, banner, open, close, closeAsGone } = useDialogs<Dialog>();
   const add = canEdit ? <ButtonLink to={paths.addRole}>Add role</ButtonLink> : undefined;
   return (
     <Page
@@ -40,7 +32,7 @@ export function People() {
       action={add}
       intro="People who help run the estate. Residents are under Homes."
     >
-      {saved && <Notice tone="good">{saved}</Notice>}
+      {banner}
       <Loaded query={query}>
         {(people) => (
           <>
@@ -55,9 +47,7 @@ export function People() {
                     badges={person.roles.map(({ id, role }) => (
                       <Badge key={id}>{roleNames[role]}</Badge>
                     ))}
-                    actions={
-                      canEdit ? <PersonActions person={person} onOpen={setDialog} /> : undefined
-                    }
+                    actions={canEdit ? <PersonActions person={person} onOpen={open} /> : undefined}
                   >
                     {showPhone(person.phone)}
                   </StackedRow>
@@ -74,7 +64,18 @@ export function People() {
                 onClose={close}
               />
             )}
-            {dialog?.kind === "end" && <EndRolesDialog {...dialog} onClose={close} />}
+            {dialog?.kind === "end" && (
+              <EndRolesDialog
+                {...dialog}
+                isGone={
+                  !people.some(({ roles: held }) =>
+                    held.some(({ id }) => dialog.ending.some((ending) => ending.id === id)),
+                  )
+                }
+                onClose={close}
+                onGone={closeAsGone}
+              />
+            )}
           </>
         )}
       </Loaded>
@@ -136,24 +137,43 @@ function EndRolesDialog({
   person,
   ending,
   path,
+  isGone,
   onClose,
-}: Extract<Dialog, { kind: "end" }> & { onClose: (notice?: string) => void }) {
+  onGone,
+}: Extract<Dialog, { kind: "end" }> & {
+  isGone: boolean;
+  onClose: (notice?: string) => void;
+  onGone: () => void;
+}) {
   const { busy, error, send } = useChange((_: null, estateId) => api.delete(path, estateId));
-  const names = listNames(ending.map(({ role }) => roleNames[role]));
+  useGone(error, isGone, onGone);
+  const names = listNames(ending.map(({ role }) => lower(roleNames[role])));
   const many = ending.length > 1;
   return (
     <ConfirmDialog
-      title={`End ${person.fullName}'s ${many ? "roles" : "role"}?`}
-      confirmLabel={many ? "End roles" : "End role"}
+      title={
+        many
+          ? `End all of ${person.fullName}'s roles?`
+          : `End ${person.fullName}'s role as ${names}?`
+      }
+      confirmLabel={many ? "End all roles" : "End role"}
       busy={busy}
       error={messageOf(error)}
       onConfirm={() =>
-        send(null, () => onClose(`${person.fullName}'s ${many ? "roles have" : "role has"} ended.`))
+        send(null, () =>
+          onClose(
+            many
+              ? `${person.fullName}'s roles have ended.`
+              : `${person.fullName}'s role as ${names} has ended.`,
+          ),
+        )
       }
       onClose={() => onClose()}
     >
       <p>
-        {names}. What {many ? "these roles let" : "this role lets"} them do stops straight away.
+        {many
+          ? `They lose their access as ${names} straight away.`
+          : "They lose this role's access straight away."}{" "}
         Their history stays, and so does any home they live in.
       </p>
     </ConfirmDialog>

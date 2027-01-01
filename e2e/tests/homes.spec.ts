@@ -53,6 +53,7 @@ test("adds an owner, and asks when the number is saved under another name", asyn
   await page.getByRole("link", { name: "Add person" }).click();
   await page.getByRole("button", { name: "Add person" }).click();
   await expect(page.getByText("Choose how this person is linked to the home.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Owner/ })).toBeFocused();
 
   await page.getByRole("radio", { name: /^Owner/ }).check();
   await page.getByLabel("No, lives elsewhere").check();
@@ -69,6 +70,57 @@ test("adds an owner, and asks when the number is saved under another name", asyn
   await expect(page.getByText("Mary Manager was added.")).toBeVisible();
   const people = page.getByRole("list", { name: "People now" });
   await expect(people.getByRole("listitem")).toContainText("Owner, lives elsewhere");
+  await page.reload();
+  await expect(people).toBeVisible();
+  await expect(page.getByText("Mary Manager was added.")).toHaveCount(0);
+});
+
+test("changes where the owner lives, renames the home, and ends ownership", async ({
+  page,
+  estate,
+}) => {
+  const { id, version } = await estate.manager.addHome("Flat 1");
+  await estate.manager.send("POST", `/estate/homes/${id}/occupancies`, {
+    version,
+    kind: "owner",
+    livesHere: false,
+    person: { fullName: "Ola Owner", phone: testPhone() },
+  });
+  await open(page, estate.manager.phone, estate, `/homes/${id}`);
+  const owner = page.getByRole("list", { name: "People now" }).getByRole("listitem");
+
+  await owner.getByRole("button", { name: "Change to lives here" }).click();
+  await page.getByRole("button", { name: "Save: lives here" }).click();
+  await expect(owner).toContainText("Owner, lives here");
+  // The button that opened the dialog has gone, so the heading has focus.
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await owner.getByRole("link", { name: "Move out" }).click();
+  await expect(page.getByText("This also ends their ownership record here")).toBeVisible();
+  await page.getByRole("link", { name: "Go back" }).click();
+
+  await owner.getByRole("button", { name: "Change to lives elsewhere" }).click();
+  await page.getByRole("button", { name: "Save: lives elsewhere" }).click();
+  await expect(owner).toContainText("Owner, lives elsewhere");
+
+  const rename = page.getByRole("button", { name: "Rename home" });
+  await rename.click();
+  await page.getByLabel("Home name").fill("Flat One");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Flat One" })).toBeVisible();
+  await expect(page.getByText("This home is now called Flat One.")).toBeVisible();
+  await expect(rename).toBeFocused();
+
+  await owner.getByRole("link", { name: "End ownership" }).click();
+  await page.getByRole("radio", { name: /^Now/ }).check();
+  await page.getByRole("button", { name: "End ownership now" }).click();
+  const confirm = page.getByRole("dialog", { name: "End Ola Owner's ownership of Flat One?" });
+  await expect(confirm.getByRole("button", { name: "Go back" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "End ownership now" })).toBeFocused();
+  await page.getByRole("button", { name: "End ownership now" }).click();
+  await confirm.getByRole("button", { name: "End ownership now" }).click();
+  await expect(page.getByText("Ola Owner's ownership has ended.")).toBeVisible();
 });
 
 test("sets and cancels a last day, then ends access for the whole household", async ({

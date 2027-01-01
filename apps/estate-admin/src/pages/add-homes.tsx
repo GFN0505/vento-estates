@@ -1,5 +1,5 @@
 import type { AddHomesBody, HomesAdded } from "@vento-estates/contracts";
-import { Button, ButtonLink, Notice, TextArea } from "@vento-estates/ui-web";
+import { Button, ButtonLink, Form, Notice, TextArea } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, problemOf } from "../api.ts";
@@ -38,11 +38,8 @@ export function AddHomes() {
       back={{ to: paths.homes, label: "Homes" }}
       intro="Type or paste one home on each line, the way people in the estate say it."
     >
-      <form
-        className="form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+      <Form
+        onSubmit={() => {
           const mistake = check(labels);
           setWrong(mistake);
           if (mistake) return;
@@ -83,7 +80,7 @@ export function AddHomes() {
             Cancel
           </ButtonLink>
         </div>
-      </form>
+      </Form>
     </Page>
   );
 }

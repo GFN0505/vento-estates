@@ -1,6 +1,6 @@
 import type { AddRoleBody, PersonInput, RoleGiven } from "@vento-estates/contracts";
 import { canGiveRole, type EstateRole, estateRoles } from "@vento-estates/domain";
-import { Button, ButtonLink, RadioGroup } from "@vento-estates/ui-web";
+import { Button, ButtonLink, Form, RadioGroup } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api.ts";
@@ -46,11 +46,8 @@ export function AddRole() {
           : "We don't text people when you add them, so let them know yourself."
       }
     >
-      <form
-        className="form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+      <Form
+        onSubmit={() => {
           setChecked(true);
           form.submit(role !== undefined);
         }}
@@ -73,7 +70,7 @@ export function AddRole() {
             Cancel
           </ButtonLink>
         </div>
-      </form>
+      </Form>
     </Page>
   );
 }

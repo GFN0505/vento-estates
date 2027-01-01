@@ -1,5 +1,13 @@
 import type { HomeAnswer, HomeList } from "@vento-estates/contracts";
-import { expect, expectNoSidewaysScroll, open, signIn, test, testPhone } from "../helpers.ts";
+import {
+  codeFor,
+  expect,
+  expectNoSidewaysScroll,
+  open,
+  signIn,
+  test,
+  testPhone,
+} from "../helpers.ts";
 
 test("a wrong code is refused and the number is kept", async ({ page, estate }) => {
   await page.goto("/");
@@ -12,6 +20,11 @@ test("a wrong code is refused and the number is kept", async ({ page, estate }) 
   await page.getByLabel("6-digit code").fill("12");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toContainText("Enter the 6 digits");
+  const right = await codeFor(estate.manager.phone);
+  await page.getByLabel("6-digit code").fill(right === "000000" ? "000001" : "000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("That code is wrong or has expired.");
+  await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
   await page.getByRole("button", { name: "Use another number" }).click();
   await expect(page.getByLabel("Phone number")).toHaveValue(estate.manager.phone);
 });
@@ -132,4 +145,14 @@ test("no screen scrolls sideways at 360px, even with long names", async ({ page,
     await expect(page.getByText("Loading…")).toHaveCount(0);
     await expectNoSidewaysScroll(page);
   }
+});
+
+test("an unknown address inside an estate keeps one header and one page", async ({
+  page,
+  estate,
+}) => {
+  await open(page, estate.manager.phone, estate, "/nowhere");
+  await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("main")).toHaveCount(1);
 });

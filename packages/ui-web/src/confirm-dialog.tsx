@@ -1,6 +1,8 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button.tsx";
+import { focusFirstProblem } from "./form.tsx";
+import { returnFocus } from "./return-focus.ts";
 import { Notice } from "./states.tsx";
 
 /**
@@ -29,12 +31,20 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  useEffect(() => {
+  const isDangerous = look === "danger";
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
-    return () => element?.close();
-  }, []);
+    // So a stray Enter can't end anyone's access.
+    if (isDangerous) cancel.current?.focus();
+    return () => {
+      element?.close();
+      returnFocus(opener);
+    };
+  }, [isDangerous]);
   // Outside the page's own form, because a form can't hold another one.
   return createPortal(
     <dialog
@@ -52,7 +62,9 @@ export function ConfirmDialog({
           event.preventDefault();
           // React passes events up to the component that opened this, which may be a form.
           event.stopPropagation();
-          if (!busy) onConfirm();
+          if (busy) return;
+          onConfirm();
+          focusFirstProblem(event.currentTarget);
         }}
       >
         <h2 id={titleId}>{title}</h2>
@@ -62,7 +74,7 @@ export function ConfirmDialog({
           <Button type="submit" look={look} busy={busy}>
             {confirmLabel}
           </Button>
-          <Button look="secondary" disabled={busy} onClick={onClose}>
+          <Button ref={cancel} look="secondary" disabled={busy} onClick={onClose}>
             {cancelLabel}
           </Button>
         </div>

@@ -16,7 +16,7 @@ Inside an estate, every address starts with `/e/:estateId`. All screens have loa
 | Add homes | `/homes/add` | Manager | Paste one name on each line. Repeated names are listed and nothing is saved | Built |
 | Home | `/homes/:homeId` | Contact, manager, committee | People now and past people. The manager can cancel a move-out, change whether the owner lives there, rename and archive. The contact and manager can correct names | Built |
 | Add person | `/homes/:homeId/add-person` | Manager | Owner, main tenant or household member. Asks first if the number is saved under another name | Built |
-| Move out | `/homes/:homeId/move-out/:occupancyId` | Manager | End now, or at the end of a chosen day in Lagos. Says who else stops | Built |
+| Move out | `/homes/:homeId/move-out/:occupancyId` | Manager | End now, or at the end of a chosen day in Lagos. Says who else stops. Called "End ownership" for an owner who lives elsewhere | Built |
 | People and roles | `/people` | Contact, manager, committee | Who has a role. End roles and correct names | Built |
 | Add role | `/people/add-role` | Contact, manager | Only the roles this person may give | Built |
 | History | `/history` | Contact, manager, committee | Every change, newest first | Built |

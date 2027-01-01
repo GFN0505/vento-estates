@@ -9,8 +9,8 @@ import {
   Notice,
   PageHeader,
 } from "@vento-estates/ui-web";
-import { type ComponentProps, type ReactNode, useState } from "react";
-import { useLocation } from "react-router";
+import { type ComponentProps, type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { api, messageOf, problemOf } from "./api.ts";
 import { useChange } from "./estate.ts";
 
@@ -72,11 +72,60 @@ export function FormProblem({ error }: { error: unknown }) {
   return message ? <Notice tone="danger">{message}</Notice> : null;
 }
 
-/** A message the last screen left for this one, such as "Ada Obi was added." */
+/**
+ * A message the last screen left for this one, such as "Ada Obi was added." It is taken out of
+ * the browser's history once read, so it doesn't come back on reload or Back.
+ */
 export function usePassedNotice(): string | undefined {
-  const state: unknown = useLocation().state;
-  const notice = state && typeof state === "object" && "notice" in state ? state.notice : undefined;
-  return typeof notice === "string" ? notice : undefined;
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
+  const [notice] = useState(() => {
+    const passed = state && typeof state === "object" && "notice" in state ? state.notice : null;
+    return typeof passed === "string" ? passed : undefined;
+  });
+  useEffect(() => {
+    if (state) navigate(pathname, { replace: true, state: null, preventScrollReset: true });
+  }, [state, pathname, navigate]);
+  return notice;
+}
+
+/** One open dialog and the message about the last change. A new change clears the old message. */
+export function useDialogs<Dialog>() {
+  const passed = usePassedNotice();
+  const [notice, setNotice] = useState<{ tone: "good" | "warning"; text: string } | undefined>(
+    passed ? { tone: "good", text: passed } : undefined,
+  );
+  const [dialog, setDialog] = useState<Dialog>();
+  return {
+    dialog,
+    banner: notice && <Notice tone={notice.tone}>{notice.text}</Notice>,
+    clear: () => setNotice(undefined),
+    say: (text: string) => setNotice({ tone: "good", text }),
+    open(next: Dialog) {
+      setNotice(undefined);
+      setDialog(next);
+    },
+    close(saved?: string) {
+      setDialog(undefined);
+      if (saved) setNotice({ tone: "good", text: saved });
+    },
+    closeAsGone() {
+      setDialog(undefined);
+      setNotice({
+        tone: "warning",
+        text: "Someone else already changed this. Here are the latest details.",
+      });
+    },
+  };
+}
+
+/** Closes a dialog when someone else's change left it nothing to act on. */
+export function useGone(error: unknown, isGone: boolean, closeAsGone: () => void) {
+  const close = useEffectEvent(closeAsGone);
+  const gone = isGone && problemOf(error)?.code === "changed";
+  useEffect(() => {
+    if (gone) close();
+  }, [gone]);
 }
 
 export const phoneError = (phone: string) =>

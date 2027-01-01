@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { brand } from "@vento-estates/config/brand";
 import type { CodeSent, RequestCodeBody, SignedIn, VerifyCodeBody } from "@vento-estates/contracts";
-import { AppShell, Button, Field, Notice, PhoneField } from "@vento-estates/ui-web";
+import { AppShell, Button, Field, Form, Notice, PhoneField } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api.ts";
@@ -46,11 +46,8 @@ function AskForCode({
   return (
     <Page title="Sign in" intro="Look after your estate's homes and people.">
       {notice && <Notice>{notice}</Notice>}
-      <form
-        className="form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+      <Form
+        onSubmit={() => {
           const wrong = phoneError(phone);
           setProblem(wrong);
           if (wrong || ask.isPending) return;
@@ -71,7 +68,7 @@ function AskForCode({
             Send code
           </Button>
         </div>
-      </form>
+      </Form>
     </Page>
   );
 }
@@ -106,11 +103,8 @@ function EnterCode({
       title="Enter your code"
       intro={`If ${phone.trim()} has an account, we've texted it a 6-digit code.`}
     >
-      <form
-        className="form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+      <Form
+        onSubmit={() => {
           const digits = code.replace(/\s/g, "");
           const right = /^\d{6}$/.test(digits);
           setProblem(right ? undefined : "Enter the 6 digits from the text message.");
@@ -163,7 +157,7 @@ function EnterCode({
             Use another number
           </Button>
         </div>
-      </form>
+      </Form>
     </Page>
   );
 }
