@@ -54,6 +54,8 @@ export type ErrorCode =
   | "already_set_up"
   /** The contact's name isn't the one given, or there is no contact. We never say which. */
   | "name_differs"
+  /** The estate or company had other changes under way. Nothing was changed. Try again. */
+  | "busy"
   | "server_error";
 
 /** Extra facts that come with some errors. */
@@ -205,8 +207,8 @@ export type ReviewedRole = {
   givenUnder: { name: string } | null;
 };
 /**
- * One home of someone a company chose for this estate, who can't open it through a company now.
- * View only.
+ * One home of someone who was manager here, through a company or by role, and isn't now. The home
+ * still opens the estate for them. View only.
  */
 export type ReviewedHome = {
   /** The occupancy. */
@@ -219,14 +221,17 @@ export type ReviewedHome = {
   kind: OccupancyKind;
   /** The last day of access in Lagos, when one is set. */
   lastDay: LagosDate | null;
-  /** The company that chose them, which may be the one here now. The latest, if several did. */
-  company: { name: string };
+  /**
+   * The company that chose them, which may be the one here now. The latest, if several did. Null
+   * for someone who only ever held the manager role itself.
+   */
+  company: { name: string } | null;
 };
 /** GET /estate/access-review. Both are in name order. */
 export type AccessReview = {
   /** Every current role but the contact's own `principal`. Not the company's own managers. */
   roles: ReviewedRole[];
-  /** Nobody who is a manager from the company now, because their company chooses them. */
+  /** Nobody who is a manager now, by role or through the company. */
   homes: ReviewedHome[];
 };
 
