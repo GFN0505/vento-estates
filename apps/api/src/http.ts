@@ -1,5 +1,6 @@
 import { type ApiError, type ErrorCode, idParam } from "@vento-estates/contracts";
 import {
+  NoCompanyAccess,
   NoEstateAccess,
   Refused,
   type RefusedCode,
@@ -54,7 +55,7 @@ export const notFound = () => new Refusal(404, "not_found", "We couldn't find th
 const noEstateAccess = () =>
   new Refusal(404, "no_estate_access", "You don't have access to this estate.");
 /** The same for a company that doesn't exist, so nobody learns which ids are real. */
-export const noCompanyAccess = () =>
+const noCompanyAccess = () =>
   new Refusal(404, "no_company_access", "You don't have access to this company.");
 /** The same for a wrong code and for a code that isn't for the company shown. */
 export const companyNotFound = () =>
@@ -93,6 +94,7 @@ export const signedOut = () => new Refusal(401, "signed_out", "Please sign in.")
 /** Errors from the database package that stand for one of our answers. */
 function asRefusal(error: Error): Error {
   if (error instanceof NoEstateAccess) return noEstateAccess();
+  if (error instanceof NoCompanyAccess) return noCompanyAccess();
   if (error instanceof StaffSignedOut) return signedOut();
   if (error instanceof StaffNotAllowed) return notAllowed();
   return error;

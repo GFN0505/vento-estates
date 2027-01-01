@@ -1,6 +1,12 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
+import { companyCodeAlphabet, companyCodeLength } from "@vento-estates/domain";
 
 export const newLoginCode = () => String(randomInt(1_000_000)).padStart(6, "0");
+/** Never changes once given out. See docs/decisions/0019. */
+export const newCompanyCode = () =>
+  Array.from({ length: companyCodeLength }, () =>
+    companyCodeAlphabet.charAt(randomInt(companyCodeAlphabet.length)),
+  ).join("");
 export const newSessionToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest();
 
@@ -11,6 +17,8 @@ export function keyedHasher(secret: string) {
   return {
     phone: (phone: string) => hash("phone", phone),
     address: (address: string) => hash("address", address),
+    /** Stands for a person when we count their wrong company codes. */
+    companyCodeTries: (userId: string) => hash("company code tries", userId),
     code: (phone: string, code: string) => hash("code", `${phone}\0${code}`),
   };
 }
