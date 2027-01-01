@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { can, canEndRole, canGiveRole, estateRoles, normalisePhone } from "../src/index.ts";
+import {
+  can,
+  canEndRole,
+  canGiveRole,
+  canGiveSelf,
+  estateRoles,
+  normalisePhone,
+} from "../src/index.ts";
 
 describe("phone numbers", () => {
   test.each([
@@ -26,6 +33,21 @@ describe("permissions", () => {
       expect(can([role], "audit.view")).toBe(false);
       expect(can([role], "estate.edit")).toBe(false);
     }
+  });
+
+  test("only the manager changes homes, and only the contact, manager and committee see them", () => {
+    const having = (permission: "homes.view" | "homes.edit" | "people.edit") =>
+      estateRoles.filter((role) => can([role], permission));
+    expect(having("homes.view")).toEqual(["principal", "manager", "committee"]);
+    expect(having("homes.edit")).toEqual(["manager"]);
+    expect(having("people.edit")).toEqual(["principal", "manager"]);
+  });
+
+  test("the only role someone can give themselves is manager, as the owner contact", () => {
+    const pairs = estateRoles.flatMap((by) =>
+      estateRoles.filter((role) => canGiveSelf([by], role)).map((role) => `${by} ${role}`),
+    );
+    expect(pairs).toEqual(["principal manager"]);
   });
 
   test("no role gives no access", () => expect(can([], "estate.view")).toBe(false));

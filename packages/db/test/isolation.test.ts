@@ -26,11 +26,12 @@ async function runIn(estateId: string, query: ReturnType<typeof sql>) {
     return await app.db.transaction(async (tx) => {
       await setScope(tx, { estateId });
       const result = await tx.execute(query);
-      return { rows: result.rows, count: result.rowCount ?? 0, refused: null };
+      return { rows: result.rows, count: result.rowCount ?? 0, refused: null, message: "" };
     });
   } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause;
-    return { rows: [], count: 0, refused: cause?.code ?? "unknown" };
+    const { code = "unknown", message = "" } =
+      (error as { cause?: { code?: string; message?: string } }).cause ?? {};
+    return { rows: [], count: 0, refused: code, message };
   }
 }
 
@@ -137,11 +138,27 @@ describe.each(tables)("$name", ({ name, key }) => {
   test("refuses adding a row to another estate", async () => {
     const [row] = (await runIn(b, sql`select to_jsonb(t) as row from ${table} t limit 1`)).rows;
     const copy = JSON.stringify(row?.row);
+    const { rows: columns } = await owner.query<{ column_name: string }>(
+      `select column_name from information_schema.columns
+       where table_schema = 'public' and table_name = $1
+         and has_column_privilege('vento_app', $1::regclass, column_name, 'insert')`,
+      [name],
+    );
+    // Use only columns the API may fill. Otherwise the missing grant refuses the row, and a
+    // broken policy would go unnoticed.
+    const allowed = columns.map(({ column_name }) => sql.identifier(column_name));
+    const list = allowed.length > 0 ? sql.join(allowed, sql`, `) : column;
     const added = await runIn(
       a,
-      sql`insert into ${table} select * from jsonb_populate_record(null::${table}, ${copy}::jsonb)`,
+      sql`insert into ${table} (${list})
+          select ${list} from jsonb_populate_record(null::${table}, ${copy}::jsonb)`,
     );
     expect(added.refused).toBe(refusedByPermission);
+    expect(added.message).toBe(
+      allowed.length > 0
+        ? `new row violates row-level security policy for table "${name}"`
+        : `permission denied for table ${name}`,
+    );
   });
 });
 
@@ -204,26 +221,36 @@ describe("history can't be rewritten by the API's role", () => {
       sql`insert into estate_roles
       (estate_id, person_id, role, started_at)
       select estate_id, id, 'guard', '2020-01-01' from estate_people limit 1`,
+      "permission denied for table estate_roles",
     ],
     [
       "an owner contact",
       sql`insert into estate_roles (estate_id, person_id, role)
       select estate_id, id, 'principal' from estate_people limit 1`,
+      "app_never_makes_principals",
     ],
     [
       "an audit entry with a chosen time",
       sql`insert into audit_log
-      (estate_id, actor_kind, action, created_at)
-      values (current_estate_id(), 'platform', 'x', '2020-01-01')`,
+      (estate_id, actor_kind, actor_id, action, created_at)
+      select estate_id, 'person', id, 'x', '2020-01-01' from estate_people limit 1`,
+      "permission denied for table audit_log",
     ],
     [
       "an audit entry in our name",
       sql`insert into audit_log (estate_id, actor_kind, action)
       values (current_estate_id(), 'platform', 'x')`,
+      "app_acts_as_people",
     ],
-    ["a role ended in the past", sql`update estate_roles set ended_at = started_at`],
-  ])("refuses %s", async (_name, query) => {
-    expect((await runIn(a, query)).refused).toBe(refusedByPermission);
+    [
+      "a role ended in the past",
+      sql`update estate_roles set ended_at = started_at - interval '1 day'`,
+      "a role can only be ended once",
+    ],
+  ])("refuses %s", async (_name, query, reason) => {
+    const result = await runIn(a, query);
+    expect(result.refused).toBe(refusedByPermission);
+    expect(result.message).toContain(reason);
   });
 
   test("refuses bringing back an ended role", async () => {

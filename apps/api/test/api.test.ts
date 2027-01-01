@@ -2,6 +2,7 @@ import { loadApiEnv } from "@vento-estates/config";
 import { connect, createEstate } from "@vento-estates/db";
 import { testPhone, testUrls } from "@vento-estates/db/testing";
 import type { EstateRole } from "@vento-estates/domain";
+import pg from "pg";
 import { afterAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 
@@ -119,6 +120,25 @@ describe("sign-in", () => {
     const guess = { ...mine, requestId: crypto.randomUUID(), code: "123456" };
     for (let i = 0; i < 6; i++) await call("POST", "/auth/verify", { body: guess, headers });
     expect((await call("POST", "/auth/verify", { body: mine })).status).toBe(200);
+    await askForCode(phone);
+  });
+
+  test("one patient stranger can't use up a phone number's codes for the day", async () => {
+    const { phone } = await newEstate();
+    const headers = { "x-test-address": "198.51.100.8" };
+    const owner = new pg.Client({ connectionString: testUrls("api").owner });
+    await owner.connect();
+    const statuses: number[] = [];
+    try {
+      for (let i = 0; i < 8; i++) {
+        statuses.push((await call("POST", "/auth/code", { body: { phone }, headers })).status);
+        // As if the stranger waited two hours each time. Eight tries still fit in a day.
+        await owner.query("update login_codes set created_at = created_at - interval '2 hours'");
+      }
+    } finally {
+      await owner.end();
+    }
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429, 429, 429]);
     await askForCode(phone);
   });
 
@@ -315,6 +335,10 @@ describe("roles", () => {
     const manager = await addPerson(principal, "manager");
     const path = `/estate/people/${manager.personId}/roles`;
     expect((await call("POST", path, { ...manager, body: { role: "guard" } })).status).toBe(403);
+    // The same id in capitals is still the same person.
+    const capitals = `/estate/people/${manager.personId.toUpperCase()}/roles`;
+    const again = await call("POST", capitals, { ...manager, body: { role: "guard" } });
+    expect(again.status).toBe(403);
   });
 
   test("the owner contact can end every role someone holds, in one go", async () => {

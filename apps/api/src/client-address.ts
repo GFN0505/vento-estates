@@ -6,7 +6,9 @@ import type { Context } from "hono";
  * One internet customer can use billions of IPv6 addresses, all sharing the first four
  * groups, so limits count those four. IPv4 addresses are used whole.
  */
-export function limitKey(address: string): string {
+export function limitKey(sent: string): string {
+  // Some proxies add the port. Keeping it would give every connection its own limit.
+  const address = /^\[(.+)\](?::\d+)?$/.exec(sent)?.[1] ?? /^([\d.]+):\d+$/.exec(sent)?.[1] ?? sent;
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
   if (mapped && isIPv4(mapped)) return mapped;
   const plain = address.split("%")[0] ?? "";
@@ -18,6 +20,12 @@ export function limitKey(address: string): string {
     const tail = end === "" ? 0 : end.split(":").length + (end.includes(".") ? 1 : 0);
     while (groups.length + tail < 8) groups.push("0");
     groups.push(...end.split(":"));
+  }
+  // An IPv4 address written as IPv6, such as ::ffff:cb00:7109.
+  const values = groups.map((group) => Number.parseInt(group, 16));
+  if (values.slice(0, 5).every((value) => value === 0) && values[5] === 0xffff) {
+    const [high = 0, low = 0] = values.slice(6);
+    return [high >> 8, high & 255, low >> 8, low & 255].join(".");
   }
   const firstFour = groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16));
   return `${firstFour.join(":")}::/64`;

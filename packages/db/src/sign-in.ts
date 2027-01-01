@@ -6,7 +6,8 @@ import { loginCodes, sessions, signInTries, users } from "./schema.ts";
 export const signInLimits = {
   // For one phone number asked for from one place.
   secondsBetweenCodes: 60,
-  codesPerHour: 5,
+  // Well under the daily limit below, so one place can't use up someone's whole day.
+  codesPerDay: 5,
   // For one phone number from anywhere. Limits SMS cost and guessing.
   codesPerPhonePerDay: 15,
   // For one place. Mobile networks put many people behind one address, so this is generous.
@@ -42,8 +43,7 @@ export async function saveLoginCode(
       )
       select (
         (select count(*) from phone) < ${signInLimits.codesPerPhonePerDay}
-        and (select count(*) from same_place where created_at > now() - interval '1 hour')
-          < ${signInLimits.codesPerHour}
+        and (select count(*) from same_place) < ${signInLimits.codesPerDay}
         and not exists (select 1 from same_place
           where created_at > now() - make_interval(secs => ${signInLimits.secondsBetweenCodes}))
         and (select count(*) from login_codes where ip_hash = ${input.ipHash}
