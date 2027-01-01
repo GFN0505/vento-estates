@@ -40,7 +40,7 @@
 **Internal admin (PR 2)**
 
 - A command invites the first admin. Others get a one-use, 24-hour link, which an admin copies and sends. A lost passkey is revoked and a new link issued. The last admin can't be removed. **Choice:** sessions last 8 hours, a working day.
-- **Choice:** the same command rescues us if no admin can sign in, and refuses to run while one can.
+- **Choice:** the same command rescues us if no admin has a passkey, and refuses while one has. If the only admin loses their device, `--lost-passkeys` cancels every admin's passkey and invites a new admin. It is logged, and needs the platform database password.
 - **Choice:** nobody can change their own platform role or remove themselves.
 - Estate set-up ends with a review of the contact's phone number, because a wrong one can't be corrected until 2c. The 1a command that created estates goes, because it skips sign-in.
 - The default trial length has a start date (30 days at first) and never moves existing trials. One estate's end date can be changed with a reason. **Choice:** admins change the default; operations and admins change one estate, matching who sets up trials. **Choice:** the reason is picked from a short list, because the history never holds free text.
