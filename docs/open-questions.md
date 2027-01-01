@@ -36,6 +36,7 @@ Nothing here is settled. Research was done on 1 January 2027, partly from second
 | How long can a gate phone work offline before passes turn amber?                                                   | 12 hours. The estate may choose 1 to 24.                                                    |
 | How long are visitor names kept?                                                                                   | 90 days.                                                                                    |
 | Our monthly fee, percentage and cap?                                                                               | No default. Must be set before the first paying estate.                                     |
+| One current owner and one main tenant per home, with everyone else as household? | Yes. One clear person to bill. See the [1b spec](specs/1b-people-and-admins.md). |
 
 ## For an accountant
 

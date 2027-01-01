@@ -5,15 +5,29 @@ Read this before changing anything. Full detail is in `docs/`.
 ## How we work
 
 - Build one stage at a time, in the order in `docs/delivery-plan.md`. A stage must be usable, tested and documented before the next starts.
-- Do not add features outside `docs/product-brief.md` without asking the owner.
+- Do not add features outside `docs/PRODUCT.md` without asking the owner.
 - Do not treat anything in `docs/open-questions.md` as settled.
 - **This repository is public.** Never commit customer names, pilot details, personal data, provider contracts or anything secret.
+
+Match the steps to the risk. Agents are in `.claude/agents/`, recipes in `.claude/skills/`. Add a new one only when a stage needs it.
+
+| Work | Steps |
+|---|---|
+| **Small:** wording, styling, simple fixes | Build, test, pull request |
+| **Normal:** a new screen or list | One short spec-and-plan, build, **tester**, **reviewer**, and **ui-designer** for new screens |
+| **High risk:** money, sign-in, permissions, gate, personal data, tables | **product-manager** spec, **architect** plan, owner approval, build, **tester**, **reviewer**, **security**, fix in one pass |
+
+- The main session coordinates, checks each agent's work and is the only one that talks to the owner.
+- Brief agents briefly: point to files, don't repeat them. Run builders at the same time only when they touch different files. One at a time for migrations.
+- Use one session for each stage or large piece. End it with a handoff in `docs/handoff.md` and the exact first message for the next session.
+- Work on branches in small pull requests. Never push to `main`. CI must pass. Merge when the owner says so.
+- Docs are part of done. See `docs/README.md`.
 
 ## Names
 
 - This product is "Vento Estates" in docs and code. The other product is "Vento Real Estate ERP".
 - Residents see "Vento". That display name lives in one config value and is never typed into a screen.
-- Use the words in `docs/glossary.md`. Say "Estate balance", never "Wallet".
+- Use the words in `docs/DOMAIN.md`. Say "Estate balance", never "Wallet".
 
 ## Rules that cannot be broken
 
