@@ -1,12 +1,13 @@
 import type { EstateRole } from "@vento-estates/domain";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client.ts";
-import { estatePeople, estateRoles, estates } from "./schema.ts";
+import { asRefused } from "./refused.ts";
 
 export type EstateAccess = {
   tx: Transaction;
   estateId: string;
   personId: string;
+  /** Empty for someone whose only link is a home, so every permission check refuses them. */
   roles: EstateRole[];
 };
 
@@ -23,58 +24,63 @@ export async function setScope(tx: Transaction, scope: { estateId: string } | { 
   );
 }
 
+// For a query that calls estate_people "p".
+const rolesNow = sql`array(
+  select r.role from estate_roles r
+  where r.estate_id = p.estate_id and r.person_id = p.id and r.ended_at is null
+  order by r.id)`;
+const hasHomeNow = sql`exists (
+  select 1 from occupancies o
+  where o.estate_id = p.estate_id and o.person_id = p.id and is_current(o.starts_at, o.ends_at))`;
+
 /**
  * The only way for a signed-in person to reach estate data.
  *
  * `claim.estateId` is what the client asked for and is not trusted. We look for the person's
- * current roles there first, in the same transaction, and stop if there are none.
+ * current roles and homes there first, in the same transaction, and stop if there are none.
  */
 export async function withEstate<T>(
   db: Database,
   claim: { userId: string; estateId: string },
   work: (access: EstateAccess) => Promise<T>,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    await setScope(tx, { estateId: claim.estateId });
-    const links = await tx
-      .select({ personId: estatePeople.id, role: estateRoles.role })
-      .from(estatePeople)
-      .innerJoin(
-        estateRoles,
-        and(eq(estateRoles.personId, estatePeople.id), isNull(estateRoles.endedAt)),
-      )
-      .where(and(eq(estatePeople.userId, claim.userId), eq(estatePeople.estateId, claim.estateId)));
-    const first = links[0];
-    if (!first) throw new NoEstateAccess();
-    return work({
-      tx,
-      estateId: claim.estateId,
-      personId: first.personId,
-      roles: links.map((link) => link.role),
+  try {
+    return await db.transaction(async (tx) => {
+      await setScope(tx, { estateId: claim.estateId });
+      const { rows } = await tx.execute<{
+        personId: string;
+        roles: EstateRole[];
+        hasHome: boolean;
+      }>(sql`
+        select p.id as "personId", ${rolesNow} as roles, ${hasHomeNow} as "hasHome"
+        from estate_people p
+        where p.estate_id = ${claim.estateId} and p.user_id = ${claim.userId}`);
+      const person = rows[0];
+      if (!person || (person.roles.length === 0 && !person.hasHome)) throw new NoEstateAccess();
+      return work({
+        tx,
+        estateId: claim.estateId,
+        personId: person.personId,
+        roles: person.roles,
+      });
     });
-  });
+  } catch (error) {
+    throw asRefused(error);
+  }
 }
 
 /** Estates a signed-in person can open now. */
 export async function listMyEstates(db: Database, userId: string) {
   return db.transaction(async (tx) => {
     await setScope(tx, { userId });
-    const rows = await tx
-      .select({ id: estates.id, name: estates.name, role: estateRoles.role })
-      .from(estatePeople)
-      .innerJoin(
-        estateRoles,
-        and(eq(estateRoles.personId, estatePeople.id), isNull(estateRoles.endedAt)),
-      )
-      .innerJoin(estates, eq(estates.id, estatePeople.estateId))
-      .where(eq(estatePeople.userId, userId))
-      .orderBy(asc(estates.name), asc(estates.id));
-    const byId = new Map<string, { id: string; name: string; roles: EstateRole[] }>();
-    for (const { id, name, role } of rows) {
-      const estate = byId.get(id) ?? { id, name, roles: [] };
-      estate.roles.push(role);
-      byId.set(id, estate);
-    }
-    return [...byId.values()];
+    const { rows } = await tx.execute<{ id: string; name: string; roles: EstateRole[] }>(sql`
+      select id, name, roles from (
+        select e.id, e.name, ${rolesNow} as roles, ${hasHomeNow} as has_home
+        from estate_people p join estates e on e.id = p.estate_id
+        where p.user_id = ${userId}
+      ) mine
+      where has_home or cardinality(roles) > 0
+      order by name, id`);
+    return rows;
   });
 }

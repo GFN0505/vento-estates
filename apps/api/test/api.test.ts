@@ -1,89 +1,9 @@
 import { loadApiEnv } from "@vento-estates/config";
-import { connect, createEstate } from "@vento-estates/db";
 import { testPhone, testUrls } from "@vento-estates/db/testing";
 import type { EstateRole } from "@vento-estates/domain";
 import pg from "pg";
-import { afterAll, describe, expect, test } from "vitest";
-import { createApp } from "../src/app.ts";
-
-const urls = testUrls("api");
-const main = connect(urls.app);
-const platform = connect(urls.platform);
-const origin = "http://localhost:5173";
-
-const sent = new Map<string, string>();
-/** Asks for a code and returns what the person would then type in. */
-async function askForCode(phone: string, client = "mobile") {
-  const asked = await call("POST", "/auth/code", { body: { phone } });
-  expect(asked.status).toBe(200);
-  return { requestId: asked.body.requestId as string, phone, code: sent.get(phone), client };
-}
-let address = 0;
-const app = createApp({
-  db: main.db,
-  env: { AUTH_SECRET: "test-secret-that-is-long-enough-to-use", WEB_ORIGINS: [origin] },
-  sms: { sendLoginCode: async (phone, code) => void sent.set(phone, code) },
-  clientAddress: (c) => c.req.header("x-test-address") ?? `10.0.0.${address++}`,
-});
-
-afterAll(() => Promise.all([main.close(), platform.close()]));
-
-type CallOptions = {
-  body?: unknown;
-  token?: string;
-  estateId?: string;
-  headers?: Record<string, string>;
-};
-async function call(method: string, path: string, options: CallOptions = {}) {
-  const headers: Record<string, string> = { ...options.headers };
-  if (options.token) headers.authorization = `Bearer ${options.token}`;
-  if (options.estateId) headers["x-estate-id"] = options.estateId;
-  const init: RequestInit = { method, headers };
-  if (options.body !== undefined) {
-    headers["content-type"] = "application/json";
-    init.body = JSON.stringify(options.body);
-  }
-  const response = await app.request(path, init);
-  const text = await response.text();
-  return {
-    status: response.status,
-    headers: response.headers,
-    body: text ? JSON.parse(text) : null,
-  };
-}
-
-async function signIn(phone: string): Promise<string> {
-  const verified = await call("POST", "/auth/verify", { body: await askForCode(phone) });
-  expect(verified.status).toBe(200);
-  return verified.body.token;
-}
-
-async function newEstate() {
-  const phone = testPhone();
-  const { estateId } = await createEstate(platform.db, {
-    name: "Palm Court",
-    state: "Lagos",
-    managementType: "association",
-    principal: { fullName: "Owner Contact", phone },
-  });
-  return { estateId, phone, token: await signIn(phone) };
-}
-
-async function addPerson(by: { estateId: string; token: string }, role: EstateRole) {
-  const phone = testPhone();
-  const added = await call("POST", "/estate/people", {
-    ...by,
-    body: { fullName: `A ${role}`, phone, role },
-  });
-  expect(added.status).toBe(201);
-  return { estateId: by.estateId, phone, token: await signIn(phone), ...added.body } as {
-    estateId: string;
-    phone: string;
-    token: string;
-    personId: string;
-    roleId: string;
-  };
-}
+import { describe, expect, test } from "vitest";
+import { addPerson, app, askForCode, call, newEstate, origin, sent, signIn } from "./helpers.ts";
 
 describe("sign-in", () => {
   test("unknown numbers get the same answer and no message", async () => {
@@ -250,7 +170,11 @@ describe("keeping estates apart", () => {
     ["GET", "/estate"],
     ["PATCH", "/estate", { name: "Taken over" }],
     ["GET", "/estate/people"],
-    ["POST", "/estate/people", { fullName: "X", phone: "08035550000", role: "committee" }],
+    [
+      "POST",
+      "/estate/roles",
+      { role: "committee", person: { fullName: "X", phone: "08035550000" } },
+    ],
     ["GET", "/estate/audit"],
   ];
 
@@ -267,9 +191,9 @@ describe("keeping estates apart", () => {
   test("ids from another estate are not found", async () => {
     const [mine, theirs] = [await newEstate(), await newEstate()];
     const other = await addPerson(theirs, "manager");
-    const give = await call("POST", `/estate/people/${other.personId}/roles`, {
+    const give = await call("POST", "/estate/roles", {
       ...mine,
-      body: { role: "committee" },
+      body: { role: "committee", person: { personId: other.personId } },
     });
     expect(give.status).toBe(404);
     expect((await call("DELETE", `/estate/roles/${other.roleId}`, mine)).status).toBe(404);
@@ -279,9 +203,9 @@ describe("keeping estates apart", () => {
   test("one person can belong to two estates and sees each alone", async () => {
     const [first, second] = [await newEstate(), await newEstate()];
     const shared = await addPerson(first, "manager");
-    const added = await call("POST", "/estate/people", {
+    const added = await call("POST", "/estate/roles", {
       ...second,
-      body: { fullName: "Other name", phone: shared.phone, role: "committee" },
+      body: { role: "committee", person: { fullName: "Other name", phone: shared.phone } },
     });
     expect(added.status).toBe(201);
     const { body } = await call("GET", "/me/estates", { token: shared.token });
@@ -325,20 +249,51 @@ describe("roles", () => {
       [guard, "manager"],
     ];
     for (const [who, role] of tries) {
-      const path = `/estate/people/${who.personId}/roles`;
-      expect((await call("POST", path, { ...who, body: { role } })).status).toBe(403);
+      const body = { role, person: { personId: who.personId } };
+      expect((await call("POST", "/estate/roles", { ...who, body })).status).toBe(403);
     }
   });
 
   test("nobody can give themselves a spare role to keep after being replaced", async () => {
     const principal = await newEstate();
     const manager = await addPerson(principal, "manager");
-    const path = `/estate/people/${manager.personId}/roles`;
-    expect((await call("POST", path, { ...manager, body: { role: "guard" } })).status).toBe(403);
-    // The same id in capitals is still the same person.
-    const capitals = `/estate/people/${manager.personId.toUpperCase()}/roles`;
-    const again = await call("POST", capitals, { ...manager, body: { role: "guard" } });
-    expect(again.status).toBe(403);
+    for (const person of [
+      { personId: manager.personId },
+      // The same id in capitals is still the same person.
+      { personId: manager.personId.toUpperCase() },
+      { fullName: "A manager", phone: manager.phone },
+      // Refused before the name is compared.
+      { fullName: "Someone else", phone: manager.phone },
+    ]) {
+      const body = { role: "guard", person };
+      const given = await call("POST", "/estate/roles", { ...manager, body });
+      expect([given.status, given.body.error.code]).toEqual([403, "not_allowed"]);
+    }
+  });
+
+  test("the owner contact can also be the manager, but nothing else", async () => {
+    for (const change of [(id: string) => id, (id: string) => id.toUpperCase()]) {
+      const contact = await newEstate();
+      const { people } = (await call("GET", "/estate/people", contact)).body;
+      const person = { personId: change(people[0].id) };
+      const give = (role: EstateRole, who: object = person) =>
+        call("POST", "/estate/roles", { ...contact, body: { role, person: who } });
+      expect((await give("committee")).status).toBe(403);
+      const given = await give("manager", { fullName: "Owner Contact", phone: contact.phone });
+      expect(given.status).toBe(201);
+      expect((await call("GET", "/estate", contact)).body.estate.roles).toEqual([
+        "principal",
+        "manager",
+      ]);
+      // Being manager now lets them add guards, but still not themselves.
+      for (const role of ["staff", "guard", "committee"] as const) {
+        expect((await give(role)).status).toBe(403);
+      }
+      expect((await give("manager")).body.error.code).toBe("already_has_role");
+      const path = `/estate/roles/${given.body.roleId}`;
+      expect((await call("DELETE", path, contact)).status).toBe(204);
+      expect((await call("GET", "/estate", contact)).body.estate.roles).toEqual(["principal"]);
+    }
   });
 
   test("the owner contact can end every role someone holds, in one go", async () => {
@@ -348,7 +303,8 @@ describe("roles", () => {
       await addPerson(principal, "manager"),
     ];
     const path = `/estate/people/${second.personId}/roles`;
-    await call("POST", path, { ...first, body: { role: "guard" } });
+    const spare = { role: "guard", person: { personId: second.personId } };
+    expect((await call("POST", "/estate/roles", { ...first, body: spare })).status).toBe(201);
     expect((await call("DELETE", path, first)).status).toBe(403);
     expect((await call("GET", "/estate", second)).status).toBe(200);
     expect((await call("DELETE", path, principal)).status).toBe(204);
@@ -361,8 +317,8 @@ describe("roles", () => {
   test("the audit log pages without gaps, repeats or an empty last page", async () => {
     const principal = await newEstate();
     const manager = await addPerson(principal, "manager");
-    // Five entries exist so far. Fill exactly two pages.
-    for (let i = 0; i < 95; i++) {
+    // Three entries exist so far. Fill exactly two pages.
+    for (let i = 0; i < 97; i++) {
       await call("PATCH", "/estate", { ...manager, body: { name: `Name ${i}` } });
     }
     const first = (await call("GET", "/estate/audit", principal)).body;
@@ -384,34 +340,89 @@ describe("roles", () => {
     const { body } = await call("GET", "/estate/audit", next);
     expect(body.entries.map((e: { action: string }) => e.action)).toEqual([
       "role.given",
-      "person.added",
       "role.ended",
       "estate.renamed",
       "role.given",
-      "person.added",
       "role.given",
-      "person.added",
       "estate.created",
     ]);
   });
 
-  test("the audit log holds no names or phone numbers", async () => {
+  test("history shows today's names for who did it and who it was about", async () => {
     const principal = await newEstate();
     const manager = await addPerson(principal, "manager");
-    const text = JSON.stringify((await call("GET", "/estate/audit", principal)).body);
-    for (const value of ["Owner Contact", "A manager", principal.phone, manager.phone]) {
-      expect(text).not.toContain(value);
-    }
+    const path = `/estate/people/${manager.personId}`;
+    const names = { previousName: "A manager", fullName: "Corrected" };
+    expect((await call("PATCH", path, { ...principal, body: names })).body).toEqual({
+      person: { id: manager.personId, fullName: "Corrected" },
+    });
+    const { entries } = (await call("GET", "/estate/audit", principal)).body;
+    expect(entries[0]).toMatchObject({
+      action: "person.renamed",
+      actorName: "Owner Contact",
+      personName: "Corrected",
+      homeLabel: null,
+      details: {},
+    });
+    expect(entries[1]).toMatchObject({ personName: "Corrected", details: { role: "manager" } });
+    expect(entries.at(-1)).toMatchObject({ action: "estate.created", actorName: null });
   });
 
-  test("adding the same person or role twice is refused", async () => {
+  test("correcting a name that has changed since is refused, and repeats add nothing", async () => {
     const principal = await newEstate();
     const manager = await addPerson(principal, "manager");
-    const body = { fullName: "Again", phone: manager.phone, role: "manager" };
-    expect((await call("POST", "/estate/people", { ...principal, body })).status).toBe(409);
-    const path = `/estate/people/${manager.personId}/roles`;
-    const again = await call("POST", path, { ...principal, body: { role: "manager" } });
-    expect(again.status).toBe(409);
+    const path = `/estate/people/${manager.personId}`;
+    const rename = (previousName: string, fullName: string) =>
+      call("PATCH", path, { ...principal, body: { previousName, fullName } });
+    const twice = await Promise.all([rename("A manager", "Ada"), rename("A manager", "Ada")]);
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await rename("A manager", "Bola")).body.error.code).toBe("changed");
+    const { entries } = (await call("GET", "/estate/audit", principal)).body;
+    const renames = entries.filter((e: { action: string }) => e.action === "person.renamed");
+    expect(renames).toHaveLength(1);
+  });
+
+  test("ending a role twice says it has changed, and is recorded once", async () => {
+    const principal = await newEstate();
+    const manager = await addPerson(principal, "manager");
+    const paths = [`/estate/roles/${manager.roleId}`, `/estate/people/${manager.personId}/roles`];
+    for (const path of paths) {
+      const extra = path === paths[1] ? await addPerson(principal, "manager") : null;
+      const target = extra ? `/estate/people/${extra.personId}/roles` : path;
+      const results = await Promise.all([1, 2].map(() => call("DELETE", target, principal)));
+      expect(results.map((r) => r.status).sort()).toEqual([204, 409]);
+      expect((await call("DELETE", target, principal)).body.error.code).toBe("changed");
+    }
+    const { entries } = (await call("GET", "/estate/audit", principal)).body;
+    expect(entries.filter((e: { action: string }) => e.action === "role.ended")).toHaveLength(2);
+  });
+
+  test("the same role can't be given twice, even at once", async () => {
+    const principal = await newEstate();
+    const person = { fullName: "Ada Obi", phone: testPhone() };
+    const give = (who: object) =>
+      call("POST", "/estate/roles", { ...principal, body: { role: "manager", person: who } });
+    const results = await Promise.all([1, 2, 3].map(() => give(person)));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    expect((await give(person)).body.error.code).toBe("already_has_role");
+  });
+
+  test("a saved number under another name must be confirmed", async () => {
+    const principal = await newEstate();
+    const manager = await addPerson(principal, "manager");
+    const give = (person: object) =>
+      call("POST", "/estate/roles", { ...principal, body: { role: "committee", person } });
+    const asked = await give({ fullName: "Typing Mistake", phone: manager.phone });
+    expect(asked.status).toBe(409);
+    expect(asked.body.error).toMatchObject({
+      code: "person_exists",
+      details: { personId: manager.personId, fullName: "A manager" },
+    });
+    expect((await give({ personId: manager.personId })).status).toBe(201);
+    // Capitals and spaces don't make it another name.
+    const guard = { role: "guard", person: { fullName: " a  MANAGER", phone: manager.phone } };
+    const other = await addPerson(principal, "manager");
+    expect((await call("POST", "/estate/roles", { ...other, body: guard })).status).toBe(201);
   });
 });
 
@@ -426,8 +437,19 @@ describe("bad input and settings", () => {
 
   test("hidden control characters in a name are refused", async () => {
     const principal = await newEstate();
-    const body = { fullName: "a\u0000b", phone: testPhone(), role: "manager" };
-    expect((await call("POST", "/estate/people", { ...principal, body })).status).toBe(400);
+    const person = { fullName: "a\u0000b", phone: testPhone() };
+    const body = { role: "manager", person };
+    expect((await call("POST", "/estate/roles", { ...principal, body })).status).toBe(400);
+  });
+
+  test("a mistake inside a person gets its own message", async () => {
+    const principal = await newEstate();
+    const messageFor = async (person: unknown) => {
+      const body = { role: "manager", person };
+      return (await call("POST", "/estate/roles", { ...principal, body })).body.error.message;
+    };
+    expect(await messageFor({ fullName: "Ada", phone: "12" })).toBe("Enter a valid phone number.");
+    expect(await messageFor({ fullName: " ", phone: "08031234567" })).toBe("Enter a name.");
   });
 
   test("production refuses the console message sender", () => {

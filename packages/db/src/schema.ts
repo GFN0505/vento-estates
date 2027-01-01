@@ -1,5 +1,16 @@
-import type { EstateRole } from "@vento-estates/domain";
-import { customType, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { EstateRole, OccupancyKind } from "@vento-estates/domain";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  customType,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { AuditDetails } from "./audit.ts";
 
 // Describes the tables for queries. The SQL files in migrations/ create them.
 
@@ -69,6 +80,31 @@ export const estateRoles = pgTable("estate_roles", {
   endedAt: time("ended_at"),
 });
 
+export const homes = pgTable("homes", {
+  id: newId(),
+  estateId: uuid("estate_id").notNull(),
+  label: text("label").notNull(),
+  version: integer("version").notNull().default(1),
+  archivedAt: time("archived_at"),
+  createdAt: createdAt(),
+});
+
+export const occupancies = pgTable("occupancies", {
+  id: newId(),
+  estateId: uuid("estate_id").notNull(),
+  homeId: uuid("home_id").notNull(),
+  personId: uuid("person_id").notNull(),
+  kind: text("kind").$type<OccupancyKind>().notNull(),
+  livesHere: boolean("lives_here").notNull(),
+  underId: uuid("under_id"),
+  startsAt: time("starts_at").notNull().default(sql`clock_timestamp()`),
+  /** What the manager chose. Never use it to decide access. */
+  ownEndsAt: time("own_ends_at"),
+  /** When access really stops. */
+  endsAt: time("ends_at"),
+  createdAt: createdAt(),
+});
+
 export const auditLog = pgTable("audit_log", {
   id: newId(),
   estateId: uuid("estate_id").notNull(),
@@ -76,6 +112,6 @@ export const auditLog = pgTable("audit_log", {
   actorId: uuid("actor_id"),
   action: text("action").notNull(),
   targetId: uuid("target_id"),
-  details: jsonb("details").$type<Record<string, string>>().notNull().default({}),
+  details: jsonb("details").$type<AuditDetails>().notNull().default({}),
   createdAt: createdAt(),
 });
