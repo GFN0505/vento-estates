@@ -33,9 +33,12 @@ import {
   describeLink,
   describeStandsBehind,
   inHouseholds,
+  linkedToHomes,
   sameForEveryone,
   whyCheck,
 } from "../words.ts";
+
+type Message = { tone: "good" | "warning" | "danger"; text: string };
 
 /** What the server takes in one go. */
 const mostAtOnce = 50;
@@ -51,13 +54,13 @@ const groups = [
     group: "recent",
     title: "Recently added or checked",
     intro:
-      "The manager who added or last checked these people stopped managing within 90 days of doing it.",
+      "The manager who added or last checked someone here stopped managing within 90 days of doing it.",
   },
   {
     group: "other",
     title: "Other homes",
     intro:
-      "The manager who added or last checked these people has since stopped managing, or we don't know who added them.",
+      "The manager who added or last checked someone here has since stopped managing, or we don't know who added them.",
   },
 ] as const;
 
@@ -75,7 +78,9 @@ export function HomesToCheckPage() {
   const isOnline = useOnline();
   const { query, latest, isLatest, ticks, setTick, canShowMore, showMore, check } =
     useHomesToCheck();
-  const [message, setMessage] = useState<{ tone: "good" | "warning" | "danger"; text: string }>();
+  const [message, setMessage] = useState<Message>();
+  /** What was sent when the server said that one of them is linked to this person. */
+  const [refusedIds, setRefusedIds] = useState<string[]>();
   /** One home as it was when the question opened, whatever the list does meanwhile. */
   const [asking, setAsking] = useState<{ home: HomeToCheck; order: string[] }>();
   const [askingProblem, setAskingProblem] = useState<string>();
@@ -109,9 +114,13 @@ export function HomesToCheckPage() {
     focusNext.current = { homeId: first ?? nextHome(order, ids, listed) };
   };
 
+  const clearMessage = () => {
+    setMessage(undefined);
+    setRefusedIds(undefined);
+  };
   const send = (homes: HomeToCheck[], order: string[], failed: (error: unknown) => void) => {
     const ids = idsOf(homes);
-    setMessage(undefined);
+    clearMessage();
     check.send(
       homes.map(({ homeId, seen }) => ({ homeId, seen })),
       () => {
@@ -130,6 +139,7 @@ export function HomesToCheckPage() {
     send(homes, order, (error) => {
       const problem = problemOf(error);
       if (!problem) return;
+      if (problem.code === "own_home") return setRefusedIds(idsOf(homes));
       const text =
         problem.code === "changed"
           ? wasMaybeSaved
@@ -152,9 +162,11 @@ export function HomesToCheckPage() {
       const problem = problemOf(error);
       if (problem?.code !== "changed") {
         setAskingProblem(
-          problem?.code === "unreachable"
-            ? `${lostConnection} If ${label} is still on the list, it isn't checked yet.`
-            : problem?.message,
+          problem?.code === "own_home"
+            ? linkedToHomes([label])
+            : problem?.code === "unreachable"
+              ? `${lostConnection} If ${label} is still on the list, it isn't checked yet.`
+              : problem?.message,
         );
         return;
       }
@@ -178,6 +190,16 @@ export function HomesToCheckPage() {
   };
 
   const problem = problemOf(query.error);
+  // The refusal doesn't say which, so they are named once the latest list is here.
+  const linked = query.data?.homes.filter(
+    ({ homeId, mayCheck }) => !mayCheck && refusedIds?.includes(homeId),
+  );
+  const refusal: Message | undefined = refusedIds && {
+    tone: "danger",
+    text: `Nothing was saved this time. ${linkedToHomes(
+      linked?.length ? linked.map(({ label }) => label) : ["one of these homes"],
+    )}`,
+  };
   const isFinal = problem?.code === "not_found" || problem?.code === "not_allowed";
   // With a list on screen, the bar says so instead, because the top may be far away.
   const isOutOfDate = Boolean(problem && !isFinal && query.data);
@@ -242,7 +264,7 @@ export function HomesToCheckPage() {
                                       disabled: isFull && !isTicked,
                                       describedBy: isFull && !isTicked ? fullId : limitId,
                                       onTick: (on) => {
-                                        setMessage(undefined);
+                                        clearMessage();
                                         setTick(homeId, on ? seen : undefined);
                                       },
                                     }
@@ -250,7 +272,7 @@ export function HomesToCheckPage() {
                               }
                               isWaiting={check.busy}
                               onCheck={() => {
-                                setMessage(undefined);
+                                clearMessage();
                                 setAskingProblem(undefined);
                                 setTick(homeId, undefined);
                                 setAsking({ home, order: idsOf(homes) });
@@ -269,7 +291,7 @@ export function HomesToCheckPage() {
                       busy={isLoadingMore}
                       busyLabel="Loading…"
                       onClick={async () => {
-                        setMessage(undefined);
+                        clearMessage();
                         setIsLoadingMore(true);
                         await showMore();
                         const before = new Set(idsOf(homes));
@@ -290,7 +312,7 @@ export function HomesToCheckPage() {
           }}
         </Loaded>
         <CheckBar
-          message={message}
+          message={message ?? refusal}
           isOutOfDate={isOutOfDate && !isLoadingMore && isOnline}
           isOnline={isOnline}
           onRetry={() => query.refetch()}
@@ -362,7 +384,7 @@ function CheckBar({
   onMark,
   onMarkGone,
 }: {
-  message: { tone: "good" | "warning" | "danger"; text: string } | undefined;
+  message: Message | undefined;
   /** The list couldn't be loaded again. */
   isOutOfDate: boolean;
   isOnline: boolean;
@@ -536,9 +558,7 @@ function HomeRow({
         ))}
       </ul>
       {everyone && <p className="row-everyone">{everyone}</p>}
-      {!mayCheck && (
-        <p>This is your home. Ask the estate owner contact or another manager to check it.</p>
-      )}
+      {!mayCheck && <p>{linkedToHomes(["this home"])}</p>}
     </StackedRow>
   );
 }

@@ -6,6 +6,7 @@ import { addPerson, askForCode, call, newEstate, sent, signIn } from "./helpers.
 import {
   activityBy,
   allActivity,
+  changeTable,
   estateDetails,
   newAdmin,
   newStaff,
@@ -134,17 +135,20 @@ describe("setting up an estate", () => {
   /** As if this estate had been set up that long ago. */
   const setUpEarlier = async (id: string, ago: string) => {
     // Activity can't change, even for its owner, so lift that for one transaction.
-    await owner.query("begin");
-    await owner.query(
-      "alter table platform_activity disable trigger platform_activity_append_only",
-    );
-    const { rowCount } = await owner.query(
-      `update platform_activity set created_at = created_at - $2::interval
+    const { rowCount } = await changeTable(async () => {
+      await owner.query(
+        "alter table platform_activity disable trigger platform_activity_append_only",
+      );
+      const changed = await owner.query(
+        `update platform_activity set created_at = created_at - $2::interval
        where about_estate_id = $1`,
-      [id, ago],
-    );
-    await owner.query("alter table platform_activity enable trigger platform_activity_append_only");
-    await owner.query("commit");
+        [id, ago],
+      );
+      await owner.query(
+        "alter table platform_activity enable trigger platform_activity_append_only",
+      );
+      return changed;
+    });
     expect(rowCount).toBe(1);
   };
   const answersTo = async (bodies: object[]) => {
@@ -628,10 +632,10 @@ describe("electricity", () => {
 
 test("neither history ever holds a name or a phone number", async () => {
   // Row security hides estate history from the owner too, so lift it in a transaction we undo.
-  await owner.query("begin");
-  await owner.query("alter table audit_log no force row level security");
-  const { rows: estates } = await owner.query("select details::text as text from audit_log");
-  await owner.query("rollback");
+  const { rows: estates } = await changeTable(async () => {
+    await owner.query("alter table audit_log no force row level security");
+    return owner.query("select details::text as text from audit_log");
+  }, "rollback");
   const { rows: ours } = await owner.query("select details::text as text from platform_activity");
   expect(estates.length).toBeGreaterThan(0);
   expect(ours.length).toBeGreaterThan(0);

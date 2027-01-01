@@ -3,6 +3,7 @@ import type pg from "pg";
 /**
  * 1,000 homes with five people each, every one added by someone who has since stopped managing:
  * 20 managers by role, and 30 from a company that was replaced. 100 residents used to be guards.
+ * Residents added half of the household members.
  * `client` must be the superuser, with triggers off.
  */
 export async function addBigEstate(client: pg.Client, name: string) {
@@ -62,8 +63,10 @@ export async function addBigEstate(client: pg.Client, name: string) {
   );
   const link = (kind: string, which: string, under: string) => `
     insert into occupancies
-      (estate_id, home_id, person_id, kind, lives_here, under_id, starts_at, added_by, added_at)
-    select $1, h.id, p.id, '${kind}', true, ${under}, t.at, a.id, t.at
+      (estate_id, home_id, person_id, kind, lives_here, under_id, starts_at, added_by, added_at,
+       typed_name)
+    select $1, h.id, p.id, '${kind}', true, ${under}, t.at, a.id, t.at,
+           case when '${kind}' = 'household' and p.n > 3050 then 'Typed ' || p.n end
     from numbered p
     join homes h on h.estate_id = $1 and h.label = 'House ' || ((p.n - 51) % 1000 + 1)
     join numbered a on a.n = (p.n - 51) % 50 + 1

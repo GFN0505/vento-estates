@@ -87,6 +87,18 @@ export const checkHomesBody = z.strictObject({
     ),
 });
 
+/**
+ * For a resident. Sending it again is safe while that person is still there, and capitals and
+ * extra spaces in the name don't matter. The name typed first stays. The answer never
+ * says whether the estate knew the number. After 10 tries in an hour, it is `too_many_tries`.
+ */
+export const addHouseholdBody = z.strictObject({ fullName: name, phone });
+/**
+ * "Can answer gate requests". After 30 changes in an hour, the answer is `too_many_tries`. Sending
+ * what it is already is safe, and isn't counted.
+ */
+export const changeHouseholdBody = z.strictObject({ answersGate: z.boolean() });
+
 export const addRoleBody = z.strictObject({ role: z.enum(estateRoles), person });
 export const renamePersonBody = z.strictObject({
   fullName: name,
@@ -133,6 +145,8 @@ export type EndOccupancyBody = z.input<typeof endOccupancyBody>;
 export type CancelEndBody = z.input<typeof cancelEndBody>;
 export type LivesHereBody = z.input<typeof livesHereBody>;
 export type CheckHomesBody = z.input<typeof checkHomesBody>;
+export type AddHouseholdBody = z.input<typeof addHouseholdBody>;
+export type ChangeHouseholdBody = z.input<typeof changeHouseholdBody>;
 export type AddRoleBody = z.input<typeof addRoleBody>;
 export type RenamePersonBody = z.input<typeof renamePersonBody>;
 export type CheckCompanyBody = z.input<typeof checkCompanyBody>;

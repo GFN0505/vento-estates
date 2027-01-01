@@ -14,6 +14,8 @@ export type ErrorCode =
   | "not_found"
   /** No current link to this estate, or no such estate. We never say which. */
   | "no_estate_access"
+  /** For a resident: no current link to this home, or no such home. We never say which. */
+  | "no_home_access"
   | "too_large"
   | "too_many_codes"
   | "too_many_tries"
@@ -23,7 +25,12 @@ export type ErrorCode =
   | "home_occupied"
   | "owner_exists"
   | "tenant_exists"
+  /** To a resident it never says who, and it may be an owner who lives elsewhere. */
   | "already_in_home"
+  /** A resident typed their own phone number. */
+  | "own_number"
+  /** Residents have added as many household members as one home may have. */
+  | "household_full"
   /** That phone number is saved here under another name. Confirm, then send `personId`. */
   | "person_exists"
   | "date_passed"
@@ -195,7 +202,15 @@ export type PersonToCheck = {
    * in the same home. Someone who was a manager has `was_manager` and not `had_role` as well.
    */
   reasons: ("was_manager" | "had_role" | "added_themselves" | "nobody_stands_behind")[];
-  /** Whoever last checked them here, or else whoever added them. Null if we don't know. */
+  /**
+   * The owner or tenant of this home added them, and `standsBehind` is null until someone checks
+   * them. That doesn't mean we don't know who added them. Still true after a check.
+   */
+  addedByResident: boolean;
+  /**
+   * Whoever last checked them here, or else whoever added them. Null if we don't know, or if
+   * `addedByResident` and nobody has checked them.
+   */
   standsBehind: {
     did: "added" | "checked";
     name: string;
@@ -208,6 +223,72 @@ export type PersonToCheck = {
   } | null;
 };
 // POST /estate/homes-to-check/check answers 204. All the homes are checked or none.
+
+// Residents -------------------------------------------------------------------
+
+/**
+ * GET /me/homes, with no x-estate-id. Grouped by estate, in name order. Empty if they have none. If
+ * no estate could be read, the answer is `busy`.
+ */
+export type MyHomes = {
+  /**
+   * An estate was busy, so its homes are missing. Never take a missing home as lost access then.
+   * Ask again.
+   */
+  incomplete: boolean;
+  homes: {
+    /** Send it as x-estate-id with every request about this home. */
+    estateId: string;
+    estateName: string;
+    homeId: string;
+    label: string;
+    kind: OccupancyKind;
+    livesHere: boolean;
+  }[];
+};
+/**
+ * GET /estate/my-homes/:homeId, and the answer to POST .../household (201),
+ * POST .../household/:id/remove, sent with no body, and PATCH .../household/:id
+ */
+export type MyHomeAnswer = { home: MyHome };
+export type MyHome = {
+  id: string;
+  label: string;
+  /** They are the tenant, or an owner who lives here. */
+  canManage: boolean;
+  me: {
+    /** The occupancy, as for everyone below. */
+    id: string;
+    kind: OccupancyKind;
+    livesHere: boolean;
+    /** The last day of access in Lagos. */
+    lastDay: LagosDate | null;
+    /** Always true for a tenant and an owner who lives here. */
+    answersGate: boolean;
+  };
+  /** How many more household members residents can add to this home. Null unless `canManage`. */
+  placesLeft: number | null;
+  /** The others who live here, owner and tenant first. Empty unless `canManage`. */
+  people: Housemate[];
+};
+export type Housemate = {
+  /** The occupancy. The `:id` in paths. */
+  id: string;
+  /** As a resident typed it, for someone a resident added. Otherwise the estate's. */
+  name: string;
+  kind: OccupancyKind;
+  lastDay: LagosDate | null;
+  /** When they were added, or an owner came to live here. */
+  since: string;
+  /** False if a resident added them. */
+  addedByEstate: boolean;
+  /** Null for someone who isn't under you. Changing them is `not_allowed`. */
+  mine: {
+    /** The number you typed. Null for someone the estate added. */
+    phone: string | null;
+    answersGate: boolean;
+  } | null;
+};
 
 // People and roles ------------------------------------------------------------
 
@@ -337,6 +418,8 @@ export type HistoryAction =
   | "occupancy.ended"
   | "occupancy.end_cancelled"
   | "occupancy.lives_here_changed"
+  /** From a resident, as `occupancy.added` and `occupancy.ended` can be too. */
+  | "occupancy.gate_answers_changed"
   | "home.checked"
   /** From the contact. */
   | "company.appointed"
@@ -377,6 +460,11 @@ export type HistoryEntry = {
     /** How many homes were added. */
     count?: number;
     lastDay?: LagosDate;
+    /**
+     * Only for `occupancy.ended`. Their access stopped at once, and not at the end of `lastDay`.
+     * Entries from before this was recorded don't have it, so if it is missing we can't tell.
+     */
+    now?: true;
     /** How many household members stop with them. */
     household?: number;
     livesHere?: boolean;
@@ -384,7 +472,7 @@ export type HistoryEntry = {
     from?: LagosDate;
     to?: LagosDate;
     reason?: TrialReason;
-    /** The estate's own electricity switch. */
+    /** The estate's own electricity switch, or whether they can answer gate requests. */
     on?: boolean;
   };
 };

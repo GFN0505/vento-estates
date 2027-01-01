@@ -21,7 +21,7 @@ A company's people come and go, and an estate can replace its company. When eith
 
 **Nobody waits for long.** We check that a person may make the change before they join the queue, and again when their turn comes. So a stranger, a guard or a resident can't hold up an estate. A change of company gives up after two seconds, and so does a change inside a company. An ordinary request gives up after four. The answer is "busy", and nothing is changed.
 
-A request that waits for a row holds the estate's lock meanwhile. So it waits half a second at most, or a manager could keep the contact out by making changes that wait for each other. Two people changing one home may be told it is busy, if the first takes that long.
+A request that waits for a row holds the estate's lock meanwhile. So each wait is half a second at most, or a manager could keep the contact out by making changes that wait for each other. That limit is for each wait, not for the whole request. Checks of homes, and a resident's changes to their household, have a limit for all their waits together, about 0.7 seconds. A manager's other changes don't, so one that waits several times can hold the estate for longer. Two people changing one home may be told it is busy, if the first takes that long.
 
 **Our staff** add a company with its first admin through a fourth database function, `set_up_company`. This updates decision 0017. They see names and codes, never a company's people or estates, and can't add an admin later. Otherwise they could add themselves and open its estates.
 

@@ -19,6 +19,10 @@ export function keyedHasher(secret: string) {
     address: (address: string) => hash("address", address),
     /** Stands for a person when we count their wrong company codes. */
     companyCodeTries: (userId: string) => hash("company code tries", userId),
+    /** Stands for a resident when we count how often they add someone. */
+    householdTries: (userId: string) => hash("household tries", userId),
+    /** The same, for changes to who can answer gate requests. */
+    householdSwitches: (userId: string) => hash("household switches", userId),
     code: (phone: string, code: string) => hash("code", `${phone}\0${code}`),
   };
 }

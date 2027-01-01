@@ -45,7 +45,10 @@ export function inHouseholds<Person extends Linked>(people: readonly Person[]): 
  * "added by Mary while Acme Homes managed the estate, 4 Jan 2027". The company named is the one
  * that managed the estate on that day. Never say or hint where anyone works.
  */
-function whoStandsBehind({ reasons, standsBehind }: PersonToCheck): string | undefined {
+function whoStandsBehind(person: PersonToCheck): string | undefined {
+  const { reasons, addedByResident, standsBehind } = person;
+  // `whyCheck` says who added them. Until someone checks them, there is nobody else to name.
+  if (addedByResident && standsBehind?.did !== "checked") return undefined;
   if (!standsBehind) return "";
   const { did, name, at, companyThen } = standsBehind;
   if (did === "added" && reasons.includes("added_themselves")) return undefined;
@@ -61,13 +64,13 @@ export function sameForEveryone(people: readonly PersonToCheck[]): string | unde
   return first ? `Everyone here was ${first}.` : "We don't know who added the people here.";
 }
 
-/** Why this person is on the list, for the contact and managers. */
-export function whyCheck(person: PersonToCheck): string[] {
-  const { reasons } = person;
+/** What to know about this person before checking them, for the contact and managers. */
+export function whyCheck({ reasons, addedByResident }: PersonToCheck): string[] {
   const why: string[] = [];
   if (reasons.includes("was_manager")) why.push("Was a manager here before");
   if (reasons.includes("had_role")) why.push("Had a role here before");
-  if (reasons.includes("added_themselves")) why.push("Added themselves");
+  if (addedByResident) why.push("Added by the owner or tenant");
+  else if (reasons.includes("added_themselves")) why.push("Added themselves");
   return why;
 }
 
@@ -77,6 +80,10 @@ export function describeStandsBehind(person: PersonToCheck): string | undefined 
   if (person.reasons.length === 0 || line === undefined) return undefined;
   return line ? line.charAt(0).toUpperCase() + line.slice(1) : "We don't know who added them";
 }
+
+/** Why a manager can't check these homes. They may be there only because a resident added them. */
+export const linkedToHomes = (homes: string[]) =>
+  `You're linked to ${listNames(homes)}, so you can't check ${homes.length > 1 ? "them" : "it"}. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.`;
 
 /** Up to three names, or how many there are: "40 estates". */
 export const nameOrCount = (names: string[], many: string) =>
@@ -120,9 +127,11 @@ export function describeEntry({
     case "home.checked":
       return `Checked the people at ${home}`;
     case "occupancy.added":
+      if (details.kind === "household") return `Added ${person} to ${home} as a household member`;
       return `Added ${person} to ${home}${details.kind ? ` as ${lower(kindNames[details.kind])}` : ""}`;
     case "occupancy.ended":
-      return details.lastDay
+      // Without `now`, access may have lasted until the end of that day.
+      return details.lastDay && !details.now
         ? `Set ${person}'s last day at ${home} to ${showDay(details.lastDay)}${withHousehold(details.household)}`
         : `Ended ${person}'s access to ${home}${withHousehold(details.household)}`;
     case "occupancy.end_cancelled":
@@ -133,6 +142,10 @@ export function describeEntry({
         : `Changed ${person} to living away from ${home}${
             details.household ? `. Ended access for ${householdOf(details.household)}` : ""
           }`;
+    case "occupancy.gate_answers_changed":
+      return details.on
+        ? `Allowed ${person} to answer gate requests at ${home}`
+        : `Stopped ${person} from answering gate requests at ${home}`;
     case "company.appointed":
       return `Appointed ${company} to manage the estate`;
     case "company.replaced":

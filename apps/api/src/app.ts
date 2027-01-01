@@ -75,6 +75,7 @@ import { createMiddleware } from "hono/factory";
 import type { RequestIdVariables } from "hono/request-id";
 import type { z } from "zod";
 import { addCompanyRoutes } from "./company-routes.ts";
+import { fewAtOnce } from "./few-at-once.ts";
 import { addHomeCheckRoutes } from "./home-check-routes.ts";
 import {
   notAllowed,
@@ -86,11 +87,17 @@ import {
   sizeLimit,
   startApp,
 } from "./http.ts";
+import { addResidentRoutes } from "./resident-routes.ts";
 import { hashToken, keyedHasher, newLoginCode, newSessionToken } from "./secrets.ts";
 import type { SmsSender } from "./sms.ts";
 
 const sessionDays = 30;
 const cookieName = "vento_session";
+/**
+ * For each session, and again for each person, in this server process. Otherwise one person could
+ * use every database connection. A screen that loads several things at once stays well under it.
+ */
+const requestsAtOnce = { running: 6, waiting: 20 };
 
 type Session = { sessionId: string; userId: string };
 export type Env = { Variables: RequestIdVariables & { session: Session } };
@@ -120,15 +127,30 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     }
   };
 
-  const signedIn = createMiddleware<Env>(async (c, next) => {
+  const perSession = fewAtOnce(requestsAtOnce);
+  const perPerson = fewAtOnce(requestsAtOnce);
+
+  /** Enough for signing out, which works even if someone else is using up this person's requests. */
+  const hasSession = createMiddleware<Env>(async (c, next) => {
     const bearer = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1];
     const token = bearer ?? getCookie(c, cookieName, "host");
     if (token && !bearer && !["GET", "HEAD"].includes(c.req.method)) requireOurOrigin(c);
-    const session = token ? await findSession(db, hashToken(token)) : null;
-    if (!session) throw signedOut();
-    c.set("session", session);
-    await next();
+    if (!token) throw signedOut();
+    const tokenHash = hashToken(token);
+    // All of it has to arrive first. Otherwise half-sent requests could hold this person's places,
+    // and one finished after its session ended would still count. `readBody` answers any problem.
+    if (!["GET", "HEAD"].includes(c.req.method)) await c.req.text().catch(() => {});
+    // Before the session is looked up, because that takes a database connection too.
+    await perSession.run(tokenHash.toString("base64"), c.req.raw.signal, async () => {
+      const session = await findSession(db, tokenHash);
+      if (!session) throw signedOut();
+      c.set("session", session);
+      await next();
+    });
   });
+  const signedIn = createMiddleware<Env>((c, next) =>
+    hasSession(c, () => perPerson.run(c.var.session.userId, c.req.raw.signal, next)),
+  );
 
   /** `null` means any current link will do, for the one page every resident and guard can open. */
   const inEstate: InEstate = (c, permission, work, options) => {
@@ -217,14 +239,14 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     return c.json({ token: null } satisfies SignedIn);
   });
 
-  app.post("/auth/sign-out", signedIn, async (c) => {
+  app.post("/auth/sign-out", hasSession, async (c) => {
     await endSession(db, c.var.session.sessionId);
     deleteCookie(c, cookieName, { prefix: "host", secure: true, path: "/" });
     return c.body(null, 204);
   });
 
   /** For a lost phone. */
-  app.post("/auth/sign-out-everywhere", signedIn, async (c) => {
+  app.post("/auth/sign-out-everywhere", hasSession, async (c) => {
     await endAllSessions(db, c.var.session.userId);
     deleteCookie(c, cookieName, { prefix: "host", secure: true, path: "/" });
     return c.body(null, 204);
@@ -240,6 +262,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.use("/companies/*", signedIn);
   addCompanyRoutes(app, { db, hash, inEstate });
   addHomeCheckRoutes(app, inEstate);
+  addResidentRoutes(app, { db, hash, signedIn, inEstate });
 
   app.get("/estate", async (c) =>
     c.json({ estate: await inEstate(c, null, getEstate) } satisfies EstateAnswer),

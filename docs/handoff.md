@@ -14,23 +14,28 @@ Stage 1b is complete.
 
 - **Stage 2a, part 1:** homes to check. The contact and managers see homes left by former role holders, and homes added by someone who has stopped managing. Every home link records who stands behind it. See the [spec](specs/2a-online-gate.md), approved by the owner, and [decision 0020](decisions/0020-who-stands-behind-a-home.md).
 
+- **Stage 2a, part 2, server rules:** a resident can see their homes, and an owner living there or a tenant can add and remove their own household and say who answers gate requests. No screen uses this yet, apart from wording in the estate admin. See [decision 0021](decisions/0021-what-a-home-lets-a-resident-do.md).
+
 ## Next
 
-**Stage 2a, part 2: the resident app.** Follow the [spec](specs/2a-online-gate.md) and the high-risk steps in `CLAUDE.md`. It starts with a plan from the architect.
+**Stage 2a, part 2: the resident app itself.** Follow the [plan](plans/2a-2-resident-app.md). It starts with a bare app that proves the setup works. Stop and report if that fails.
 
 Know before you start:
 
-- **A household member added by a resident must take who stands behind them from their main person.** Otherwise their home goes on the list at once. This needs its own migration, in part 2.
-- A home still opens an empty page. Part 2 is the first time it lets someone do something.
+- **After any lost answer, load the home again** and show who is in it before offering Add. A late or repeated add is a new add, so a corrected number could leave two people in the home.
+- The list of homes can be `incomplete`. Never read a missing home as lost access then.
+- `no_estate_access` and `no_home_access` both mean that they have lost the home.
+- The same number under a different name is `already_in_home`.
 - Every estate request now shares a lock on its estate, and waits up to four seconds while the company is being changed. Keep requests short.
 - A new estate table must be hidden from a company's own view as well. The isolation tests fail until it is. See [data model](data-model.md).
-- `0001` to `0008` are applied once part 1 is merged. Never edit them. Stop the API before applying `0008`: see the [runbook](RUNBOOK.md).
+- `0001` to `0009` are applied once this is merged. Never edit them. Stop the API before applying `0008`, but not for `0009`: see the [runbook](RUNBOOK.md).
 
 `draft/stage-1b` is an old local draft. Nobody reviewed it. Don't merge it.
 
 ## Waiting for the owner
 
 - **Who stands behind a home:** decision 0020.
+- **What a home lets a resident do:** decision 0021. Two choices were made for you: a resident can add back someone a manager removed, and an owner and a tenant each remove only their own household.
 - **The confirmation rule:** the design rules ask for confirmation only when something ends access or moves money. Checking a home by itself also asks. Should the design-system skill list that exception?
 - **For 2a parts 6 and 7:** a Google Firebase project, a paid Apple Developer account for iPhones, test phones, and a way to get sign-in codes to them.
 
@@ -49,7 +54,7 @@ Know before you start:
 - An SMS provider, a host, backups and the other steps in the [runbook](RUNBOOK.md).
 - At least two admins with passkeys.
 - Alerts on unusual sign-in activity. [Decision 0014](decisions/0014-sign-in-and-sessions.md) explains the risk that remains. Our staff can now block a number.
-- A limit on requests per person. Someone who keeps loading a long list can use up the database connections and slow everyone for a few seconds.
+- More limits on requests. Each person now has at most 6 running and 20 waiting, in each server process ([decision 0021](decisions/0021-what-a-home-lets-a-resident-do.md)). Still missing: a limit on how many a person sends in a minute, one that several servers share, and one for people who aren't signed in, beyond the limits on sign-in codes. Several people together can still use up the connections.
 
 ## Small things left as they are
 
@@ -64,6 +69,7 @@ Know before you start:
 
 ## Not tested
 
+- Whether adding a number gives it away over a real network. On one computer, two people adding it at once could no longer tell.
 - Real phones, screen readers, and a real fingerprint, face or security key prompt. Passkeys were tested with software ones in Chromium.
 - The signed-in internal admin in Firefox and Safari. The estate admin's browser tests passed once in Firefox and in Safari's engine (WebKit) on 1 January 2027. CI runs them in Chromium only.
 - A replacement under real load with several servers. The waiting rules were tested on one server with many requests at once.

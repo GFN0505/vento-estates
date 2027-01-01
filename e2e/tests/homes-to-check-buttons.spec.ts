@@ -273,8 +273,12 @@ test("a home that became your own is refused by the server, and then says so", a
   await press(page, "Mark 1 home as checked");
   const refused = await answer;
   expect([refused.status(), (await refused.json()).error.code]).toEqual([409, "own_home"]);
-  await expect(page.getByRole("alert")).toContainText("You can't check your own home.");
-  await expect(row(page, "Flat 1")).toContainText("This is your home.");
+  await expect(page.getByRole("alert")).toContainText(
+    "You're linked to Flat 1, so you can't check it.",
+  );
+  await expect(row(page, "Flat 1")).toContainText(
+    "You're linked to this home, so you can't check it.",
+  );
   await expect(row(page, "Flat 1")).toContainText("Mary Manager");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Mark/ })).toHaveCount(0);

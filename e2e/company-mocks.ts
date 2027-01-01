@@ -64,6 +64,7 @@ export const homeToCheck: HomeToCheck = {
       underId: null,
       lastDay: null,
       reasons: ["was_manager"],
+      addedByResident: false,
       standsBehind: {
         did: "added",
         name: "Mary Manager",

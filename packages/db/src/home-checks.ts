@@ -4,8 +4,9 @@ import { type SQL, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import { actorOf, recordAudits } from "./audit.ts";
 import { inLabelOrder } from "./homes.ts";
+import { shareLockBudget } from "./lock-time.ts";
 import { kindOrder, lastDayOf } from "./occupancies.ts";
-import { codeOf, Refused } from "./refused.ts";
+import { Refused } from "./refused.ts";
 
 // Homes that someone should look at again, because whoever stood behind a person there has stopped
 // managing the estate, or the person has lost a role. See decision 0020.
@@ -50,7 +51,9 @@ const standing = (estateId: string, homeIds?: string[]) => sql`
     from held
   ), links as (
     select o.id, o.home_id, o.person_id, o.kind, o.lives_here, o.under_id, o.ends_at,
-           o.checked_at, coalesce(o.added_by = o.person_id, false) as added_self,
+           o.checked_at, o.typed_name is not null as by_resident,
+           -- Not for someone a resident added: added_by is whoever stood behind the main person.
+           coalesce(o.added_by = o.person_id and o.typed_name is null, false) as added_self,
            p.lost_manager, p.lost_role, greatest(p.lost_manager, p.lost_role) as lost_at,
            coalesce(o.checked_by, o.added_by) as behind_id,
            coalesce(o.checked_at, o.added_at) as behind_at, b.managing
@@ -90,6 +93,7 @@ type Row = {
   wasManager: boolean;
   hadRole: boolean;
   addedSelf: boolean;
+  byResident: boolean;
   nobody: boolean;
   checked: boolean;
   behindId: string | null;
@@ -124,7 +128,7 @@ async function readLines(access: EstateAccess, homes: HomeRow[]) {
     select j.home_id as "homeId", j."group", j.id, j.person_id as "personId", j.kind,
       j.lives_here as "livesHere", j.under_id as "underId", j.ends_at as "endsAt",
       j.lost_manager is not null as "wasManager", j.lost_role is not null as "hadRole",
-      j.added_self as "addedSelf", j.nobody, j.checked_at is not null as checked,
+      j.added_self as "addedSelf", j.by_resident as "byResident", j.nobody, j.checked_at is not null as checked,
       j.behind_id as "behindId", j.behind_at as "behindAt", a.name as "companyThen",
       -- To the microsecond, which a date in JavaScript isn't.
       jsonb_build_array(j.id, j.nobody, j.lost_since, j.added_self, j.checked_at is not null,
@@ -178,8 +182,11 @@ function personLine(row: Row, names: Map<string, string>) {
     underId: row.underId,
     lastDay: row.endsAt && lastDayOf(new Date(row.endsAt)),
     reasons,
+    addedByResident: row.byResident,
+    // Nobody has looked at someone a resident added until there is a check. Whoever stands behind
+    // them only added or checked the main person.
     standsBehind:
-      row.behindId && row.behindAt
+      row.behindId && row.behindAt && (row.checked || !row.byResident)
         ? {
             did: row.checked ? ("checked" as const) : ("added" as const),
             name: names.get(row.behindId) ?? "",
@@ -219,54 +226,29 @@ function assertAsShown(lines: Awaited<ReturnType<typeof readLines>>, wanted: Wan
   }
 }
 
-/**
- * How long a check may spend getting all its locks. Each wait has its own limit, but 50 homes that
- * come free one after another would add up, and the estate's lock is held meanwhile.
- */
-const lockBudget = 700;
-
-/** Runs one statement that waits for several locks. Later statements have the limit they had. */
-async function takeLocks<T extends Record<string, unknown>>(
-  tx: EstateAccess["tx"],
-  milliseconds: number,
-  query: SQL,
-): Promise<T[]> {
-  const { rows: limits } = await tx.execute<{ before: string }>(sql`
-    with now as materialized (select current_setting('statement_timeout') as before)
-    select before, set_config('statement_timeout', ${`${milliseconds}ms`}, true) from now`);
-  // Our own limit, so it isn't reported as a slow query.
-  const { rows } = await tx.execute<T>(query).catch((error: unknown) => {
-    throw codeOf(error) === "57014" ? new Refused("busy") : error;
-  });
-  await tx.execute(sql`select set_config('statement_timeout', ${limits[0]?.before}, true)`);
-  return rows as T[];
-}
-
 /** Checks all of them or none. `seen` is what the person was shown for that home. */
 export async function checkHomes(access: EstateAccess, wanted: Wanted): Promise<void> {
   const { tx, estateId } = access;
   const homeIds = sql`any(${sql.param(wanted.map(({ homeId }) => homeId))}::uuid[])`;
-  const started = performance.now();
+  const wait = shareLockBudget(tx);
   // Homes, then people, each in id order, so two checks can't block each other. Each is its own
   // statement, so what we read after it has whatever the one who held the lock saved.
-  const homes = await takeLocks<HomeRow>(
-    tx,
-    lockBudget,
-    sql`select id, label, version from homes where estate_id = ${estateId} and id = ${homeIds}
-        order by id for no key update`,
+  const { rows: homes } = await wait(() =>
+    tx.execute<HomeRow>(sql`
+      select id, label, version from homes where estate_id = ${estateId} and id = ${homeIds}
+      order by id for no key update`),
   );
   if (homes.length < wanted.length) throw new Refused("not_found");
   // Before we lock any people. Otherwise a manager could hold up the end of their own role with
   // checks that are refused anyway.
   assertAsShown(await readLines(access, homes), wanted);
-  await takeLocks(
-    tx,
-    Math.max(100, Math.round(lockBudget - (performance.now() - started))),
-    sql`select take_person(person_id) from (
-          select distinct person_id from occupancies
-          where estate_id = ${estateId} and home_id = ${homeIds}
-            and is_current(starts_at, ends_at, clock_timestamp())
-          order by person_id) here`,
+  await wait(() =>
+    tx.execute(sql`
+      select take_person(person_id) from (
+        select distinct person_id from occupancies
+        where estate_id = ${estateId} and home_id = ${homeIds}
+          and is_current(starts_at, ends_at, clock_timestamp())
+        order by person_id) here`),
   );
   // Again, because someone may have lost a role while we waited.
   const lines = await readLines(access, homes);

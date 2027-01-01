@@ -26,13 +26,20 @@ export type AuditEvent =
   | {
       action: "occupancy.ended";
       targetId: string;
-      details: OccupancyDetails & { lastDay: LagosDate; household: number };
+      /** `now`: access stopped at once, and not at the end of the last day. */
+      details: OccupancyDetails & { lastDay: LagosDate; household: number; now?: true };
     }
   | { action: "occupancy.end_cancelled"; targetId: string; details: OccupancyDetails }
   | {
       action: "occupancy.lives_here_changed";
       targetId: string;
       details: OccupancyDetails & { livesHere: boolean; household: number };
+    }
+  /** From the person they live under: whether they can answer gate requests. */
+  | {
+      action: "occupancy.gate_answers_changed";
+      targetId: string;
+      details: OccupancyDetails & { on: boolean };
     }
   /** The links that were checked, for our own records. Screens don't get them. */
   | { action: "home.checked"; targetId: string; details: { occupancyIds: string[] } }
@@ -67,6 +74,7 @@ export type AuditDetails = Partial<
       household: number;
       livesHere: boolean;
       on: boolean;
+      now: true;
     }
 >;
 
@@ -76,7 +84,10 @@ export type AuditDetails = Partial<
  */
 export type Actor = { kind: "person" | "platform" | "company"; id: string };
 
-export const actorOf = (access: EstateAccess): Actor => ({ kind: "person", id: access.personId });
+export const actorOf = (access: Pick<EstateAccess, "personId">): Actor => ({
+  kind: "person",
+  id: access.personId,
+});
 
 /** Call these in the same transaction as the change, so neither can exist without the other. */
 export async function recordAudits(

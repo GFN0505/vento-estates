@@ -56,6 +56,12 @@ Stop the API, migrate, then start the new version. An old version left running a
 
 The migration needs `occupancies`, `audit_log`, `estate_roles`, `company_estate_access` and `estate_people` while it fills in who added each person from the history. If the API is still running, its requests wait until it ends. On a laptop it took about 2 seconds for 27,600 links between people and homes, and 16 seconds for 120,000. It gives up after five seconds if it can't get a table, with nothing changed. Run it again when nothing else is using the database.
 
+## Applying migration `0009`
+
+Migrate first, then start the new version. The old version keeps working after the migration, but the new one fails without it.
+
+The migration briefly needs `occupancies` to itself. It gives up after five seconds if the table is busy, with nothing changed. Run it again at a quieter time.
+
 ## If `AUTH_SECRET` leaks
 
 Replace it and restart the API. Codes already sent stop working, and people ask for a new one. Sessions don't depend on it. End them separately if they may be at risk.

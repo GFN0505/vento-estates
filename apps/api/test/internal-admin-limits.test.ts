@@ -5,6 +5,7 @@ import { addPerson, askForCode, call, newEstate, origin, sent, signIn } from "./
 import {
   activityBy,
   allActivity,
+  changeTable,
   estateDetails,
   memberNow,
   newAdmin,
@@ -353,17 +354,17 @@ describe("the estate admin", () => {
   test("history still shows our entries from before staff were named", async () => {
     const contact = await newEstate();
     // As written before migration 0005. The rule against it doesn't touch rows already there.
-    await owner.query("begin");
-    await owner.query("alter table audit_log no force row level security");
-    await owner.query("alter table audit_log drop constraint audit_log_names_someone");
-    await owner.query(
-      "insert into audit_log (estate_id, actor_kind, action) values ($1, 'platform', 'estate.created')",
-      [contact.estateId],
-    );
-    await owner.query(`alter table audit_log add constraint audit_log_names_someone
+    await changeTable(async () => {
+      await owner.query("alter table audit_log no force row level security");
+      await owner.query("alter table audit_log drop constraint audit_log_names_someone");
+      await owner.query(
+        "insert into audit_log (estate_id, actor_kind, action) values ($1, 'platform', 'estate.created')",
+        [contact.estateId],
+      );
+      await owner.query(`alter table audit_log add constraint audit_log_names_someone
                          check (actor_id is not null) not valid`);
-    await owner.query("alter table audit_log force row level security");
-    await owner.query("commit");
+      await owner.query("alter table audit_log force row level security");
+    });
     expect((await history(contact))[0]).toMatchObject({
       action: "estate.created",
       actorId: null,

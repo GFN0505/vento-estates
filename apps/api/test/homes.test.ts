@@ -314,7 +314,7 @@ describe("people in a home", () => {
       {
         personName: "Tenant",
         homeLabel: "House 1",
-        details: { kind: "tenant", lastDay: today(), household: 2 },
+        details: { kind: "tenant", lastDay: today(), household: 2, now: true },
       },
     ]);
   });
@@ -354,6 +354,13 @@ describe("people in a home", () => {
     expect(await history(manager, "occupancy.end_cancelled")).toHaveLength(1);
 
     await twice("end", { lastDay: null });
+    // Only the one that stopped access at once says so. The others lasted to the end of a day.
+    const entries = await history(manager, "occupancy.ended");
+    expect(entries.map(({ details }: { details: object }) => "now" in details)).toEqual([
+      true,
+      false,
+      false,
+    ]);
     for (const [action, body] of [
       ["end", { lastDay: null }],
       ["cancel-end", {}],

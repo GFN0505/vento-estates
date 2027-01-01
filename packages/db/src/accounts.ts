@@ -9,6 +9,7 @@ import {
 import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { recordAccountAction, recordStaffAction } from "./activity.ts";
 import { recordAudit } from "./audit.ts";
+import { lockNumber } from "./people.ts";
 import { platformActivity } from "./platform-schema.ts";
 import { Refused } from "./refused.ts";
 import { estates, managementCompanies } from "./schema.ts";
@@ -57,6 +58,7 @@ export async function setUpEstate(
   },
 ): Promise<{ personId: string | null }> {
   const { tx, estateId, staffId } = access;
+  await lockNumber(tx, input.contact.phone);
   const { rows } = await tx.execute<{
     repeated: boolean;
     personId: string | null;
@@ -165,6 +167,7 @@ export async function blockPhone(
   { tx }: StaffAccess,
   { phone, reason }: { phone: string; reason: BlockReason },
 ): Promise<void> {
+  await lockNumber(tx, phone);
   const { rows } = await tx.execute<{ id: string | null }>(
     sql`select set_phone_blocked(${phone}, true) as id`,
   );
@@ -175,6 +178,7 @@ export async function blockPhone(
 }
 
 export async function unblockPhone({ tx }: StaffAccess, phone: string): Promise<void> {
+  await lockNumber(tx, phone);
   const { rows } = await tx.execute<{ id: string | null }>(
     sql`select set_phone_blocked(${phone}, false) as id`,
   );
@@ -209,6 +213,7 @@ export async function setUpCompany(
     admin: { fullName: string; phone: string };
   },
 ) {
+  await lockNumber(access.tx, input.admin.phone);
   const { rows } = await access.tx.execute<{ repeated: boolean }>(sql`
     select set_up_company(${input.name}, ${input.code}, ${input.admin.fullName},
                           ${input.admin.phone}) as repeated`);

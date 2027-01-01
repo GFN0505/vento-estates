@@ -1,4 +1,5 @@
 import type { LagosDate } from "@vento-living/domain";
+import { sql } from "drizzle-orm";
 import pg from "pg";
 import type { TestProject } from "vitest/node";
 import {
@@ -275,6 +276,57 @@ async function addHomesByTheApp() {
 }
 
 /**
+ * Applies `0009` on top of two homes with a tenant and a household member, one of them checked.
+ * Saved by the app's own code, except that the check only changes `checked_at`, as the app did
+ * then. `residents.test.ts` checks the result.
+ */
+async function addHouseholdsBeforeResidents(): Promise<string> {
+  const urls = testUrls("db");
+  const app = connect(urls.app, { max: 2 });
+  const platform = connect(urls.platform, { max: 1 });
+  const superuser = new pg.Client({ connectionString: urls.superuser });
+  await superuser.connect();
+  const person = (fullName: string, phone: string) => ({ fullName, phone: `+23480990001${phone}` });
+  const idsOf = async ({ phone }: { phone: string }): Promise<{ userId: string }> =>
+    (await superuser.query(`select id as "userId" from users where phone = $1`, [phone])).rows[0];
+  try {
+    const principal = person("Households Contact", "01");
+    const { estateId } = await createEstate(platform.db, {
+      name: "Estate Before Residents",
+      state: "Lagos",
+      managementType: "association",
+      principal,
+    });
+    const contact = { ...(await idsOf(principal)), estateId };
+    const adding = person("Households Manager", "02");
+    await withEstate(app.db, contact, (access) => giveRole(access, adding, "manager"));
+    const manager = { ...(await idsOf(adding)), estateId };
+    for (const [n, label] of ["Checked", "Not Checked"].entries()) {
+      await withEstate(app.db, manager, async (access) => {
+        const [home] = await addHomes(access, [label]);
+        const homeId = home?.id ?? "";
+        const { version, current } = await addOccupancy(access, homeId, {
+          ...{ version: 1, kind: "tenant" },
+          person: person(`${label} Tenant`, `1${n}`),
+        });
+        await addOccupancy(access, homeId, {
+          ...{ version, kind: "household", underId: current[0]?.id ?? "" },
+          person: person(`${label} Member`, `2${n}`),
+        });
+      });
+    }
+    await withEstate(app.db, contact, ({ tx }) =>
+      tx.execute(sql`
+        update occupancies set checked_at = now()
+        where home_id = (select id from homes where label = 'Checked')`),
+    );
+    return estateId;
+  } finally {
+    await Promise.all([app.close(), platform.close(), superuser.end()]);
+  }
+}
+
+/**
  * Applies `0005` on top of an estate and two sessions that were there before it, as will happen
  * to real data. One session is for a number that was already blocked. `staff.test.ts` checks the
  * result.
@@ -333,7 +385,7 @@ export const setup = async (project: TestProject) => {
     await superuser.query("delete from pg_statistic where starelid = any($1::regclass[])", [
       tables,
     ]);
-    await migrate(owner);
+    await migrate(owner, "0008_homes_to_check.sql");
     const { rows } = await superuser.query<{ name: string }>(
       "select distinct tablename as name from pg_stats where tablename = any($1) order by 1",
       [tables],
@@ -345,6 +397,17 @@ export const setup = async (project: TestProject) => {
     for (const table of tables) {
       await superuser.query(`alter table ${table} reset (autovacuum_enabled)`);
     }
+    const estateId = await addHouseholdsBeforeResidents();
+    const links = async () =>
+      (
+        await superuser.query<{ link: Record<string, unknown> }>(
+          "select to_jsonb(o) as link from occupancies o where estate_id = $1 order by id",
+          [estateId],
+        )
+      ).rows.map(({ link }) => link);
+    const before = await links();
+    await migrate(owner);
+    project.provide("householdsBeforeResidents", { before, after: await links() });
   } finally {
     await superuser.end();
   }
@@ -354,5 +417,7 @@ declare module "vitest" {
   export interface ProvidedContext {
     /** The tables that `0008` gathered statistics for. */
     countedByMigration: string[];
+    /** Every link in one estate, just before and just after `0009`. */
+    householdsBeforeResidents: Record<"before" | "after", Record<string, unknown>[]>;
   }
 }

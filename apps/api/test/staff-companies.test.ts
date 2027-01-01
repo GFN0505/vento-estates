@@ -8,6 +8,7 @@ import { call, signIn } from "./helpers.ts";
 import {
   activityBy,
   allActivity,
+  changeTable,
   newAdmin,
   newStaff,
   owner,
@@ -86,16 +87,18 @@ describe("adding a company", () => {
       answers.push(await add(operations, { ...body, ...other }));
     }
     answers.push(await add(admin, body));
-    await owner.query("begin");
-    await owner.query(
-      "alter table platform_activity disable trigger platform_activity_append_only",
-    );
-    await owner.query(
-      "update platform_activity set created_at = created_at - interval '61 minutes' where target_id = $1",
-      [body.id],
-    );
-    await owner.query("alter table platform_activity enable trigger platform_activity_append_only");
-    await owner.query("commit");
+    await changeTable(async () => {
+      await owner.query(
+        "alter table platform_activity disable trigger platform_activity_append_only",
+      );
+      await owner.query(
+        "update platform_activity set created_at = created_at - interval '61 minutes' where target_id = $1",
+        [body.id],
+      );
+      await owner.query(
+        "alter table platform_activity enable trigger platform_activity_append_only",
+      );
+    });
     answers.push(await add(operations, body));
     for (const { status, code, body: answer } of answers) {
       expect([status, code, answer.error.message]).toEqual([
