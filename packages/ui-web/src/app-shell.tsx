@@ -5,7 +5,13 @@ import { Logo } from "./logo.tsx";
 import { OfflineBanner } from "./offline.tsx";
 import { ThemeChoice } from "./theme.tsx";
 
-export type NavItem = { to: string; label: string; end?: boolean };
+export type NavItem = {
+  to: string;
+  label: string;
+  end?: boolean;
+  /** Marks the section as open for a page whose address isn't under it. */
+  isOpen?: boolean;
+};
 
 /** Logo, sections, the offline banner and the light or dark choice. Sections sit on top on phones and at the side from 900px. */
 export function AppShell({
@@ -31,7 +37,11 @@ export function AppShell({
       <header className="shell-header">
         <div className="shell-names">
           <Logo />
-          {context && <span className="shell-context">{context}</span>}
+          {context && (
+            <span className="shell-context" title={context}>
+              {context}
+            </span>
+          )}
         </div>
         {account && <div className="shell-account">{account}</div>}
       </header>
@@ -39,11 +49,17 @@ export function AppShell({
       <div className={nav.length > 0 ? "shell-body with-nav" : "shell-body"}>
         {nav.length > 0 && (
           <nav className="shell-nav" aria-label="Sections">
-            {nav.map(({ to, label, end = false }) => (
-              <NavLink key={to} to={to} end={end}>
-                {label}
-              </NavLink>
-            ))}
+            {nav.map(({ to, label, end = false, isOpen = false }) =>
+              isOpen ? (
+                <Link key={to} to={to} className="active" aria-current="true">
+                  {label}
+                </Link>
+              ) : (
+                <NavLink key={to} to={to} end={end}>
+                  {label}
+                </NavLink>
+              ),
+            )}
           </nav>
         )}
         <main id="main" className="shell-main" tabIndex={-1}>
