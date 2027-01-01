@@ -110,6 +110,7 @@ describe("which homes are listed", () => {
               underId: null,
               lastDay: null,
               reasons: [role === "manager" ? "was_manager" : "had_role"],
+              addedByResident: false,
               standsBehind: {
                 did: "added",
                 name: "A manager",

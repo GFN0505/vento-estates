@@ -88,6 +88,7 @@ test.describe("with made-up homes", () => {
           underId: "person-2",
           lastDay: "2027-02-01" as NonNullable<HomeToCheck["people"][number]["lastDay"]>,
           reasons: ["nobody_stands_behind"],
+          addedByResident: false,
           standsBehind: null,
         },
       ],

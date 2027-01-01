@@ -178,6 +178,8 @@ function personLine(row: Row, names: Map<string, string>) {
     underId: row.underId,
     lastDay: row.endsAt && lastDayOf(new Date(row.endsAt)),
     reasons,
+    // Residents can't add anyone yet.
+    addedByResident: false,
     standsBehind:
       row.behindId && row.behindAt
         ? {
