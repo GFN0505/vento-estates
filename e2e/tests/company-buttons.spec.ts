@@ -97,7 +97,12 @@ for (const width of [360, 1280]) {
       await press(page, "Replace company");
 
       await title(page, "Review access");
-      await expectControls(page, ["Management company", /^End role for Mary Manager/, "Done"]);
+      await expectControls(page, [
+        "Management company",
+        /^End role for Mary Manager/,
+        /^Homes to check/,
+        "Done",
+      ]);
       await press(page, "End role for Mary Manager: Estate manager");
       await expect(dialog(page).getByRole("button")).toHaveText(["End role", "Go back"]);
       await press(page, "Go back");

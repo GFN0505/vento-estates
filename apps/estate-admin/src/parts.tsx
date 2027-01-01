@@ -2,17 +2,40 @@ import type { RoleHolder } from "@vento-living/contracts";
 import type { EstateRole } from "@vento-living/domain";
 import {
   api,
+  ButtonLink,
   ConfirmDialog,
+  count,
   Field,
+  Loaded,
   listNames,
   lower,
   messageOf,
   problemOf,
+  StackedList,
+  StackedRow,
   useGone,
 } from "@vento-living/ui-web";
 import { useState } from "react";
-import { useChange } from "./estate.ts";
+import { useChange, useHomesToCheckCount, usePaths } from "./estate.ts";
 import { roleNames } from "./words.ts";
+
+/** Leads to Homes to check and says how many there are. Only for the contact and managers. */
+export function HomesToCheckLink() {
+  const paths = usePaths();
+  return (
+    <Loaded query={useHomesToCheckCount()}>
+      {(total) => (
+        <StackedList label="Homes to check">
+          <StackedRow to={paths.homesToCheck} title="Homes to check">
+            {total === 0
+              ? "None right now"
+              : `${count(total, "home needs", "homes need")} someone to check who is there`}
+          </StackedRow>
+        </StackedList>
+      )}
+    </Loaded>
+  );
+}
 
 /** The number is saved here under another name. It catches a mistyped number. */
 export function SamePersonDialog({
@@ -123,6 +146,7 @@ export function CorrectNameDialog({
 export function EndRolesDialog({
   fullName,
   company,
+  homes,
   ending,
   path,
   isGone,
@@ -132,6 +156,8 @@ export function EndRolesDialog({
   fullName: string;
   /** The company this person is also a manager for, if any. */
   company: string | undefined;
+  /** The homes this person has here. Nothing if we don't know. */
+  homes: RoleHolder["homes"] | undefined;
   ending: readonly { id: string; role: EstateRole }[];
   path: string;
   isGone: boolean;
@@ -161,8 +187,9 @@ export function EndRolesDialog({
         {many
           ? `They lose their access as ${names} straight away.`
           : "They lose this role's access straight away."}{" "}
-        Their history stays, and so does any home they live in.
+        Their history stays.
       </p>
+      <HomesKept homes={homes} />
       {company && (
         <p>
           <strong>They can still open this estate as a manager for {company}.</strong> Only the
@@ -170,5 +197,36 @@ export function EndRolesDialog({
         </p>
       )}
     </ConfirmDialog>
+  );
+}
+
+/** Ending a role doesn't end a home, which still opens the estate for them. */
+function HomesKept({ homes }: { homes: RoleHolder["homes"] | undefined }) {
+  const paths = usePaths();
+  if (!homes) {
+    return (
+      <p>
+        We couldn't check if they also have a home here. If they do, it still opens the estate for
+        them.
+      </p>
+    );
+  }
+  if (homes.length === 0) return null;
+  const isOne = homes.length === 1;
+  return (
+    <div>
+      <p>
+        {isOne ? "They also have a home: " : "They also have homes: "}
+        <strong>{listNames(homes.map(({ label }) => label))}</strong>.{" "}
+        {isOne ? "It still opens" : "They still open"} the estate for them.
+      </p>
+      <div className="actions">
+        {homes.map(({ id, label }) => (
+          <ButtonLink key={id} look="quiet" to={paths.home(id)}>
+            Open {label}
+          </ButtonLink>
+        ))}
+      </div>
+    </div>
   );
 }

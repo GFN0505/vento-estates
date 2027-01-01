@@ -24,7 +24,7 @@ export function EstateLayout() {
   const paths = pathsOf(estateId);
   const { pathname } = useLocation();
   // These open from Overview and have no section of their own.
-  const isUnderOverview = [paths.company, paths.reviewAccess].some((path) =>
+  const isUnderOverview = [paths.company, paths.reviewAccess, paths.homesToCheck].some((path) =>
     `${pathname}/`.startsWith(`${path}/`),
   );
   const sections: (NavItem & { needs: Permission })[] = [

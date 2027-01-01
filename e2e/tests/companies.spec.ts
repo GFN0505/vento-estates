@@ -217,32 +217,6 @@ test("the overview and people say who manages through a company", async ({
   await expect(person.getByRole("button")).toHaveText(["Correct name"]);
 });
 
-test("the review lists a home kept by someone from a former company", async ({
-  page,
-  platform,
-  estate,
-}) => {
-  const acme = await addCompany(platform, "Acme Homes");
-  const bright = await addCompany(platform, "Bright Estates");
-  await acme.appointedBy(estate);
-  const phone = testPhone();
-  const femi = await acme.addPerson("Femi Former", { phone });
-  await acme.choose(femi.id, estate.id);
-  const home = await estate.manager.addHome("Flat 9");
-  await estate.manager.send("POST", `/estate/homes/${home.id}/occupancies`, {
-    version: home.version,
-    kind: "tenant",
-    person: { fullName: "Femi Former", phone },
-  });
-  await bright.appointedBy(estate);
-  await open(page, estate.contact.phone, estate, "/review-access");
-  const kept = row(page, "Femi Former");
-  await expect(kept).toContainText("Was a manager for Acme Homes");
-  await expect(kept.getByRole("button")).toHaveCount(0);
-  await kept.getByRole("link", { name: "Open home Flat 9" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Flat 9" })).toBeVisible();
-});
-
 test("only the contact reaches the company pages of an estate", async ({ page, estate }) => {
   await open(page, estate.manager.phone, estate);
   await expect(page.getByText("Start with your homes")).toBeVisible();

@@ -10,13 +10,14 @@ export function StackedList({ label, children }: { label: string; children: Reac
   );
 }
 
-/** With `to`, the whole row is one link. Don't put `actions` in such a row. */
+/** With `to`, the whole row is one link. Don't put `actions` or `tick` in such a row. */
 export function StackedRow({
   title,
   badges,
   children,
   to,
   actions,
+  tick,
   ref,
 }: {
   title: ReactNode;
@@ -24,16 +25,31 @@ export function StackedRow({
   children?: ReactNode;
   to?: string;
   actions?: ReactNode;
+  /** Puts a tick box before the title, which becomes its label. */
+  tick?: { checked: boolean; disabled?: boolean; onTick: (checked: boolean) => void } | undefined;
   /** For moving focus to this row. */
   ref?: Ref<HTMLLIElement> | undefined;
 }) {
   const text = (
-    <span className="row-text">
-      <span className="row-title">
-        {title} {badges}
-      </span>
-      {children && <span className="row-detail">{children}</span>}
-    </span>
+    <div className="row-text">
+      <div className="row-title">
+        {tick ? (
+          <label className="row-tick">
+            <input
+              type="checkbox"
+              checked={tick.checked}
+              disabled={tick.disabled}
+              onChange={(event) => tick.onTick(event.target.checked)}
+            />
+            <span>{title}</span>
+          </label>
+        ) : (
+          title
+        )}{" "}
+        {badges}
+      </div>
+      {children && <div className="row-detail">{children}</div>}
+    </div>
   );
   if (to) {
     return (

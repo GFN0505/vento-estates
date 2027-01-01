@@ -35,7 +35,7 @@ import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
 import { useEstate, useHome, useHomeChange, usePaths, usePeople } from "../estate.ts";
 import { CorrectNameDialog, mayCorrectName, rolesOf } from "../parts.tsx";
-import { describeLink, livesElsewhere } from "../words.ts";
+import { describeLink, inHouseholds, livesElsewhere } from "../words.ts";
 
 export function HomePage() {
   const { homeId = "" } = useParams();
@@ -48,14 +48,6 @@ export function HomePage() {
 }
 
 type Dialog = { kind: "rename" | "archive" } | { kind: "name" | "livesHere"; person: HomePerson };
-
-/** Each owner or tenant, then the household under them. */
-function inHouseholds(people: HomePerson[]): HomePerson[] {
-  const mains = people.filter(({ kind }) => kind !== "household");
-  return mains
-    .sort((a, b) => a.kind.localeCompare(b.kind))
-    .flatMap((main) => [main, ...people.filter(({ underId }) => underId === main.id)]);
-}
 
 function HomeDetails({ home }: { home: Home }) {
   const { roles } = useEstate();

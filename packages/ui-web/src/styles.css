@@ -719,6 +719,73 @@ a.row:focus-visible {
   font-size: var(--text-small);
 }
 
+/* The whole label is easy to tap, not only the box. */
+.row-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+.row-tick input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.row-tick:has(:disabled) {
+  cursor: default;
+}
+
+.row:has(.row-tick :checked) {
+  background: var(--selected);
+}
+
+.row:has(.row-tick :checked) .row-detail {
+  color: var(--ink);
+}
+
+/* People inside a row, one under the other. */
+.row-people {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.row-member {
+  display: grid;
+}
+
+.row-person {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* A list with a bar that stays in view at the bottom of the screen while anything is ticked. */
+.with-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.with-bar :is(a, button, input) {
+  scroll-margin-bottom: 9rem;
+}
+
+.bar {
+  position: sticky;
+  bottom: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
 .row-arrow {
   flex: none;
   color: var(--ink-quiet);

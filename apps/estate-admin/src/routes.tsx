@@ -14,6 +14,7 @@ import { EstateLayout, Needs } from "./pages/estate-layout.tsx";
 import { History } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { Homes } from "./pages/homes.tsx";
+import { HomesToCheckPage } from "./pages/homes-to-check.tsx";
 import { ManagementCompany } from "./pages/management-company.tsx";
 import { MoveOut } from "./pages/move-out.tsx";
 import { NotFound, NotFoundHere } from "./pages/not-found.tsx";
@@ -54,6 +55,10 @@ export const router = createBrowserRouter([
               { path: "homes/:homeId/add-person", element: <AddPerson /> },
               { path: "homes/:homeId/move-out/:occupancyId", element: <MoveOut /> },
             ],
+          },
+          {
+            element: <Needs permission="homes.check" />,
+            children: [{ path: "homes-to-check", element: <HomesToCheckPage /> }],
           },
           {
             element: <Needs permission="people.view" />,

@@ -79,6 +79,7 @@ export function People() {
                 {...dialog}
                 fullName={dialog.person.fullName}
                 company={dialog.person.company?.name}
+                homes={(people.find(({ id }) => id === dialog.person.id) ?? dialog.person).homes}
                 isGone={
                   !people.some(({ roles: held }) =>
                     held.some(({ id }) => dialog.ending.some((ending) => ending.id === id)),

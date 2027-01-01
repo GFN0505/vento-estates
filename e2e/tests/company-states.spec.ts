@@ -39,6 +39,12 @@ const screens = (
     heading: "Review access",
   },
   {
+    path: `/e/${estateId}/homes-to-check`,
+    api: "/estate/homes-to-check",
+    loaded: "Femi Former",
+    heading: "Homes to check",
+  },
+  {
     path: `/c/${companyId}`,
     api: `/companies/${companyId}/estates`,
     loaded: "ABCD-2345",
@@ -105,7 +111,7 @@ test("every new screen shows loading, an error with Try again, and no internet",
 test("the empty screens say what belongs there", async ({ page, estate }) => {
   const data = await mockReads(page);
   data["/estate/company"] = { current: null };
-  data["/estate/access-review"] = { roles: [], homes: [] };
+  data["/estate/access-review"] = { roles: [] };
   const company = { id: companyId, name: acme.name, code: "ABCD2345" };
   data[`/companies/${companyId}/estates`] = { company, estates: [] };
   data[`/companies/${companyId}/people`] = { people: [ada] };
@@ -117,7 +123,6 @@ test("the empty screens say what belongs there", async ({ page, estate }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Appoint a company" })).toBeVisible();
   await page.goto(`/e/${estate.id}/review-access`);
   await expect(page.getByText("Nobody else has a role")).toBeVisible();
-  await expect(page.getByText("Former managers with a home")).toHaveCount(0);
 
   await page.goto(`/c/${companyId}`);
   await expect(page.getByText("No estates yet")).toBeVisible();
@@ -522,34 +527,11 @@ test("the old company never shows after it is replaced", async ({ page, estate }
   answer.resolve();
 });
 
-test("the review explains homes, with and without a manager", async ({ page, estate }) => {
-  await open(page, estate.contact.phone, estate);
-  const data = await mockReads(page);
-  const [former] = data["/estate/access-review"].homes;
-  if (!former) throw new Error("The mock has no home");
-  const alone = { ...former, id: "019b0000-0000-7000-8000-0000000000f8", fullName: "Ify Alone" };
-  data["/estate/access-review"].homes = [former, { ...alone, company: null }];
-  await page.goto(`/e/${estate.id}/review-access`);
-  const homes = page.getByRole("list", { name: "Former managers with a home" });
-  await expect(homes.getByRole("listitem")).toContainText([
-    "Was a manager for Cedar Homes",
-    "Was a manager here",
-  ]);
-  await expect(page.getByText("Ask your manager to check")).toBeVisible();
-  const open9 = homes.getByRole("link", { name: "Open home Flat 9" }).first();
-  expect((await open9.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-
-  data["/estate/people"] = { people: [] };
-  await page.reload();
-  await expect(page.getByText("Once this estate has a manager, ask them to check")).toBeVisible();
-  await expect(page.getByText("Ask Acme Homes to choose someone.")).toBeVisible();
-});
-
 test("the menu marks Overview on the company pages of an estate", async ({ page, estate }) => {
   await open(page, estate.contact.phone, estate);
   await mockReads(page);
   const sections = page.getByRole("navigation", { name: "Sections" });
-  for (const path of ["/company", "/company/change", "/review-access"]) {
+  for (const path of ["/company", "/company/change", "/review-access", "/homes-to-check"]) {
     await page.goto(`/e/${estate.id}${path}`);
     await expect(sections.locator("[aria-current]")).toHaveText(["Overview"]);
   }

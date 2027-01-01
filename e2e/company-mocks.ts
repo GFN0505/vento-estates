@@ -7,6 +7,8 @@ import type {
   CompanyPeople,
   CompanyPerson,
   ErrorCode,
+  HomesToCheck,
+  HomeToCheck,
   MyEstates,
   RoleHolders,
 } from "@vento-living/contracts";
@@ -46,6 +48,32 @@ export const bola: CompanyPerson = {
   estates: [{ accessId: "019b0000-0000-7000-8000-0000000000d1", estateId, name: "Acacia Gardens" }],
 };
 
+/** Femi used to be a manager, so this home is checked alone. Mary added him. */
+export const homeToCheck: HomeToCheck = {
+  homeId: "019b0000-0000-7000-8000-0000000000f6",
+  label: "Flat 9",
+  seen: "seen-9",
+  group: "one_by_one",
+  mayCheck: true,
+  people: [
+    {
+      id: "019b0000-0000-7000-8000-0000000000f4",
+      fullName: "Femi Former",
+      kind: "tenant",
+      livesHere: true,
+      underId: null,
+      lastDay: null,
+      reasons: ["was_manager"],
+      standsBehind: {
+        did: "added",
+        name: "Mary Manager",
+        at: since,
+        companyThen: { name: "Cedar Homes" },
+      },
+    },
+  ],
+};
+
 /** Change any of these to change what the next request answers. */
 export const answers = () => ({
   "/me/estates": {
@@ -61,6 +89,7 @@ export const answers = () => ({
         phone: bola.phone,
         roles: [],
         company: { name: acme.name },
+        homes: null,
       },
     ],
   } as RoleHolders,
@@ -76,20 +105,8 @@ export const answers = () => ({
         givenUnder: { name: acme.name },
       },
     ],
-    homes: [
-      {
-        id: "019b0000-0000-7000-8000-0000000000f4",
-        personId: "019b0000-0000-7000-8000-0000000000f5",
-        fullName: "Femi Former",
-        phone: "+2348030000004",
-        homeId: "019b0000-0000-7000-8000-0000000000f6",
-        homeLabel: "Flat 9",
-        kind: "tenant",
-        lastDay: null,
-        company: { name: "Cedar Homes" },
-      },
-    ],
   } as AccessReview,
+  "/estate/homes-to-check": { total: 1, homes: [homeToCheck] } as HomesToCheck,
   [`/companies/${companyId}/estates`]: {
     company: { id: companyId, name: acme.name, code: "ABCD2345" },
     estates: [

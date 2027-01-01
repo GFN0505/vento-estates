@@ -18,6 +18,7 @@ What people using the product will notice. Nothing has been released yet.
   - See when the free trial ends.
   - Appoint a management company with its code, replace it in one step, or end the appointment. The old company's people lose access at their next tap, and the estate keeps all its records.
   - Review everyone else who still has a role after a change of company.
+  - Check homes whose people were added by someone who no longer manages the estate, or who used to have a role. Ending a role now says if that person also has a home.
   - For a management company: add people, choose which estates each can open, and remove them.
 - Internal admin site, for our own staff:
   - Sign in with a passkey. Admins invite, change and remove staff.
