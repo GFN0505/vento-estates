@@ -1,4 +1,5 @@
 import type { AddCompanyPersonBody, CompanyPersonAnswer } from "@vento-living/contracts";
+import { normalisePhone } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -24,23 +25,29 @@ export function AddCompanyPerson() {
   const [phone, setPhone] = useState("");
   const [kind, setKind] = useState<"person" | "admin">();
   const [checked, setChecked] = useState(false);
+  const [sentPhone, setSentPhone] = useState<string | null>();
   const { busy, error, maybeSaved, send } = useCompanyChange(
     (body: AddCompanyPersonBody, path, place) =>
       api.post<CompanyPersonAnswer>(`${path}/people`, body, place),
   );
   const name = fullName.trim();
   const problem = problemOf(error);
-  const isTaken = problem?.code === "already_in_company";
+  // Goes once the number is changed.
+  const isTaken = problem?.code === "already_in_company" && normalisePhone(phone) === sentPhone;
+  const taken = maybeSaved
+    ? `Your first try worked, or someone in ${company.name} already uses this number. Check People.`
+    : problem?.message;
   return (
     <Page
       title="Add person"
-      back={{ to: paths.people, label: "Company people" }}
+      back={{ to: paths.people, label: "People" }}
       intro="We don't text people when you add them, so let them know yourself."
     >
       <Form
         onSubmit={() => {
           setChecked(true);
           if (!name || phoneError(phone) || !kind) return;
+          setSentPhone(normalisePhone(phone));
           send({ fullName: name, phone, isAdmin: kind === "admin" }, ({ person }) =>
             estates.length > 0
               ? navigate(paths.person(person.id), {
@@ -65,7 +72,7 @@ export function AddCompanyPerson() {
           hint="They sign in with this number. Check it with them, because it can't be changed later."
           value={phone}
           onValue={setPhone}
-          error={checked ? phoneError(phone) : undefined}
+          error={(checked && phoneError(phone)) || (isTaken ? taken : undefined)}
         />
         <RadioGroup
           legend="What can they do?"
@@ -86,14 +93,7 @@ export function AddCompanyPerson() {
           onValue={setKind}
           error={checked && !kind ? "Choose what they can do." : undefined}
         />
-        <FormProblem
-          error={error}
-          message={
-            isTaken && maybeSaved
-              ? `Your first try worked, or someone in ${company.name} already had this number. Check Company people.`
-              : undefined
-          }
-        />
+        {problem?.code !== "already_in_company" && <FormProblem error={error} />}
         <div className="actions">
           <Button type="submit" busy={busy}>
             Add person

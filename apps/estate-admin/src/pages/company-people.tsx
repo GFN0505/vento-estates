@@ -6,7 +6,6 @@ import {
   ButtonLink,
   ConfirmDialog,
   Loaded,
-  listNames,
   messageOf,
   Notice,
   Page,
@@ -17,8 +16,13 @@ import {
   useGone,
 } from "@vento-living/ui-web";
 import { useCompany, useCompanyChange, useCompanyPaths, useCompanyPeople } from "../company.ts";
+import { nameOrCount } from "../words.ts";
 
-const estateNames = ({ estates }: CompanyPerson) => listNames(estates.map(({ name }) => name));
+const estateNames = ({ estates }: CompanyPerson) =>
+  nameOrCount(
+    estates.map(({ name }) => name),
+    "estates",
+  );
 
 export function CompanyPeople() {
   const { company } = useCompany();
@@ -27,7 +31,7 @@ export function CompanyPeople() {
   const { dialog, banner, open, close, closeAsGone } = useDialogs<CompanyPerson>();
   return (
     <Page
-      title="Company people"
+      title="People"
       intro={`People who work for ${company.name}. They can open only the estates you choose for them.`}
       action={<ButtonLink to={paths.addPerson}>Add person</ButtonLink>}
     >
@@ -121,7 +125,7 @@ function RemoveDialog({
       <p>
         {estates.length > 0 ? (
           <>
-            <strong>They lose every estate at once</strong>: {estateNames(person)}.
+            <strong>They lose every estate straight away</strong>: {estateNames(person)}.
           </>
         ) : (
           "They can't open any estate through this company now."

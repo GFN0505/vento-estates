@@ -1,6 +1,6 @@
 import type { HistoryEntry, HomePerson } from "@vento-living/contracts";
 import type { EstateRole } from "@vento-living/domain";
-import { count, lower, showDay, trialReasonNames } from "@vento-living/ui-web";
+import { count, listNames, lower, showDay, trialReasonNames } from "@vento-living/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
   principal: "Estate owner contact",
@@ -28,6 +28,10 @@ export function describeLink(
   const main = everyone.find(({ id }) => id === underId);
   return main ? `Household of ${main.fullName}` : "Household member";
 }
+
+/** Up to three names, or how many there are: "40 estates". */
+export const nameOrCount = (names: string[], many: string) =>
+  names.length > 3 ? `${names.length.toLocaleString("en-NG")} ${many}` : listNames(names);
 
 const householdOf = (size: number) => count(size, "household member", "household members");
 const withHousehold = (size: number | undefined) => (size ? `, with ${householdOf(size)}` : "");

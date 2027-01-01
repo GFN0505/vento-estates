@@ -34,7 +34,7 @@ export function CompanyPersonPage() {
   return (
     <Page
       title={person ? `Estates for ${person.fullName}` : "Choose estates"}
-      back={{ to: paths.people, label: "Company people" }}
+      back={{ to: paths.people, label: "People" }}
       intro={person && showPhone(person.phone)}
     >
       <Loaded query={query}>
@@ -65,10 +65,18 @@ function PersonEstates({ person }: { person: CompanyPerson }) {
   );
   const { fullName, isSelf } = person;
   const isMissing = problemOf(give.error)?.code === "not_found";
-  if (estates.length === 0) {
-    return (
-      <>
-        {banner}
+  return (
+    <>
+      {banner}
+      <FormProblem
+        error={give.error}
+        message={
+          isMissing
+            ? `Nothing was saved. That estate no longer uses ${company.name}, or ${fullName} was removed.`
+            : undefined
+        }
+      />
+      {estates.length === 0 ? (
         <EmptyState
           title="No estates yet"
           action={
@@ -79,71 +87,61 @@ function PersonEstates({ person }: { person: CompanyPerson }) {
         >
           Once an estate appoints {company.name}, you can choose who opens it.
         </EmptyState>
-      </>
-    );
-  }
-  return (
-    <>
-      {banner}
-      <p>
-        {isSelf ? "You act" : `${fullName} acts`} as the estate manager in each estate you choose.
-        That estate sees {isSelf ? "your" : "their"} name and {company.name}.
-      </p>
-      <FormProblem
-        error={give.error}
-        message={
-          isMissing
-            ? `Nothing was saved. That estate no longer uses ${company.name}, or ${fullName} was removed.`
-            : undefined
-        }
-      />
-      <StackedList label={`Estates for ${fullName}`}>
-        {estates.map(({ id, name }) => {
-          const access = person.estates.find(({ estateId }) => estateId === id);
-          return (
-            <StackedRow
-              key={id}
-              title={name}
-              badges={access && <Badge tone="good">Can open</Badge>}
-              actions={
-                access ? (
-                  <Button
-                    look="quiet"
-                    onClick={() => {
-                      give.reset();
-                      open(access);
-                    }}
-                  >
-                    End access
-                    <span className="visually-hidden"> to {name}</span>
-                  </Button>
-                ) : (
-                  <Button
-                    look="secondary"
-                    busy={give.busy && giving === id}
-                    onClick={() => {
-                      if (give.busy) return;
-                      clear();
-                      setGiving(id);
-                      give.send({ estateId: id }, () =>
-                        say(`${isSelf ? "You" : fullName} can now open ${name}.`),
-                      );
-                    }}
-                  >
-                    Give access
-                    <span className="visually-hidden"> to {name}</span>
-                  </Button>
-                )
-              }
-            />
-          );
-        })}
-      </StackedList>
-      <div className="actions">
-        <ButtonLink look="secondary" to={paths.people}>
-          Done
-        </ButtonLink>
-      </div>
+      ) : (
+        <>
+          <p>
+            {isSelf ? "You act" : `${fullName} acts`} as the estate manager in each estate you
+            choose. That estate sees {isSelf ? "your" : "their"} name and {company.name}.
+          </p>
+          <StackedList label={`Estates for ${fullName}`}>
+            {estates.map(({ id, name }) => {
+              const access = person.estates.find(({ estateId }) => estateId === id);
+              return (
+                <StackedRow
+                  key={id}
+                  title={name}
+                  badges={access && <Badge tone="good">Can open</Badge>}
+                  actions={
+                    access ? (
+                      <Button
+                        look="quiet"
+                        onClick={() => {
+                          give.reset();
+                          open(access);
+                        }}
+                      >
+                        End access
+                        <span className="visually-hidden"> to {name}</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        look="secondary"
+                        busy={give.busy && giving === id}
+                        onClick={() => {
+                          if (give.busy) return;
+                          clear();
+                          setGiving(id);
+                          give.send({ estateId: id }, () =>
+                            say(`${isSelf ? "You" : fullName} can now open ${name}.`),
+                          );
+                        }}
+                      >
+                        Give access
+                        <span className="visually-hidden"> to {name}</span>
+                      </Button>
+                    )
+                  }
+                />
+              );
+            })}
+          </StackedList>
+          <div className="actions">
+            <ButtonLink look="secondary" to={paths.people}>
+              Done
+            </ButtonLink>
+          </div>
+        </>
+      )}
       {dialog && (
         <EndAccessDialog
           person={person}
@@ -188,8 +186,8 @@ function EndAccessDialog({
       onClose={() => onClose()}
     >
       <p>
-        {isSelf ? "You lose" : "They lose"} it at once. You can give it again later. Any home or
-        other role {isSelf ? "you have" : "they have"} there stays.
+        {isSelf ? "You lose" : "They lose"} it straight away. You can give it again later. Any home
+        or other role {isSelf ? "you have" : "they have"} there stays.
       </p>
     </ConfirmDialog>
   );

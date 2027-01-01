@@ -23,15 +23,15 @@ Inside an estate, every address starts with `/e/:estateId`. All screens have loa
 | Add role | `/people/add-role` | Contact, manager | Only the roles this person may give | Built |
 | History | `/history` | Contact, manager, committee | Every change, newest first | Built |
 | Management company | `/company` | Contact | Who it is and whom it has chosen. Replace it or end it. Empty: appoint one | Built |
-| Appoint or replace a company | `/company/change` | Contact | Type the company's code, then check its name, who loses access at once and who stays. After a lost answer it looks at what was saved before offering anything again | Built |
-| Review access | `/review-access` | Contact | Everyone with a role and the company here when it was given. End roles. Former company people with a home are view only. Opens after appointing, replacing or ending | Built |
+| Appoint or replace a company | `/company/change` | Contact | Type the company's code, then check its name, who loses access straight away and who stays. After a lost answer it looks at what was saved before offering anything again | Built |
+| Review access | `/review-access` | Contact | Everyone with a role and the company here when it was given. End roles. Former managers with a home are view only. Opens after appointing, replacing or ending | Built |
 
 A company's own addresses start with `/c/:companyId` and are only for its admins. Its other people use Choose estate.
 
 | Screen | Address | Who sees it | What it does | Status |
 |---|---|---|---|---|
-| Company estates | `/c/:companyId` | Company admin | Estates that appointed the company, who can open each, and the code to give a contact | Built |
-| Company people | `/people` | Company admin | Everyone in the company and the estates they can open. Remove people. Advises a second admin | Built |
+| Estates (company) | `/c/:companyId` | Company admin | Estates that appointed the company, who can open each, and the code to give a contact | Built |
+| People (company) | `/people` | Company admin | Everyone in the company and the estates they can open. Remove people. Advises a second admin | Built |
 | Add company person | `/people/add` | Company admin | Name, phone number, and whether they are an admin. Then leads to their estates | Built |
 | Estates for a person | `/people/:memberId` | Company admin | Give or end access to each estate | Built |
 

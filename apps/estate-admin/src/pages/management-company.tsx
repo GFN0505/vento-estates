@@ -16,6 +16,7 @@ import {
 import { useNavigate } from "react-router";
 import { unclearMessage, useAppointment } from "../appointment.ts";
 import { useAppointedCompany, usePaths, usePeople } from "../estate.ts";
+import { KeepsAccess, LosesAccess, ManagerLeft, useLeaving } from "../leaving.tsx";
 
 type Appointed = NonNullable<CompanyAnswer["current"]>;
 
@@ -122,6 +123,7 @@ function EndDialog({
 }) {
   const navigate = useNavigate();
   const paths = usePaths();
+  const leaving = useLeaving();
   const { busy, error, isUnclear, save, look } = useAppointment<EndCompanyBody>(
     "/estate/company/end",
     (now) => now === null,
@@ -143,15 +145,15 @@ function EndDialog({
       onConfirm={() => (isUnclear ? look(done) : save({ currentId: ending.id }, done))}
       onClose={onClose}
     >
-      <p>
-        <strong>Everyone {ending.name} chose loses access to this estate at once.</strong> History
-        stays.
-      </p>
-      <p>
-        Guards, staff and anyone else with their own role here stay until you end them. You'll check
-        them next.
-      </p>
-      <p>Unless someone here has the manager role, the estate will have no manager.</p>
+      <section aria-labelledby="loses">
+        <h3 id="loses">Loses access straight away</h3>
+        <LosesAccess company={ending.name} {...leaving} />
+      </section>
+      <section aria-labelledby="stays">
+        <h3 id="stays">Stays until you end it</h3>
+        <KeepsAccess company={ending.name} {...leaving} />
+      </section>
+      <ManagerLeft {...leaving} />
     </ConfirmDialog>
   );
 }

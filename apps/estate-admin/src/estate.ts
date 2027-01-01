@@ -37,10 +37,12 @@ export function useHome(homeId: string) {
   });
 }
 
+export const peopleKey = (estateId: string) => [estateId, "people"];
+
 export function usePeople(enabled = true) {
   const { id } = useEstate();
   return useQuery({
-    queryKey: [id, "people"],
+    queryKey: peopleKey(id),
     queryFn: async () => (await api.get<RoleHolders>("/estate/people", id)).people,
     enabled,
   });

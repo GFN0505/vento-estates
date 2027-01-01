@@ -45,9 +45,9 @@ export function ChooseEstate() {
                   who can open each one.
                 </p>
               ) : (
-                <EmptyState title="No estates yet">
-                  Your phone number isn't linked to an estate now. Ask your estate manager to add
-                  you with the number you signed in with.
+                <EmptyState title="No estate is open to you now">
+                  If you work for a management company, ask its admin to choose an estate for you.
+                  Otherwise, ask your estate manager to add you with the number you signed in with.
                 </EmptyState>
               )}
               {companies.length > 0 && (

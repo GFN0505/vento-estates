@@ -14,7 +14,6 @@ import {
   Form,
   FormProblem,
   Loaded,
-  listNames,
   Notice,
   Page,
   problemOf,
@@ -23,7 +22,8 @@ import {
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { unclearMessage, useAppointment } from "../appointment.ts";
-import { useAppointedCompany, useEstate, usePaths, usePeople } from "../estate.ts";
+import { useAppointedCompany, useEstate, usePaths } from "../estate.ts";
+import { KeepsAccess, LosesAccess, useLeaving } from "../leaving.tsx";
 
 type Current = CompanyAnswer["current"];
 /** `wasHere`: they typed the code of the company that already manages the estate. */
@@ -49,7 +49,7 @@ export function ChangeCompany() {
   if (!found || !isConfirming) {
     return (
       <EnterCode
-        current={query.data}
+        query={query}
         code={code}
         setCode={setCode}
         onFound={(company) => {
@@ -70,11 +70,14 @@ export function ChangeCompany() {
     navigate(paths.reviewAccess, {
       replace: true,
       state: {
-        notice: `${found.name} now manages this estate. Its admin chooses who can open it. Now check who still has a role here.`,
+        notice: `${found.name} now manages this estate. Check who still has a role here.`,
       },
     });
   return (
-    <Page title="Check the company" intro="Nothing has changed yet.">
+    <Page
+      title="Check the company"
+      intro={appoint.isUnclear ? undefined : "Nothing has changed yet."}
+    >
       <Loaded query={query}>
         {(current) => (
           <Confirm
@@ -97,17 +100,18 @@ export function ChangeCompany() {
 }
 
 function EnterCode({
-  current,
+  query,
   code,
   setCode,
   onFound,
 }: {
-  current: Current | undefined;
+  query: ReturnType<typeof useAppointedCompany>;
   code: string;
   setCode: (code: string) => void;
   onFound: (found: Found) => void;
 }) {
   const { id } = useEstate();
+  const current = query.data;
   const paths = usePaths();
   const [checked, setChecked] = useState(false);
   const check = useMutation({
@@ -119,56 +123,71 @@ function EnterCode({
   const isWrong = problem?.code === "company_not_found" && check.variables?.code === saved;
   return (
     <Page
-      title={current ? `Replace ${current.name}` : "Appoint a company"}
+      title={
+        current === undefined
+          ? "Appoint or replace a company"
+          : current
+            ? `Replace ${current.name}`
+            : "Appoint a company"
+      }
       back={{ to: paths.company, label: "Management company" }}
       intro="You'll see the company's name before anything changes."
     >
-      <Form
-        onSubmit={() => {
-          setChecked(true);
-          if (!saved || check.isPending) return;
-          check.mutate(
-            { code: saved },
-            {
-              onSuccess: ({ company }) =>
-                onFound({ ...company, code: saved, wasHere: company.id === current?.companyId }),
-            },
-          );
-        }}
-      >
-        <Field
-          label="Company code"
-          hint="Ask the company itself for it. It has 8 letters and numbers, like ABCD-2345."
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={30}
-          value={code}
-          onValue={setCode}
-          error={
-            checked && !saved
-              ? "Enter the 8-character code, like ABCD-2345. It never has I, O, 0 or 1."
-              : isWrong
-                ? problem.message
-                : undefined
-          }
-        />
-        {problem?.code === "unreachable" ? (
-          <Notice tone="danger">
-            We couldn't check the code. Nothing has changed. Check your internet, then try again.
-          </Notice>
-        ) : (
-          problem?.code !== "company_not_found" && <FormProblem error={check.error} />
+      <Loaded query={query}>
+        {() => (
+          <Form
+            onSubmit={() => {
+              setChecked(true);
+              if (!saved || check.isPending) return;
+              check.mutate(
+                { code: saved },
+                {
+                  onSuccess: ({ company }) =>
+                    onFound({
+                      ...company,
+                      code: saved,
+                      wasHere: company.id === current?.companyId,
+                    }),
+                },
+              );
+            }}
+          >
+            <Field
+              label="Company code"
+              hint="Ask the company itself for it. It has 8 letters and numbers, like ABCD-2345."
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={30}
+              value={code}
+              onValue={setCode}
+              error={
+                checked && !saved
+                  ? "Enter the 8-character code, like ABCD-2345. It never has I, O, 0 or 1."
+                  : isWrong
+                    ? problem.message
+                    : undefined
+              }
+            />
+            {problem?.code === "unreachable" ? (
+              <Notice tone="danger">
+                We couldn't check the code. Nothing has changed. Check your internet, then try
+                again.
+              </Notice>
+            ) : (
+              problem?.code !== "company_not_found" && <FormProblem error={check.error} />
+            )}
+            <div className="actions">
+              <Button type="submit" busy={check.isPending} busyLabel="Checking…">
+                Find company
+              </Button>
+              <ButtonLink look="secondary" to={paths.company}>
+                Cancel
+              </ButtonLink>
+            </div>
+          </Form>
         )}
-        <div className="actions">
-          <Button type="submit" busy={check.isPending} busyLabel="Checking…">
-            Find company
-          </Button>
-          <ButtonLink look="secondary" to={paths.company}>
-            Cancel
-          </ButtonLink>
-        </div>
-      </Form>
+      </Loaded>
     </Page>
   );
 }
@@ -185,11 +204,7 @@ function Confirm({
   onSave: () => void;
 }) {
   const navigate = useNavigate();
-  const people = usePeople().data;
-  // The contact keeps their own access, even if the company chose them too.
-  const leaving = people?.filter(
-    ({ company, roles }) => company && !roles.some(({ role }) => role === "principal"),
-  );
+  const leaving = useLeaving();
   return (
     <Form onSubmit={onSave}>
       <section className="section" aria-labelledby="company-name">
@@ -203,31 +218,22 @@ function Confirm({
       </section>
       {current && (
         <section className="section" aria-labelledby="loses">
-          <h2 id="loses">Loses access at once</h2>
-          <p>
-            {leaving?.length === 0 ? (
-              `Nobody now, because ${current.name} hasn't chosen anyone else here. It can't choose people any more.`
-            ) : (
-              <>
-                Everyone {current.name} chose
-                {leaving && (
-                  <>
-                    : <strong>{listNames(leaving.map(({ fullName }) => fullName))}</strong>
-                  </>
-                )}
-                .
-              </>
-            )}
-          </p>
+          <h2 id="loses">Loses access straight away</h2>
+          <LosesAccess company={current.name} {...leaving} />
         </section>
       )}
-      <section className="section" aria-labelledby="stays">
-        <h2 id="stays">Stays until you end it</h2>
-        <p>
-          Guards, estate staff, committee members and managers with their own role here
-          {current && `, even if ${current.name} added them`}. You'll check them next.
-        </p>
-      </section>
+      {current && (
+        <section className="section" aria-labelledby="stays">
+          <h2 id="stays">Stays until you end it</h2>
+          <KeepsAccess company={current.name} {...leaving} />
+        </section>
+      )}
+      {!current && (
+        <section className="section" aria-labelledby="stays">
+          <h2 id="stays">Nobody loses access</h2>
+          <p>Everyone with a role here keeps it until you end it. You'll check them next.</p>
+        </section>
+      )}
       <section className="section" aria-labelledby="next">
         <h2 id="next">What {found.name} can do</h2>
         <p>

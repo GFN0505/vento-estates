@@ -10,7 +10,7 @@ import {
   Page,
   SignOut,
 } from "@vento-living/ui-web";
-import { Outlet, useParams } from "react-router";
+import { Outlet, useLocation, useParams } from "react-router";
 import { useEstate } from "../estate.ts";
 import { pathsOf } from "../paths.ts";
 
@@ -22,8 +22,19 @@ export function EstateLayout() {
   });
   const estate = query.data;
   const paths = pathsOf(estateId);
+  const { pathname } = useLocation();
+  // These open from Overview and have no section of their own.
+  const isUnderOverview = [paths.company, paths.reviewAccess].some((path) =>
+    `${pathname}/`.startsWith(`${path}/`),
+  );
   const sections: (NavItem & { needs: Permission })[] = [
-    { to: paths.overview, label: "Overview", end: true, needs: "homes.view" },
+    {
+      to: paths.overview,
+      label: "Overview",
+      end: true,
+      isOpen: isUnderOverview,
+      needs: "homes.view",
+    },
     { to: paths.homes, label: "Homes", needs: "homes.view" },
     { to: paths.people, label: "People", needs: "people.view" },
     { to: paths.history, label: "History", needs: "audit.view" },
