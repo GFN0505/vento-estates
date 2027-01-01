@@ -33,7 +33,7 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 - **Settings it needs in production:** `NODE_ENV=production`, `PLATFORM_DATABASE_URL`, `STAFF_ORIGIN` and `TRUSTED_PROXY_COUNT`. It stops if `DATABASE_URL` or `MIGRATION_DATABASE_URL` is set too. If `NODE_ENV` is wrong, the link may point to `localhost`.
 - **Keep two admins.** If one loses their device, the other revokes the passkey and sends a new link.
 - **Removing an admin:** the unused links they made stop working. Also check in Activity who they invited, because anyone who already has a passkey keeps access.
-- **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and invites a new admin. It appears in Activity.
+- **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and every unused link, then invites a new admin. It appears in Activity.
 - **A lost phone or recycled number:** block it under Blocked numbers. Its sessions end at once.
 
 ## Applying migration `0005`

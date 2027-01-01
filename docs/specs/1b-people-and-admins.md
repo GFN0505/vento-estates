@@ -1,6 +1,6 @@
 # 1b. People and admins
 
-**Status:** Ready for the architect. Each **Choice** was made for the owner, who can change it.
+**Status:** Parts 1 and 2 built. Part 3 still needs a plan. Each **Choice** was made for the owner, who can change it.
 
 **Problem:** there are no screens, homes or residents yet. **Done when** we can set up an estate, move someone out, and replace its manager without losing history.
 
@@ -40,14 +40,15 @@
 **Internal admin (PR 2)**
 
 - A command invites the first admin. Others get a one-use, 24-hour link, which an admin copies and sends. A lost passkey is revoked and a new link issued. The last admin can't be removed. **Choice:** sessions last 8 hours, a working day.
-- **Choice:** the same command rescues us if no admin has a passkey, and refuses while one has. If the only admin loses their device, `--lost-passkeys` cancels every admin's passkey and invites a new admin. It is logged, and needs the platform database password.
+- **Choice:** the same command rescues us if no admin has a passkey, and refuses while one has. If the only admin loses their device, `--lost-passkeys` cancels every admin's passkey and every unused link, then invites a new admin. It is logged, and needs the platform database password.
 - **Choice:** nobody can change their own platform role or remove themselves.
+- When an admin is removed or stops being one, the unused links they made stop working.
 - Estate set-up ends with a review of the contact's phone number, because a wrong one can't be corrected until 2c. The 1a command that created estates goes, because it skips sign-in.
 - The default trial length has a start date (30 days at first) and never moves existing trials. One estate's end date can be changed with a reason. **Choice:** admins change the default; operations and admins change one estate, matching who sets up trials. **Choice:** the reason is picked from a short list, because the history never holds free text.
 - Nothing happens when a trial ends until stage 6b. The screens say so.
 - Electricity has a master switch (admin) and one per estate (operations, admin), both off at first. The screen says residents see no change yet.
 - Operations and admins can block a phone number, which also ends its sessions, and unblock it. This is for lost phones and recycled numbers, and it is logged. **Choice:** the answer is the same whether or not the number has an account, and there is no list to browse.
-- Operations and admins can correct the **owner contact's** name. They type the name as the estate sees it and the right one, because staff can't look people up. **Choice:** only the contact's. The contact can already correct everyone else.
+- Operations and admins can correct the **owner contact's** name. They type the name as the estate sees it and the right one, because staff can't look people up. **Choice:** only the contact's. The contact can already correct everyone else. **Choice:** wrong names are recorded in Activity, and ten in an hour stops that person for the hour.
 - Platform staff see account status, never homes, people or estate history. The 1a database rules allow the platform role to read people, roles and history. PR 2 must remove that, in the database.
 - Every platform action records which member of staff did it. **Choice:** the estate sees "Platform staff"; our own Activity screen shows the name.
 
