@@ -11,13 +11,15 @@ A company's people come and go, and an estate can replace its company. When eith
 
 **Worked out at each request.** A company person is a manager only while three records are current: their place in the company, their access to that estate, and the company's appointment there. We never copy this into the estate's roles, so ending one record is enough. None of the three can be reopened. A company that comes back, or a person added again, starts with nobody chosen.
 
-**A company's own view.** A company admin sees their company, its people, the estates that appoint it now and who opens each. The database shows nothing else. To give access, the server steps into one appointed estate at a time and uses a type that can't read its homes, people or history.
+**A company's own view.** A company admin sees their company, its people, the estates that appoint it now and who opens each. The database shows nothing else. To give or end access, the server steps into one appointed estate at a time, about one person. There the database shows it the estate's name, its own links to the estate and that person's record. It hides the homes, roles, history, everyone else and any earlier company. It also refuses roles, homes, residents and changed names, and lets the company write history only about itself, while it is appointed.
 
 **What each side learns.** If the person's number is already saved in the estate, the estate keeps its own name for them, and the company gets the same answer as for a new number. The estate sees the company's name in its history, never which admin acted.
 
 **Finding a company.** The estate's contact types the company's code and confirms its name. After 10 wrong codes in an hour, that person must wait.
 
 **One at a time.** Changing an estate's company waits for requests already running there, and later ones wait for it. So the access review that follows can't miss a role that was being saved.
+
+**Nobody waits for long.** We check that a person may make the change before they join the queue, and again when their turn comes. So a stranger, a guard or a resident can't hold up an estate. A change of company gives up after two seconds, and so does a change inside a company. An ordinary request gives up after four. The answer is "busy", and nothing is changed.
 
 **Our staff** add a company with its first admin through a fourth database function, `set_up_company`. This updates decision 0017. They see names and codes, never a company's people or estates, and can't add an admin later. Otherwise they could add themselves and open its estates.
 
@@ -27,7 +29,7 @@ A company's people come and go, and an estate can replace its company. When eith
 - Nobody can remove themselves, so a company always keeps an admin. If that person disappears, we add a new company and each estate's contact appoints it.
 - If the first admin's number was wrong, block that number, then add the company again. Don't give out the first code.
 - Roles and homes given by a company's people stay when it leaves, because removing guards would stop the gate. The contact reviews them.
-- A slow report would hold up a replacement, and requests behind it, until it finished.
+- While an estate has a slow request running, its company can't be changed. The contact is told it is busy and tries again. Requests that arrive meanwhile wait up to two seconds.
 
 **Risks that remain**
 
@@ -35,7 +37,11 @@ The phone number is the key. Whoever takes over an admin's number can open that 
 
 A home that a company person added under another number looks like any resident's. Only History shows who added it.
 
-While the server is inside an estate for a company, the database would let it read that estate. Only the code's narrow type prevents it.
+A home given to a company colleague who was never chosen for the estate looks like any resident's too. The review doesn't say they belong to the company, because the estate must not learn who else works there.
+
+A contact who keeps trying to change the company while a slow request runs can delay others. Requests that wait hold a database connection, so a busy estate can slow the others by about two seconds each time.
+
+The server tells the database which company and person it is acting for. Someone who took over the server could claim to be any of them.
 
 ## What we turned down
 

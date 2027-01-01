@@ -1,7 +1,7 @@
 -- Stage 1b, part 3: management companies, which estates they run, and who from them can open each.
 -- Access is worked out from these rows at each request and never copied into estate_roles.
 
--- This changes estates, estate_roles and audit_log, which every request uses. If one is busy, give
+-- This changes estates, audit_log and other tables that every request uses. If one is busy, give
 -- up with nothing changed instead of holding up every request behind us. Then run it again.
 set local lock_timeout = '5s';
 

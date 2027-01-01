@@ -91,9 +91,10 @@ Row security is enabled and forced on all four. To avoid loops, a table's polici
 - **Restrictive policies for `vento_app`:**
   - Appointments can be added or ended only when no company is set, so a company can't appoint itself.
   - Access can be added or ended only when `company_id = current_company_id()`.
+  - While a company is set: no reading or changing `homes`, `occupancies` or `estate_roles`, no reading `audit_log`, no renaming people or the estate, and in `estate_people` only the person in `app.chosen_user_id`.
 - **`audit_log`:** allow `company` in the `actor_kind` check. Replace `app_acts_as_people` with two cases:
   - `person`, with no company set
-  - `company`, where `actor_id = current_member_id()` and that member is in the current company
+  - `company`, where `actor_id = current_member_id()`, that member is in the current company, the company is appointed there now, and `companyId` in the details is that company
 
 ### Triggers
 
@@ -140,9 +141,10 @@ Only the owner contact can, through a new permission, `company.manage`.
 
 **Locks, always in this order:** company, then estate (several in id order), then code tries, then home and other rows as now. The first two are advisory locks on `'company:' || id` and `'estate:' || id`.
 
-- `withEstate` takes the estate lock **shared**, in the same statement as the scope and before it reads roles. Normal requests never wait for each other.
-- Appoint, replace and end take it **exclusively** from the start.
-- Every company change takes the company lock, then checks that the person is still an admin.
+- `withEstate` takes the estate lock **shared**, with the scope, and reads roles in a later statement. Normal requests never wait for each other.
+- Appoint, replace and end take it **exclusively**. They check the person and `company.manage` first, in a short transaction with no lock, and again after the lock.
+- Every company change does the same: check for a current admin, take the company lock, check again.
+- **Waiting is limited:** two seconds for the exclusive lock and the company lock, four for the shared one. After that the answer is `busy` and nothing is saved. The limit is part of `take_estate`, `take_company` and `share_estate`, so waiting for a row works as before.
 - Replace never takes the company lock, so the two can't block each other.
 
 | At the same time | Result |
@@ -165,7 +167,9 @@ Only the owner contact can, through a new permission, `company.manage`.
 | Ended appointment, later renewed | Old access rows, which never work again | The admin chooses people afresh |
 | Company manager who made guards or staff | Those roles, so the gate keeps working | The review |
 | Role for a colleague, or under another number | The role | The review lists every role, whoever gave it |
-| Home for themselves or a colleague | The home link | The review lists it. The new manager ends it |
+| Home for themselves, or for a colleague who was chosen for this estate | The home link | The review lists it. The new manager ends it |
+| Home for a colleague who was never chosen for this estate | The home link | Only History shows who added it. The review doesn't, because that would tell the estate who else works for the company. See **Risks** |
+| Former individual manager with a home | The home link | The review lists it, with no company |
 | Home under another number | The home link | Only History shows who added it. See **Risks** |
 | Contact who is also a company person | Stays contact, stops being manager | Nothing needed |
 | One person in two companies | Access through the other company, in other estates | An estate has one company at a time, so the two never mix |
@@ -188,9 +192,9 @@ Only the owner contact can, through a new permission, `company.manage`.
 For the contact. It opens after appointing, replacing or ending, and from **Management company** at any time. Nothing records that a review is "done", because the spec doesn't ask for it.
 
 1. **Everyone with a role**, except the contact's own `principal` role: name, phone, role, start date, and the company appointed when it was given. That covers criterion 21 from the dates alone. The contact ends roles with the existing `DELETE /estate/roles/:id`.
-2. **People from a former company who still have a home here**, with a link to the home and "Ask your manager to check this".
+2. **Anyone who was ever manager here, through a company or by role, isn't now, and still has a home here**, with a link to the home and "Ask your manager to check this". `company` is the one that chose them, or null.
 
-Current company people aren't listed, because their company chooses them.
+Current managers aren't listed, and nor is the contact. A company colleague who was never chosen for this estate isn't either, so the estate doesn't learn who works there.
 
 ## Endpoints
 
@@ -213,6 +217,7 @@ Current company people aren't listed, because their company chooses them.
 
 - `no_company_access` is 404 and is the same for a company that doesn't exist.
 - An estate that hasn't appointed the company is `not_found`.
+- Any endpoint that changes a company, and any estate endpoint, can answer `busy` (503).
 - An admin may choose themselves for an estate. They have no access until they do.
 
 **Staff server**
@@ -307,10 +312,11 @@ Neither agent applies `0006` to `vento_dev`. The coordinator does that after rev
 ## Risks
 
 - **A home under another number** can't be told apart from a real resident. Today it opens an empty page. From 2a it could create visitor passes, so look at it again in that plan.
-- **Company in an estate** can technically read that whole estate. Only the narrow type and the review of `inAppointedEstate` keep company screens away from it.
+- **A home for a colleague who was never chosen** looks like a real resident too. The review leaves it out on purpose.
+- **Company in an estate** sees only the estate's name, its own links and the one person being chosen. Restrictive policies enforce it, as well as the narrow type.
 - **The phone number is the key.** Whoever takes over an admin's number can open all that company's estates. Blocking the number stops it. Decision 0014 already asks for alerts before the pilot.
 - **A contact can appoint a company that didn't agree.** The company then sees an estate name it doesn't expect, and can ignore it.
-- **Every estate request now takes a shared lock.** A replacement waits for running requests, and new ones wait behind it. Requests are short, but a slow report later could hold up a replacement.
+- **Every estate request now takes a shared lock.** A replacement waits for running requests, and new ones wait behind it, for two seconds at most. A slow report later would make the replacement answer `busy`.
 - **Two companies can have the same name.** The contact should get the code from the company itself. The screen says so.
 
 ## Not checked

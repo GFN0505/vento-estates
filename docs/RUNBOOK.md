@@ -44,6 +44,8 @@ Stop the API, migrate, then start the new version. The old version can't save se
 
 Migrate first, then start the new version. The old version keeps working after the migration, but the new one fails without it.
 
+The migration briefly needs `estates`, `estate_roles`, `homes`, `occupancies`, `estate_people` and `audit_log` to itself. It gives up after five seconds if one is busy, with nothing changed. Run it again at a quieter time. Once it has them, requests wait until it ends, which takes longer as `audit_log` grows, because it checks every entry.
+
 ## If `AUTH_SECRET` leaks
 
 Replace it and restart the API. Codes already sent stop working, and people ask for a new one. Sessions don't depend on it. End them separately if they may be at risk.

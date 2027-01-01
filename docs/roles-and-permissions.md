@@ -87,7 +87,7 @@ Guards see visitor name, home, gate, time and pass status. They never see bills,
 
 ## Management companies
 
-- The owner contact appoints, replaces or ends a company, using the code the company gives them. Then they review everyone else who still has a role or a former company person's home.
+- The owner contact appoints, replaces or ends a company, using the code the company gives them. Then they review everyone else who still has a role, and former managers who still have a home.
 - A **company admin** adds and removes company people, and chooses which appointed estates each can open. Admins open none until they are chosen too. Nobody can remove themselves.
 - Company people act as estate manager in those estates, until staff sets exist. They can't give themselves any role.
 - Only the company ends one person's access. The contact can ask the company, or end the appointment.
