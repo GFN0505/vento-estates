@@ -2,7 +2,10 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "./button.tsx";
 import { Notice } from "./states.tsx";
 
-/** Mount it to open it. Use only for what ends access or can't be undone, and say what will happen. */
+/**
+ * Mount it to open it. It asks before something that matters, and may hold one small field.
+ * Say what will happen, not just "Are you sure?".
+ */
 export function ConfirmDialog({
   title,
   children,
@@ -41,17 +44,25 @@ export function ConfirmDialog({
         if (!busy) onClose();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
-      {children}
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="actions">
-        <Button look={look} busy={busy} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
-        <Button look="secondary" disabled={busy} onClick={onClose}>
-          {cancelLabel}
-        </Button>
-      </div>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) onConfirm();
+        }}
+      >
+        <h2 id={titleId}>{title}</h2>
+        {children}
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="actions">
+          <Button type="submit" look={look} busy={busy}>
+            {confirmLabel}
+          </Button>
+          <Button look="secondary" disabled={busy} onClick={onClose}>
+            {cancelLabel}
+          </Button>
+        </div>
+      </form>
     </dialog>
   );
 }

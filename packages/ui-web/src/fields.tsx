@@ -98,7 +98,12 @@ export function RadioGroup<Value extends string>({
 }: {
   legend: string;
   hint?: ReactNode;
-  options: readonly { value: Value; label: string; hint?: string }[];
+  options: readonly {
+    value: Value;
+    label: string;
+    hint?: string | undefined;
+    disabled?: boolean;
+  }[];
   value: Value | undefined;
   onValue: (value: Value) => void;
   error?: string | undefined;
@@ -121,6 +126,7 @@ export function RadioGroup<Value extends string>({
             type="radio"
             name={id}
             checked={option.value === value}
+            disabled={option.disabled}
             onChange={() => onValue(option.value)}
           />
           <span>
