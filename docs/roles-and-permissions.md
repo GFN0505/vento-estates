@@ -87,8 +87,11 @@ Guards see visitor name, home, gate, time and pass status. They never see bills,
 
 ## Management companies
 
-- A **company admin** adds staff and chooses which estates each person can open.
-- Company staff act as estate manager or estate staff in those estates.
+- The owner contact appoints, replaces or ends a company, using the code the company gives them. Then they review everyone else who still has a role or a former company person's home.
+- A **company admin** adds and removes company people, and chooses which appointed estates each can open. Admins open none until they are chosen too. Nobody can remove themselves.
+- Company people act as estate manager in those estates, until staff sets exist. They can't give themselves any role.
+- Only the company ends one person's access. The contact can ask the company, or end the appointment.
+- Having been a company's manager counts as having been a manager, so only the contact can correct that person's name.
 - Each estate has its own books. The overview shows one line per estate and never mixes them.
 - When an appointment ends, every company person loses access to that estate at once.
 
@@ -103,6 +106,7 @@ Each estate names one contact, normally the association chair. Without an associ
 | See the list of estates and their status        |   Yes   |    Yes     |   Yes   |  Yes  |
 | Open an estate's records through support access |   Yes   |    Yes     |   No    |  Yes  |
 | Set up estates and trials                       |   No    |    Yes     |   No    |  Yes  |
+| Add a management company with its first admin    |   No    |    Yes     |   No    |  Yes  |
 | Change estate feature switches                  |   No    |    Yes     |   No    |  Yes  |
 | Correct the owner contact's name                |   No    |    Yes     |   No    |  Yes  |
 | Block and unblock a phone number                |   No    |    Yes     |   No    |  Yes  |
@@ -116,6 +120,8 @@ Each estate names one contact, normally the association chair. Without an associ
 Nobody can change their own role, link or passkey, or remove themselves. Another admin does it.
 
 Staff see an estate's account: its name, state, type, trial and electricity switch. They can't see its homes, people or history. To correct the contact's name they must give it exactly as it is now. Only the contact's name can be corrected this way, because the contact can correct everyone else's.
+
+Staff see a management company's name and code. They can't see its people or estates, or add an admin to it later.
 
 The estate's history shows our staff as "Platform staff". Only our admins see which person it was.
 

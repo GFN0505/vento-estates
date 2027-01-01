@@ -18,6 +18,9 @@ Use these words in the apps, docs and code. The code name is in brackets where i
 | Estate owner contact (`principal`)                | The named person who can speak for the estate and replace its manager.   |
 | Management company (`management_company`)         | A firm that runs one or more estates.                                    |
 | Management appointment (`management_appointment`) | The dated link that gives a company access to an estate.                 |
+| Company person (`company_member`)                 | Someone a company added. Opens only the estates chosen for them.         |
+| Company admin                                     | A company person who adds and removes the others, and chooses estates.   |
+| Company code                                      | Eight characters an owner contact types to find a company.               |
 | Platform staff                                    | Our own team.                                                            |
 
 ## Gate

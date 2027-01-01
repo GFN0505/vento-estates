@@ -300,7 +300,7 @@ Neither agent applies `0006` to `vento_dev`. The coordinator does that after rev
 
 ## Decision record
 
-**0018, how a management company reaches an estate.** It covers access worked out at each request, the company scope, staff being unable to add a company admin, and a fourth function (updating 0017).
+**0019, how a management company reaches an estate.** It covers access worked out at each request, the company scope, staff being unable to add a company admin, and a fourth function (updating 0017).
 
 **Hard to reverse:** history can't be edited, so for a `company` entry `actor_id` is the admin's `company_members` id for good.
 

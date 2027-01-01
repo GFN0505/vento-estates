@@ -1,7 +1,8 @@
 # 0017. What platform staff can reach, and who acted
 
 **Status:** Proposed. Owner to confirm  
-**Date:** 1 January 2027
+**Date:** 1 January 2027  
+**Updated by:** [0019](0019-how-a-company-reaches-an-estate.md), which adds a fourth function, for setting up a management company
 
 ## Why this came up
 

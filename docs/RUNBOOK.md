@@ -40,6 +40,10 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 
 Stop the API, migrate, then start the new version. The old version can't save sessions after this migration. Codes already sent stop working, and people ask for a new one. Anyone signed in stays signed in.
 
+## Applying migration `0006`
+
+Migrate first, then start the new version. The old version keeps working after the migration, but the new one fails without it.
+
 ## If `AUTH_SECRET` leaks
 
 Replace it and restart the API. Codes already sent stop working, and people ask for a new one. Sessions don't depend on it. End them separately if they may be at risk.
