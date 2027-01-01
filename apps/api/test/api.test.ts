@@ -397,6 +397,41 @@ describe("roles", () => {
     expect(await rename(contact, other.personId, "A manager")).toBe(200);
   });
 
+  test("a manager can't rename someone who is being made a manager at that moment", async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    const guard = await addPerson(manager, "guard");
+    const other = new pg.Client({ connectionString: testUrls("api").app });
+    await other.connect();
+    try {
+      await other.query("begin");
+      await other.query("select set_config('app.estate_id', $1, true)", [contact.estateId]);
+      await other.query(
+        "insert into estate_roles (estate_id, person_id, role) values ($1, $2, 'manager')",
+        [contact.estateId, guard.personId],
+      );
+      let done = false;
+      const body = { previousName: "A guard", fullName: "Someone Else" };
+      const path = `/estate/people/${guard.personId}`;
+      const rename = call("PATCH", path, { ...manager, body }).finally(() => {
+        done = true;
+      });
+      // Save the new role only once the rename is waiting for it, or has wrongly gone ahead.
+      await expect
+        .poll(async () => {
+          const { rows } = await other.query(
+            "select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))",
+          );
+          return done || rows.length > 0;
+        })
+        .toBe(true);
+      await other.query("commit");
+      expect((await rename).status).toBe(403);
+    } finally {
+      await other.end();
+    }
+  });
+
   test("history says who acted by an id that a name change can't alter", async () => {
     const contact = await newEstate();
     const manager = await addPerson(contact, "manager");
@@ -491,17 +526,22 @@ describe("bad input and settings", () => {
     expect((await call("POST", "/estate/roles", { ...principal, body })).status).toBe(400);
   });
 
-  test("broken and invisible characters in names are refused, and real names are not", async () => {
+  test("broken names are refused, invisible characters dropped, and real names kept", async () => {
     const principal = await newEstate();
     const add = (fullName: string) =>
       call("POST", "/estate/roles", {
         ...principal,
         body: { role: "committee", person: { fullName, phone: testPhone() } },
       });
-    for (const fullName of ["Ada\ud800", "Ada\u200bObi", "Ada\u202eObi", "Ada\u00adObi"]) {
+    for (const fullName of ["Ada\ud800", "\u3164", "Ada\u0600"]) {
       const { status, body } = await add(fullName);
       expect([status, body.error.code], JSON.stringify(fullName)).toEqual([400, "invalid_input"]);
     }
+    for (const fullName of ["Ada\u200b Obi", "\u202eAda Obi", "Ada\u00ad  Obi"]) {
+      expect((await add(fullName)).status).toBe(201);
+    }
+    const { people } = (await call("GET", "/estate/people", principal)).body;
+    expect(people.filter((p: { fullName: string }) => p.fullName === "Ada Obi")).toHaveLength(3);
     const real = [
       "Adébáyọ̀ Ọláṣubọ̀mí",
       "Chukwuemeka Ọkọńkwọ",

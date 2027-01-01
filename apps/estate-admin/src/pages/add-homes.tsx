@@ -1,4 +1,5 @@
 import type { AddHomesBody, HomesAdded } from "@vento-estates/contracts";
+import { tidyText } from "@vento-estates/domain";
 import { Button, ButtonLink, Form, Notice, TextArea } from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -27,10 +28,7 @@ export function AddHomes() {
   const { busy, error, send } = useChange((labels: string[], estateId) =>
     api.post<HomesAdded>("/estate/homes", { labels } satisfies AddHomesBody, estateId),
   );
-  const labels = text
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/\s+/g, " "))
-    .filter(Boolean);
+  const labels = text.split(/\r?\n/).map(tidyText).filter(Boolean);
   const problem = problemOf(error);
   return (
     <Page

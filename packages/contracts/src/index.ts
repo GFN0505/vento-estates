@@ -1,4 +1,4 @@
-import { estateRoles, normalisePhone } from "@vento-estates/domain";
+import { estateRoles, normalisePhone, tidyText } from "@vento-estates/domain";
 import { z } from "zod";
 
 export type * from "./responses.ts";
@@ -16,19 +16,22 @@ const phone = z
     return z.NEVER;
   });
 
+const normalText = "Use letters, numbers and normal punctuation.";
 /**
- * No control characters, broken Unicode, or invisible characters that make two names look the
- * same. Accents and dots under letters are separate marks, and are allowed.
+ * Refuses control characters and broken Unicode, and tidies the rest, so two names that look
+ * the same are saved the same.
  */
 const visibleText = z
   .string()
-  .regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, "Use letters, numbers and normal punctuation.");
+  .regex(/^[^\p{Cc}\p{Cs}]*$/u, normalText)
+  .transform(tidyText);
+const tidied = z.string().regex(/^\P{Cf}*$/u, normalText);
 
-const name = visibleText.trim().min(1, "Enter a name.").max(120, "Use 120 letters or fewer.");
+const name = visibleText.pipe(tidied.min(1, "Enter a name.").max(120, "Use 120 letters or fewer."));
 
-const homeLabel = visibleText
-  .transform((value) => value.trim().replace(/\s+/g, " "))
-  .pipe(z.string().min(1, "Enter a home name.").max(60, "Use 60 letters or fewer for a home."));
+const homeLabel = visibleText.pipe(
+  tidied.min(1, "Enter a home name.").max(60, "Use 60 letters or fewer for a home."),
+);
 
 /** The home as the person saw it. If it has changed since, the answer is `changed`. */
 const version = z.int().min(1).max(2_147_483_647);

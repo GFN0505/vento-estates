@@ -1,4 +1,4 @@
-import type { EstateRole } from "@vento-estates/domain";
+import { type EstateRole, tidyText } from "@vento-estates/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import { type Actor, actorOf, recordAudit } from "./audit.ts";
@@ -64,7 +64,7 @@ export async function findPerson({ tx, estateId }: EstateAccess, person: PersonI
 }
 
 const sameName = (a: string, b: string) => {
-  const plain = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const plain = (name: string) => tidyText(name).toLowerCase();
   return plain(a) === plain(b);
 };
 
@@ -180,8 +180,16 @@ export async function endRole(access: EstateAccess, roleId: string): Promise<voi
   });
 }
 
-/** Includes roles that have ended. */
+/**
+ * Includes roles that have ended. Locks the person first, so nobody can be given a role between
+ * this check and the change it allows. Giving a role waits for the same row.
+ */
 export async function rolesEverHeld({ tx, estateId }: EstateAccess, personId: string) {
+  await tx
+    .select({ id: estatePeople.id })
+    .from(estatePeople)
+    .where(and(eq(estatePeople.estateId, estateId), eq(estatePeople.id, personId)))
+    .for("update");
   const rows = await tx
     .selectDistinct({ role: estateRoles.role })
     .from(estateRoles)

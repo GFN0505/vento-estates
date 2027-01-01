@@ -122,12 +122,22 @@ describe("adding homes", () => {
       ["x".repeat(61)],
       ["a\u0000b"],
       ["broken \ud800"],
-      ["House\u200b 1"],
+      ["\u3164"],
       Array(501).fill("x"),
     ]) {
       const result = await call("POST", "/estate/homes", { ...manager, body: { labels } });
       expect([result.status, result.body.error.code]).toEqual([400, "invalid_input"]);
     }
+  });
+
+  test("names that look the same count as the same home", async () => {
+    const { manager } = await setUp();
+    const add = (labels: string[]) =>
+      call("POST", "/estate/homes", { ...manager, body: { labels } });
+    expect((await add(["Ọ̀na Villa".normalize("NFD"), "House\u200b 1"])).status).toBe(201);
+    const again = await add(["Ọ̀na Villa".normalize("NFC"), "House 1"]);
+    expect(again.body.error.code).toBe("duplicate_homes");
+    expect(again.body.error.details.existing).toHaveLength(2);
   });
 
   test("1,000 homes come back in one quick answer", async () => {

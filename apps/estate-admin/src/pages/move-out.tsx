@@ -88,7 +88,12 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
           reset();
           setConfirming(true);
         } else if (when === "day" && !dayError) {
-          send(lastDay, () => back(`${person.fullName}'s last day is ${showDay(lastDay)}.`));
+          // The answer may hold an earlier day than the one chosen, if their main person leaves first.
+          send(lastDay, ({ current }) => {
+            const saved = current.find(({ id }) => id === person.id)?.lastDay ?? lastDay;
+            const why = saved === lastDay ? "" : `, because ${main?.fullName} leaves then`;
+            back(`${person.fullName}'s last day is ${showDay(saved)}${why}.`);
+          });
         }
       }}
     >

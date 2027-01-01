@@ -138,9 +138,24 @@ test("sets and cancels a last day, then ends access for the whole household", as
   await page.getByRole("button", { name: "Save last day" }).click();
   await expect(now.getByText(/^Last day/)).toHaveCount(2);
 
+  // A later day for a household member can't outlast the tenant, and the screen must say so.
+  const tenantLeaves = await tenant.getByText(/^Last day/).innerText();
+  const member = now.getByRole("listitem").filter({ hasText: "Household of" });
+  await member.getByRole("link", { name: "Move out" }).click();
+  await page.getByLabel("At the end of a day you choose").check();
+  await page.getByLabel("Last day").fill(lagosDate(new Date(Date.now() + 9 * 86_400_000)));
+  await page.getByRole("button", { name: "Save last day" }).click();
+  await expect(
+    page.getByText(
+      `Hauwa Household's ${tenantLeaves.replace("Last day", "last day is")}, because Tola Tenant leaves then.`,
+    ),
+  ).toBeVisible();
+
   await tenant.getByRole("button", { name: "Cancel move-out" }).click();
   await expect(page.getByText("Tola Tenant is no longer moving out.")).toBeVisible();
-  await expect(now.getByText(/^Last day/)).toHaveCount(0);
+  await expect(tenant.getByText(/^Last day/)).toHaveCount(0);
+  // The household member keeps the day chosen for them.
+  await expect(member.getByText(/^Last day/)).toHaveCount(1);
 
   await tenant.getByRole("link", { name: "Move out" }).click();
   await page.getByRole("radio", { name: /^Now/ }).check();

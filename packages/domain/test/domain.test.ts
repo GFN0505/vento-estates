@@ -8,6 +8,7 @@ import {
   type EstateRole,
   estateRoles,
   normalisePhone,
+  tidyText,
 } from "../src/index.ts";
 
 describe("phone numbers", () => {
@@ -18,6 +19,7 @@ describe("phone numbers", () => {
     ["2348031234567", "+2348031234567"],
     ["+23408031234567", "+2348031234567"],
     ["+44 7911 123456", "+447911123456"],
+    ["\u202a+234 803\u2011123\u20114567\u202c", "+2348031234567"],
   ])("%s becomes %s", (input, expected) => {
     expect(normalisePhone(input)).toBe(expected);
   });
@@ -26,6 +28,18 @@ describe("phone numbers", () => {
     "%j is refused",
     (input) => expect(normalisePhone(input)).toBeNull(),
   );
+});
+
+test("names that look the same are tidied to the same text", () => {
+  const same = [
+    "Ọ̀na Villa".normalize("NFD"),
+    "Ọ̀na Villa".normalize("NFC"),
+    " Ọ̀na \u200bVil\u00adla\u2028",
+  ];
+  expect(new Set(same.map(tidyText)).size).toBe(1);
+  for (const blank of ["\u3164", "\u034f", "\u2800", "\u115f", "\ufe0f", "\u2028", "\u200b"]) {
+    expect(tidyText(blank)).toBe("");
+  }
 });
 
 describe("permissions", () => {
