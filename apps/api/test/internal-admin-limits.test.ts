@@ -132,9 +132,8 @@ describe("one estate's trial", () => {
     const staff = await newStaff(admin, "operations");
     const estate = await setUpEstate(staff);
     const same = { previousEndsOn: estate.trial.endsOn, reason: "our_mistake" };
-    expect((await changeTrial(estate.id, { ...same, endsOn: estate.trial.endsOn })).status).toBe(
-      200,
-    );
+    const unchanged = await changeTrial(estate.id, { ...same, endsOn: estate.trial.endsOn }, staff);
+    expect(unchanged.status).toBe(200);
     const body = { ...same, endsOn: inDays(70) };
     const both = await Promise.all([1, 2].map(() => changeTrial(estate.id, body, staff)));
     expect(codes(both)).toEqual(["changed", "done"]);
@@ -239,6 +238,15 @@ describe("blocking a phone number", () => {
     await unblock(phone);
     const who = { estateId: details.id, token: await signIn(phone) };
     expect((await call("GET", "/estate", who)).status).toBe(200);
+  });
+
+  test("a code sent before the block never works, even if first tried after unblocking", async () => {
+    const { phone } = await newEstate();
+    const code = await askForCode(phone);
+    await block(phone);
+    await unblock(phone);
+    expect((await call("POST", "/auth/verify", { body: code })).status).toBe(401);
+    await signIn(phone);
   });
 
   test("unblocking is logged once, and not for a number that wasn't blocked", async () => {
