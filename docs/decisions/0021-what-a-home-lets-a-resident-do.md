@@ -27,7 +27,7 @@ Until now a home opened the estate and nothing else. Residents now see their hom
 
 **One resident can't hold others up with locks.** Their changes wait for each other before they join the home's queue. Each has about 0.7 seconds in all to get its locks, then says it is busy. That is less than the two seconds a change of company waits.
 
-**Nobody can use up the database connections alone.** Each signed-in person, resident or not, has at most 6 requests running. The next 20 wait their turn, and any more are told at once that it is busy. Each session has the same limit before it is looked up, because that needs a connection too. Signing out counts only towards the session's limit. The count is kept in memory by each server process, so two processes allow twice as many.
+**Nobody can use up the database connections alone.** Each signed-in person, resident or not, has at most 6 requests running. The next 20 wait their turn, and any more are told at once that it is busy. Each session has the same limit before it is looked up, because that needs a connection too. Signing out counts only towards the session's limit. A request has to arrive in full, within 30 seconds or so, before it takes a place or its session is checked, so half-sent ones hold nobody up. The count is kept in memory by each server process, so two processes allow twice as many.
 
 **An estate that is busy doesn't hide the others.** The list of someone's homes waits half a second at most for each busy estate, and about a second for all of them together. After that, each one left gets a twentieth of a second. The list leaves out those that are still busy and says that it is incomplete. So the app never takes a missing home as lost access.
 

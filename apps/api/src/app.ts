@@ -137,6 +137,9 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     if (token && !bearer && !["GET", "HEAD"].includes(c.req.method)) requireOurOrigin(c);
     if (!token) throw signedOut();
     const tokenHash = hashToken(token);
+    // All of it has to arrive first. Otherwise half-sent requests could hold this person's places,
+    // and one finished after its session ended would still count. `readBody` answers any problem.
+    if (!["GET", "HEAD"].includes(c.req.method)) await c.req.text().catch(() => {});
     // Before the session is looked up, because that takes a database connection too.
     await perSession.run(tokenHash.toString("base64"), c.req.raw.signal, async () => {
       const session = await findSession(db, tokenHash);

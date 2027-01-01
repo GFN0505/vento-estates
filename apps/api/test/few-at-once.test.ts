@@ -1,7 +1,8 @@
+import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { connect } from "@vento-living/db";
-import { testUrls } from "@vento-living/db/testing";
+import { testPhone, testUrls } from "@vento-living/db/testing";
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { fewAtOnce } from "../src/few-at-once.ts";
@@ -162,6 +163,46 @@ describe("one person asking many times at once", () => {
     expect(answers.map(({ status }) => status)).toEqual(Array(26).fill(200));
     expect(inUse.most).toBeLessThanOrEqual(6);
     expect(inUse.most).toBeGreaterThan(1);
+  });
+
+  test("half-sent requests hold no places, and do nothing once signed out", async () => {
+    const { homeId, tenant } = await withTenant();
+    const thief = await signIn(tenant.person.phone);
+    const body = JSON.stringify({ fullName: "Not Invited", phone: testPhone() });
+    const half = times(26, () => {
+      const sending = request(`${address}/estate/my-homes/${homeId}/household`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${thief}`,
+          "x-estate-id": tenant.estateId,
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(body),
+        },
+      });
+      const status = new Promise<number | undefined>((resolve, reject) => {
+        sending.once("response", (answer) => resolve(answer.resume().statusCode));
+        sending.once("error", reject);
+      });
+      status.catch(() => {});
+      sending.write(body.slice(0, 10));
+      return { sending, status };
+    });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const signal = AbortSignal.timeout(3_000);
+      expect(await ask("/estate", tenant, { signal })).toMatchObject({ status: 200 });
+      const out = await ask("/auth/sign-out-everywhere", tenant, { method: "POST", signal });
+      expect(out.status).toBeLessThan(300);
+      half[0]?.sending.end(body.slice(10));
+      expect(await half[0]?.status).toBe(401);
+    } finally {
+      for (const { sending } of half) sending.destroy();
+    }
+    const { rows } = await database.query(
+      "select 1 from occupancies where home_id = $1 and kind = 'household'",
+      [homeId],
+    );
+    expect(rows).toEqual([]);
   });
 
   test("signing in again doesn't give them more, and they can still sign out everywhere", async () => {
