@@ -59,7 +59,7 @@ Only the **estate owner contact** can add or remove committee members and appoin
 
 The owner contact can also end any staff or guard role, and may be the manager too. That is the only role anyone can give themselves. Otherwise a manager could keep a spare role after being replaced.
 
-The owner contact, managers and committee can see homes and who is in them. Only managers change them. Committee members don't see residents' phone numbers, until the owner decides ([open question](open-questions.md#for-the-owner)).
+The owner contact, managers and committee can see homes and who is in them. Only managers change them. Committee members don't see residents' phone numbers, because they are neighbours too. The owner agreed this on 1 January 2027. They do see the number of anyone with a role, such as a guard, even if that person also lives there.
 
 History shows names, so a changed name could blame the wrong person. The server checks these rules:
 

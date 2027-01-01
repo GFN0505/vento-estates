@@ -24,7 +24,6 @@ Then **part 3: management companies**.
 
 ## Waiting for the owner
 
-- Should the committee see residents' phone numbers? Hidden for now. See [open questions](open-questions.md).
 - One owner and one main tenant per home: [decision 0015](decisions/0015-one-owner-one-tenant.md).
 - On GitHub: turn on secret scanning and push protection, and a rule that `main` needs a pull request and a passing check.
 

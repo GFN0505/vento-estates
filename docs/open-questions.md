@@ -37,7 +37,6 @@ Nothing here is settled. Research was done on 1 January 2027, partly from second
 | How long are visitor names kept?                                                                                   | 90 days.                                                                                    |
 | Our monthly fee, percentage and cap?                                                                               | No default. Must be set before the first paying estate.                                     |
 | One current owner and one main tenant per home, with everyone else as household? | Yes. One clear person to bill. See the [1b spec](specs/1b-people-and-admins.md). |
-| Should the committee see residents' phone numbers? | No. They are hidden from the committee. Managers and the owner contact see them. The committee still sees the number of anyone with a role, such as a guard, even if they also live there. |
 
 ## For an accountant
 
