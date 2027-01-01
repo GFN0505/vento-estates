@@ -17,17 +17,30 @@ These have no `estate_id` and are reached only through narrow server functions.
 
 | Table                                     | Holds                                                         |
 | ----------------------------------------- | ------------------------------------------------------------- |
-| `users`                                   | Sign-in identity: phone, status.                              |
+| `users`                                   | Sign-in identity: phone, status, sign-in round.               |
 | `sessions`, `login_codes`                 | Sign-in sessions and one-time codes, stored as hashes.        |
 | `management_companies`, `company_members` | Companies and their people.                                   |
-| `platform_staff`, `support_grants`        | Our staff, and time-limited support access.                   |
-| `plans`, `platform_settings`              | Fees, trial length, percentage and cap, with effective dates. |
+| `platform_staff`                          | Our staff: name, role, and one live link or passkey.          |
+| `platform_sessions`, `platform_challenges` | Staff sign-in sessions, and unused passkey challenges.        |
+| `platform_activity`                       | Permanent record of what each member of staff did.            |
+| `support_grants`                          | Time-limited support access.                                  |
+| `platform_settings`                       | Default trial length and the electricity master switch.       |
+| `plans`                                   | Fees, percentage and cap, with effective dates.               |
+
+### Our staff, settings and blocked numbers
+
+- **`platform_*` tables** are for the staff server's database role. The estate API's role has no grant on any of them, and a test checks that.
+- **A removed member of staff** never changes again, and removal clears their link and passkey. Nobody can change their own access. A trigger enforces both.
+- **Settings are never edited.** Each change is a new row with a start date. The value in force is the row with the latest start date that has come, and the newest if two share it. Use `platform_setting()`. No electricity row means off.
+- **Trials** keep the dates they were given, so a new default never moves them. `trial_ends_on` is the last day: 30 days from 1 January ends on 30 January.
+- **Sign-in round.** Blocking a number raises `users.sign_in_round`. Codes and sessions store the round they started in and work only while it matches.
+- **Platform staff's database role** can list estates and change two things on the one it has chosen: the trial's end and the electricity switch. It can't read `users`, `estate_people`, `estate_roles`, `homes`, `occupancies` or `audit_log`. Three `security definer` functions do the rest (decision 0017). Adding a fourth needs a decision, and a test fails until it is listed.
 
 ## Estate structure and people
 
 | Table                                | Holds                                                                                       |
 | ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `estates`                            | Name, state, type of management, status.                                                    |
+| `estates`                            | Name, state, type of management, trial dates, electricity switch.                           |
 | `estate_people`                      | The estate's own record of a person, linked to the `user` with that phone number.           |
 | `home_types`, `homes`, `gates`       | Structure of the estate.                                                                    |
 | `occupancies`                        | Person, home, kind (owner, tenant, household), living there or not, dates.                  |
@@ -48,7 +61,6 @@ These have no `estate_id` and are reached only through narrow server functions.
 - A last day is stored as the next midnight in Lagos. Access stops then by itself, with no job.
 - An ended occupancy never changes. Changing whether an owner lives there ends one and starts another at the same instant.
 - Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
-- Platform staff's database role can't read either table.
 
 ## Gate
 

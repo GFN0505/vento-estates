@@ -19,3 +19,5 @@ Each record explains one choice and why we made it. To change a decision, add a 
 | [0013](0013-account-per-occupier.md)            | Each resident gets their own billing account                      | Proposed. Owner to confirm                           |
 | [0014](0014-sign-in-and-sessions.md)            | Phone codes and server-held sessions                              | Proposed. Owner to confirm                           |
 | [0015](0015-one-owner-one-tenant.md)            | One owner and one main tenant per home                            | Proposed. Owner to confirm                           |
+| [0016](0016-staff-sign-in-and-server.md)        | Staff sign in with passkeys, on their own server                  | Proposed. Owner to confirm                           |
+| [0017](0017-what-staff-can-reach.md)            | What platform staff can reach, and who acted                      | Proposed. Owner to confirm                           |
