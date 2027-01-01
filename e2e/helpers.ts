@@ -1,13 +1,16 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Route } from "@playwright/test";
 import type {
   CodeSent,
+  CompanyAnswer,
+  CompanyPeople,
+  CompanyPersonAnswer,
   HomeAnswer,
   HomesAdded,
   RoleGiven,
   SignedIn,
 } from "@vento-estates/contracts";
 import { connect } from "@vento-estates/db";
-import { createEstate, testPhone, testUrls } from "@vento-estates/db/testing";
+import { createCompany, createEstate, testPhone, testUrls } from "@vento-estates/db/testing";
 import type { EstateRole } from "@vento-estates/domain";
 import { apiUrl } from "./ports.ts";
 
@@ -31,7 +34,7 @@ export const codeFor = async (phone: string) =>
   (await request<{ code: string | null }>("GET", `/test-codes/${phone}`)).code ?? "";
 
 /** Signs in straight to the API, for setting a test up or acting as somebody else. */
-async function actAs(phone: string, estateId: string) {
+export async function actAs(phone: string, estateId?: string) {
   const { requestId } = await request<CodeSent>("POST", "/auth/code", { phone });
   const code = await codeFor(phone);
   const { token } = await request<SignedIn>("POST", "/auth/verify", {
@@ -40,7 +43,10 @@ async function actAs(phone: string, estateId: string) {
     code,
     client: "mobile",
   });
-  const headers = { authorization: `Bearer ${token}`, "x-estate-id": estateId };
+  const headers = {
+    authorization: `Bearer ${token}`,
+    ...(estateId ? { "x-estate-id": estateId } : {}),
+  };
   const send = <T>(method: string, path: string, body?: unknown) =>
     request<T>(method, path, body, headers);
   return {
@@ -63,8 +69,74 @@ export type TestEstate = {
   manager: Actor & { phone: string; roleId: string };
 };
 
-/** Every test gets its own estate with a contact, Chidi Contact, and a manager, Mary Manager. */
-export const test = base.extend<{ estate: TestEstate }, { platform: ReturnType<typeof connect> }>({
+type Platform = ReturnType<typeof connect>;
+
+/** An estate with a contact, Chidi Contact, and a manager, Mary Manager. */
+export async function addEstate({ db }: Platform, name: string): Promise<TestEstate> {
+  const contactPhone = testPhone();
+  const managerPhone = testPhone();
+  const { estateId } = await createEstate(db, {
+    name,
+    state: "Lagos",
+    managementType: "association",
+    principal: { fullName: "Chidi Contact", phone: contactPhone },
+  });
+  const contact = await actAs(contactPhone, estateId);
+  const { roleId } = await contact.giveRole("manager", "Mary Manager", managerPhone);
+  const manager = await actAs(managerPhone, estateId);
+  return {
+    id: estateId,
+    name,
+    contact: { ...contact, phone: contactPhone },
+    manager: { ...manager, phone: managerPhone, roleId },
+  };
+}
+
+/** A management company with one admin, Ada Admin, who can't open any estate yet. */
+export async function addCompany({ db }: Platform, name: string) {
+  const phone = testPhone();
+  const { companyId, code } = await createCompany(db, {
+    name,
+    admin: { fullName: "Ada Admin", phone },
+  });
+  const admin = { ...(await actAs(phone)), phone };
+  const path = `/companies/${companyId}`;
+  return {
+    id: companyId,
+    name,
+    code,
+    admin,
+    addPerson: async (fullName: string, { isAdmin = false, phone = testPhone() } = {}) => {
+      const body = { fullName, phone, isAdmin };
+      const { person } = await admin.send<CompanyPersonAnswer>("POST", `${path}/people`, body);
+      return person;
+    },
+    choose: (memberId: string, estateId: string) =>
+      admin.send<CompanyPersonAnswer>("POST", `${path}/people/${memberId}/estates`, { estateId }),
+    self: async () => {
+      const { people } = await admin.send<CompanyPeople>("GET", `${path}/people`);
+      return people.find(({ isSelf }) => isSelf)?.id ?? "";
+    },
+    /** Appoints it straight on the API, in place of any other. */
+    appointedBy: async ({ contact }: TestEstate) => {
+      const { current } = await contact.send<CompanyAnswer>("GET", "/estate/company");
+      await contact.send("POST", "/estate/company", {
+        code,
+        companyId,
+        currentId: current?.id ?? null,
+      });
+    },
+  };
+}
+
+/** The server does the work, but its answer never arrives. */
+export const loseAnswer = async (route: Route) => {
+  await route.fetch();
+  await route.abort();
+};
+
+/** Every test gets its own estate, Palm Court. */
+export const test = base.extend<{ estate: TestEstate }, { platform: Platform }>({
   platform: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern
     async ({}, use) => {
@@ -74,26 +146,7 @@ export const test = base.extend<{ estate: TestEstate }, { platform: ReturnType<t
     },
     { scope: "worker" },
   ],
-  estate: async ({ platform }, use) => {
-    const contactPhone = testPhone();
-    const managerPhone = testPhone();
-    const name = "Palm Court";
-    const { estateId } = await createEstate(platform.db, {
-      name,
-      state: "Lagos",
-      managementType: "association",
-      principal: { fullName: "Chidi Contact", phone: contactPhone },
-    });
-    const contact = await actAs(contactPhone, estateId);
-    const { roleId } = await contact.giveRole("manager", "Mary Manager", managerPhone);
-    const manager = await actAs(managerPhone, estateId);
-    await use({
-      id: estateId,
-      name,
-      contact: { ...contact, phone: contactPhone },
-      manager: { ...manager, phone: managerPhone, roleId },
-    });
-  },
+  estate: async ({ platform }, use) => use(await addEstate(platform, "Palm Court")),
 });
 
 export async function signIn(page: Page, phone: string) {

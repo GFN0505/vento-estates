@@ -1,0 +1,463 @@
+import type { Page, Request } from "@playwright/test";
+import {
+  acme,
+  ada,
+  answers,
+  bola,
+  bright,
+  companyId,
+  memberId,
+  mockReads,
+  refuse,
+} from "../company-mocks.ts";
+import { expect, expectNoSidewaysScroll, open, signIn, test } from "../helpers.ts";
+
+const noInternet = (page: Page) => page.getByText(/^No internet\. You can keep typing/);
+const press = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: true }).last().click();
+
+/** Every new screen. `api` is the request it waits for, and `loaded` is only there afterwards. */
+const screens = (
+  estateId: string,
+): { path: string; api: string; loaded: string | RegExp; heading: string | RegExp }[] => [
+  {
+    path: `/e/${estateId}/company`,
+    api: "/estate/company",
+    loaded: "Acme Homes",
+    heading: "Management company",
+  },
+  {
+    path: `/e/${estateId}/review-access`,
+    api: "/estate/access-review",
+    loaded: "Gabriel Guard",
+    heading: "Review access",
+  },
+  {
+    path: `/c/${companyId}`,
+    api: `/companies/${companyId}/estates`,
+    loaded: "ABCD-2345",
+    heading: "Company estates",
+  },
+  {
+    path: `/c/${companyId}/people`,
+    api: `/companies/${companyId}/people`,
+    loaded: "Bola Worker",
+    heading: "Company people",
+  },
+  {
+    path: `/c/${companyId}/people/add`,
+    api: `/companies/${companyId}/estates`,
+    loaded: "What can they do?",
+    heading: "Add person",
+  },
+  {
+    path: `/c/${companyId}/people/${memberId}`,
+    api: `/companies/${companyId}/people`,
+    loaded: "Baobab Close",
+    heading: "Estates for Bola Worker",
+  },
+  { path: "/estates", api: "/me/estates", loaded: "Company admin", heading: "Choose estate" },
+];
+
+test("every new screen shows loading, an error with Try again, and no internet", async ({
+  page,
+  context,
+  estate,
+}) => {
+  await signIn(page, estate.contact.phone);
+  await mockReads(page);
+  for (const { path, api, loaded, heading } of screens(estate.id)) {
+    await test.step(path, async () => {
+      const answer = Promise.withResolvers<void>();
+      let fails = true;
+      const isApi = (url: URL) => url.pathname === `/api${api}`;
+      await page.route(isApi, async (route) => {
+        if (!fails) return route.fallback();
+        await answer.promise;
+        return refuse(route, 500, "server_error", "Something went wrong.");
+      });
+      await page.goto(path);
+      await expect(page.getByText("Loading…").first()).toBeVisible();
+      answer.resolve();
+      await expect(page.getByRole("heading", { name: "We couldn't load this" })).toBeVisible();
+      fails = false;
+      await press(page, "Try again");
+      await expect(page.getByText(loaded).first()).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+
+      await context.setOffline(true);
+      await expect(noInternet(page)).toBeVisible();
+      await expect(page.getByText(loaded).first()).toBeVisible();
+      await context.setOffline(false);
+      await expect(noInternet(page)).toHaveCount(0);
+      await page.unroute(isApi);
+    });
+  }
+});
+
+test("the empty screens say what belongs there", async ({ page, estate }) => {
+  const data = await mockReads(page);
+  data["/estate/company"] = { current: null };
+  data["/estate/access-review"] = { roles: [], homes: [] };
+  const company = { id: companyId, name: acme.name, code: "ABCD2345" };
+  data[`/companies/${companyId}/estates`] = { company, estates: [] };
+  data[`/companies/${companyId}/people`] = { people: [ada] };
+  await signIn(page, estate.contact.phone);
+
+  await page.goto(`/e/${estate.id}/company`);
+  await expect(page.getByText("No company is appointed")).toBeVisible();
+  await page.getByRole("link", { name: "Appoint a company" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Appoint a company" })).toBeVisible();
+  await page.goto(`/e/${estate.id}/review-access`);
+  await expect(page.getByText("Nobody else has a role")).toBeVisible();
+  await expect(page.getByText("Former company people with a home")).toHaveCount(0);
+
+  await page.goto(`/c/${companyId}`);
+  await expect(page.getByText("No estates yet")).toBeVisible();
+  await expect(page.getByText("ABCD-2345")).toBeVisible();
+  await page.goto(`/c/${companyId}/people`);
+  await expect(page.getByText("Add a second admin")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Choose estates for Ada Admin" }).click();
+  await expect(page.getByText("No estates yet")).toBeVisible();
+  await page.goto(`/c/${companyId}/people/${memberId}`);
+  await expect(page.getByText("This person isn't in your company now")).toBeVisible();
+});
+
+test("nothing scrolls sideways at 360px with long names", async ({ page, estate }) => {
+  const long = "Oluwaseun-Adebayo".repeat(5);
+  const text = JSON.stringify(answers()).replaceAll(
+    /"(?:Acme Homes|Cedar Homes|Ada Admin|Bola Worker|Gabriel Guard|Femi Former|Flat 9|Acacia Gardens|Baobab Close)"/g,
+    JSON.stringify(long),
+  );
+  await signIn(page, estate.contact.phone);
+  await mockReads(page, JSON.parse(text));
+  const paths = [
+    "/estates",
+    `/e/${estate.id}`,
+    `/e/${estate.id}/people`,
+    `/e/${estate.id}/company/change`,
+    ...screens(estate.id).map(({ path }) => path),
+  ];
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  }
+  await page.route("**/api/estate/company/check", (route) =>
+    route.fulfill({ json: { company: { id: bright.id, name: long } } }),
+  );
+  await page.goto(`/e/${estate.id}/company/change`);
+  await page.getByLabel("Company code").fill("ABCD2345");
+  await press(page, "Find company");
+  await expect(page.getByRole("heading", { level: 1, name: "Check the company" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
+type Form = {
+  name: string;
+  path: string;
+  /** Everything up to the last button. */
+  fill: () => Promise<unknown>;
+  /** The last button, which is the one that sends. */
+  save: string | RegExp;
+  kept: () => Promise<unknown>;
+  /** What it sends, for the double tap. */
+  sends: string;
+};
+
+function forms(page: Page, estateId: string): Form[] {
+  const dialog = page.getByRole("dialog");
+  const code = page.getByLabel("Company code");
+  const typeCode = () => code.fill("abcd 2345");
+  return [
+    {
+      name: "find a company",
+      path: `/e/${estateId}/company/change`,
+      fill: typeCode,
+      save: "Find company",
+      kept: () => expect(code).toHaveValue("abcd 2345"),
+      sends: "POST /api/estate/company/check",
+    },
+    {
+      name: "replace the company",
+      path: `/e/${estateId}/company/change`,
+      fill: async () => {
+        await typeCode();
+        await press(page, "Find company");
+        await expect(page.getByText("Loses access at once")).toBeVisible();
+      },
+      save: "Replace company",
+      kept: async () => {
+        await press(page, "Change the code");
+        await expect(code).toHaveValue("abcd 2345");
+      },
+      sends: "POST /api/estate/company",
+    },
+    {
+      name: "end the appointment",
+      path: `/e/${estateId}/company`,
+      fill: () => press(page, "End appointment"),
+      save: "End appointment",
+      kept: () => expect(dialog).toContainText("Acme Homes"),
+      sends: "POST /api/estate/company/end",
+    },
+    {
+      name: "end a role in the review",
+      path: `/e/${estateId}/review-access`,
+      fill: () => press(page, "End role for Gabriel Guard: Guard"),
+      save: "End role",
+      kept: () => expect(dialog).toContainText("Gabriel Guard"),
+      sends: "DELETE /api/estate/roles/",
+    },
+    {
+      name: "add a company person",
+      path: `/c/${companyId}/people/add`,
+      fill: async () => {
+        await page.getByLabel("Full name").fill("Nneka New");
+        await page.getByLabel("Phone number", { exact: true }).fill("0803 000 0009");
+        await page.getByLabel("Company admin").check();
+      },
+      save: "Add person",
+      kept: async () => {
+        await expect(page.getByLabel("Full name")).toHaveValue("Nneka New");
+        await expect(page.getByLabel("Phone number", { exact: true })).toHaveValue("0803 000 0009");
+        await expect(page.getByLabel("Company admin")).toBeChecked();
+      },
+      sends: `POST /api/companies/${companyId}/people`,
+    },
+    {
+      name: "remove a company person",
+      path: `/c/${companyId}/people`,
+      fill: () => press(page, "Remove Bola Worker"),
+      save: "Remove",
+      kept: () => expect(dialog).toContainText("They lose every estate at once: Acacia Gardens."),
+      sends: `POST /api/companies/${companyId}/people/${memberId}/remove`,
+    },
+    {
+      name: "give access",
+      path: `/c/${companyId}/people/${memberId}`,
+      fill: () => expect(page.getByRole("button", { name: /Baobab/ })).toBeVisible(),
+      save: "Give access to Baobab Close",
+      kept: () => expect(page.getByRole("button", { name: /Baobab/ })).toBeVisible(),
+      sends: `POST /api/companies/${companyId}/people/${memberId}/estates`,
+    },
+    {
+      name: "end access",
+      path: `/c/${companyId}/people/${memberId}`,
+      fill: () => press(page, "End access to Acacia Gardens"),
+      save: "End access",
+      kept: () => expect(dialog).toContainText("Acacia Gardens"),
+      sends: `DELETE /api/companies/${companyId}/access/`,
+    },
+  ];
+}
+
+const isChange = (request: Request) =>
+  request.method() !== "GET" && !request.url().endsWith("/check");
+
+test("without internet every form keeps what was typed and sends nothing later", async ({
+  page,
+  context,
+  estate,
+}) => {
+  await signIn(page, estate.contact.phone);
+  await mockReads(page);
+  await page.route("**/api/estate/company/check", (route) =>
+    route.fulfill({ json: { company: bright } }),
+  );
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (isChange(request)) sent.push(`${request.method()} ${request.url()}`);
+  });
+  for (const { name, path, fill, save, kept } of forms(page, estate.id)) {
+    await test.step(name, async () => {
+      await page.goto(path);
+      await fill();
+      await context.setOffline(true);
+      await expect(noInternet(page)).toBeVisible();
+      await press(page, save);
+      await expect(page.getByRole("alert")).toContainText("You have no internet");
+      const top = path.startsWith("/c/") ? `/api/companies/${companyId}/estates` : "/api/estate";
+      const reloaded = page.waitForResponse((response) => response.url().endsWith(top));
+      await context.setOffline(false);
+      await reloaded;
+      await kept();
+      expect(sent).toEqual([]);
+    });
+  }
+});
+
+test("a double tap sends each change once", async ({ page, estate }) => {
+  await signIn(page, estate.contact.phone);
+  await mockReads(page);
+  let hold: Promise<void> | undefined;
+  const sent: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") return route.fallback();
+    const isCheck = request.url().endsWith("/check");
+    sent.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    await hold;
+    if (isCheck) return route.fulfill({ json: { company: bright } });
+    return refuse(route, 500, "server_error", "Something went wrong.");
+  });
+  for (const { name, path, fill, save, sends } of forms(page, estate.id)) {
+    await test.step(name, async () => {
+      hold = undefined;
+      await page.goto(path);
+      await fill();
+      sent.length = 0;
+      const answer = Promise.withResolvers<void>();
+      hold = answer.promise;
+      const button = page.getByRole("button", { name: save, exact: true }).last();
+      await button.dblclick();
+      await expect(page.getByRole("button", { name: /^(Saving|Checking)…/ })).toBeVisible();
+      answer.resolve();
+      await expect(page.getByRole("button", { name: /^(Saving|Checking)…/ })).toHaveCount(0);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain(sends);
+    });
+  }
+});
+
+test("a wrong code is explained beside the field and stays typed", async ({ page, estate }) => {
+  await open(page, estate.contact.phone, estate);
+  const data = await mockReads(page);
+  data["/estate/company"] = { current: null };
+  await page.goto(`/e/${estate.id}/company/change`);
+  const code = page.getByLabel("Company code");
+  let sent = 0;
+  let isLimited = false;
+  await page.route("**/api/estate/company/check", (route) => {
+    sent++;
+    expect(route.request().postDataJSON()).toEqual({ code: "WXYZ2345" });
+    return isLimited
+      ? refuse(route, 429, "too_many_tries", "Too many wrong codes. Please wait an hour.")
+      : refuse(route, 404, "company_not_found", "No company has that code.");
+  });
+  await code.fill("ABCD-234O");
+  await press(page, "Find company");
+  await expect(page.getByRole("alert")).toContainText("It never has I, O, 0 or 1.");
+  expect(sent).toBe(0);
+  await code.fill(" wxyz-2345 ");
+  await press(page, "Find company");
+  await expect(page.getByRole("alert")).toContainText("No company has that code.");
+  await expect(code).toHaveValue(" wxyz-2345 ");
+  isLimited = true;
+  await press(page, "Find company");
+  await expect(page.getByRole("alert")).toContainText("Too many wrong codes.");
+});
+
+test("after a lost answer, it looks before offering to replace again", async ({ page, estate }) => {
+  await open(page, estate.contact.phone, estate);
+  const data = await mockReads(page);
+  await page.route("**/api/estate/company/check", (route) =>
+    route.fulfill({ json: { company: bright } }),
+  );
+  let sent = 0;
+  let isSaved = false;
+  let canLook = true;
+  await page.route("**/api/estate/company", (route) => {
+    if (route.request().method() === "GET") return canLook ? route.fallback() : route.abort();
+    sent++;
+    if (isSaved) data["/estate/company"] = { current: { ...acme, ...bright } };
+    return route.abort();
+  });
+  await page.goto(`/e/${estate.id}/company/change`);
+  await page.getByLabel("Company code").fill("ABCD2345");
+  await press(page, "Find company");
+  await expect(page.getByText("Everyone Acme Homes chose: Bola Worker.")).toBeVisible();
+
+  // It was not saved, so it may be sent again.
+  await press(page, "Replace company");
+  await expect(page.getByRole("alert")).toContainText("nothing was changed");
+
+  // Saved, but there is no way to know yet. Only looking is offered, and Back changes nothing.
+  isSaved = true;
+  canLook = false;
+  await press(page, "Replace company");
+  await expect(page.getByRole("alert")).toContainText("we can't tell if this was saved");
+  await expect(page.getByRole("button", { name: "Replace company" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change the code" })).toHaveCount(0);
+  await press(page, "Check what was saved");
+  await expect(page.getByRole("alert")).toContainText("we can't tell if this was saved");
+  canLook = true;
+  await press(page, "Check what was saved");
+  await expect(page.getByRole("heading", { level: 1, name: "Review access" })).toBeVisible();
+  await expect(page.getByText("Bright Estates now manages this estate.")).toBeVisible();
+  expect(sent).toBe(2);
+});
+
+test("says so when another company was appointed first", async ({ page, estate }) => {
+  await open(page, estate.contact.phone, estate);
+  const data = await mockReads(page);
+  await page.route("**/api/estate/company/check", (route) =>
+    route.fulfill({ json: { company: bright } }),
+  );
+  const sentIds: string[] = [];
+  await page.route("**/api/estate/company", (route) => {
+    if (route.request().method() === "GET") return route.fallback();
+    sentIds.push(route.request().postDataJSON().currentId);
+    data["/estate/company"] = {
+      current: { ...acme, id: "019b0000-0000-7000-8000-0000000000a9", name: "Cedar Homes" },
+    };
+    return refuse(route, 409, "changed", "This has changed.");
+  });
+  await page.goto(`/e/${estate.id}/company/change`);
+  await page.getByLabel("Company code").fill("ABCD2345");
+  await press(page, "Find company");
+  await press(page, "Replace company");
+  await expect(page.getByRole("alert")).toContainText("Someone changed this first");
+  await expect(page.getByText("Everyone Cedar Homes chose")).toBeVisible();
+  await press(page, "Replace company");
+  await expect.poll(() => sentIds).toEqual([acme.id, "019b0000-0000-7000-8000-0000000000a9"]);
+});
+
+test("a company nobody can open any more leads back to Choose estate", async ({ page, estate }) => {
+  await signIn(page, estate.contact.phone);
+  const data = await mockReads(page);
+  await page.goto(`/c/${companyId}/people/add`);
+  await page.getByLabel("Full name").fill("Nneka New");
+  await page.getByLabel("Phone number", { exact: true }).fill("0803 000 0009");
+  await page.getByLabel("Manage the estates you choose").check();
+  await page.route(`**/api/companies/${companyId}/**`, (route) =>
+    refuse(route, 404, "no_company_access", "You don't have access to this company."),
+  );
+  data["/me/estates"] = { estates: [], companies: [] };
+  await press(page, "Add person");
+  await expect(page.getByText("You can't open that company any more.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Choose estate" })).toBeVisible();
+  await expect(page.getByText("No estates yet")).toBeVisible();
+});
+
+test("Choose estate shows a company to someone with no estates, or only one", async ({
+  page,
+  estate,
+}) => {
+  await signIn(page, estate.contact.phone);
+  const data = await mockReads(page);
+  await page.goto("/estates");
+  await expect(page.getByRole("list", { name: "Your companies" })).toContainText("Acme Homes");
+  await expect(page.getByText("No estates yet")).toHaveCount(0);
+
+  data["/me/estates"].estates = [{ id: estate.id, name: estate.name, roles: ["manager"] }];
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "Your estates" })).toContainText("Palm Court");
+  await page.getByRole("link", { name: /^Acme Homes/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Company estates" })).toBeVisible();
+});
+
+test("removing an admin says to check who they added", async ({ page, estate }) => {
+  await signIn(page, estate.contact.phone);
+  const data = await mockReads(page);
+  data[`/companies/${companyId}/people`] = { people: [ada, { ...bola, isAdmin: true }] };
+  await page.goto(`/c/${companyId}/people`);
+  await expect(page.getByText("Add a second admin")).toHaveCount(0);
+  await press(page, "Remove Bola Worker");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("check who they added");
+  await expect(dialog.getByRole("button", { name: "Go back" })).toBeFocused();
+});

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { lagosDate } from "@vento-estates/domain";
-import { expect, expectNoSidewaysScroll, test, testPhone } from "../helpers.ts";
+import { addCompany, expect, expectNoSidewaysScroll, test, testPhone } from "../helpers.ts";
 import { inviteDirectly, signInAsStaff } from "../staff-helpers.ts";
 
 const noInternet = (page: Page) => page.getByText(/^No internet\. You can keep typing/);
@@ -28,11 +28,13 @@ test("every screen that loads shows loading, an error with Try again, and no int
   estate,
 }) => {
   await signInAsStaff(page, platform, "admin", "Ada States");
+  await addCompany(platform, "Loading Homes");
   const link = await inviteDirectly(platform, "support", "Lola Link");
   const screens: [path: string, api: string, loaded: string | RegExp][] = [
     ["/estates", "/me", "Find an estate"],
     ["/estates", "/estates", "Find an estate"],
     [`/estates/${estate.id}`, `/estates/${estate.id}`, /^Trial ends on/],
+    ["/companies", "/companies", "Find a company"],
     ["/settings", "/settings", "Electricity master switch"],
     ["/staff", "/staff", "This is you."],
     ["/activity", "/activity", "Set up their passkey"],
@@ -371,6 +373,8 @@ test("at 1280px the menu is at the side and nothing scrolls sideways", async ({
     ["/estates", "Estates"],
     ["/estates/add", "Set up estate"],
     [`/estates/${estate.id}`, estate.name],
+    ["/companies", "Companies"],
+    ["/companies/add", "Add company"],
     ["/blocked-numbers", "Blocked numbers"],
     ["/settings", "Settings"],
     ["/staff", "Platform staff"],
