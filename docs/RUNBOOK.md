@@ -21,6 +21,7 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 - Serve the estate admin site and the API from one address: pass `/api` to the API without the prefix, and keep the `Origin` header.
 - Choose the internal admin's address before inviting anyone. Passkeys are tied to its host name, so changing it makes every one useless. Set it as `STAFF_ORIGIN`.
 - Serve the internal admin site and the staff server from that one address, in the same way as the estate admin.
+- Send browser protection headers with both admin sites' own pages: a content security policy with `frame-ancestors 'none'`, and HSTS. The servers already send them with their answers, not with the pages.
 - Connect an SMS provider. Until then the API refuses to start in production.
 - Put the API behind a proxy with HTTPS, and set `TRUSTED_PROXY_COUNT` to match.
 - Set up backups, and test a restore.
@@ -31,6 +32,7 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 - **First admin:** run `pnpm staff:invite --name "…"`. It prints a link that works once, for 24 hours. It refuses while any admin has a passkey.
 - **Settings it needs in production:** `NODE_ENV=production`, `PLATFORM_DATABASE_URL`, `STAFF_ORIGIN` and `TRUSTED_PROXY_COUNT`. It stops if `DATABASE_URL` or `MIGRATION_DATABASE_URL` is set too. If `NODE_ENV` is wrong, the link may point to `localhost`.
 - **Keep two admins.** If one loses their device, the other revokes the passkey and sends a new link.
+- **Removing an admin:** the unused links they made stop working. Also check in Activity who they invited, because anyone who already has a passkey keeps access.
 - **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and invites a new admin. It appears in Activity.
 - **A lost phone or recycled number:** block it under Blocked numbers. Its sessions end at once.
 
