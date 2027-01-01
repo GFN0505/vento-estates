@@ -103,10 +103,51 @@ export const occupancies = pgTable("occupancies", {
   createdAt: createdAt(),
 });
 
+/** Shared across estates. Estates see only those they have appointed. */
+export const managementCompanies = pgTable("management_companies", {
+  id: newId(),
+  name: text("name").notNull(),
+  code: text("code").notNull(),
+  createdAt: createdAt(),
+});
+
+export const companyMembers = pgTable("company_members", {
+  id: newId(),
+  companyId: uuid("company_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  fullName: text("full_name").notNull(),
+  isAdmin: boolean("is_admin").notNull(),
+  /** The database fills in who and when. Null for the first admin. */
+  addedBy: uuid("added_by"),
+  createdAt: createdAt(),
+  endedBy: uuid("ended_by"),
+  endedAt: time("ended_at"),
+});
+
+export const managementAppointments = pgTable("management_appointments", {
+  id: newId(),
+  estateId: uuid("estate_id").notNull(),
+  companyId: uuid("company_id").notNull(),
+  startedAt: time("started_at").notNull(),
+  endedAt: time("ended_at"),
+});
+
+/** Works only while the appointment and the company person are current too. */
+export const companyEstateAccess = pgTable("company_estate_access", {
+  id: newId(),
+  estateId: uuid("estate_id").notNull(),
+  appointmentId: uuid("appointment_id").notNull(),
+  companyId: uuid("company_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  personId: uuid("person_id").notNull(),
+  startedAt: time("started_at").notNull(),
+  endedAt: time("ended_at"),
+});
+
 export const auditLog = pgTable("audit_log", {
   id: newId(),
   estateId: uuid("estate_id").notNull(),
-  actorKind: text("actor_kind").$type<"person" | "platform">().notNull(),
+  actorKind: text("actor_kind").$type<"person" | "platform" | "company">().notNull(),
   actorId: uuid("actor_id"),
   action: text("action").notNull(),
   targetId: uuid("target_id"),

@@ -17,7 +17,7 @@ const record = (access: EstateAccess, event: AuditEvent) =>
   recordAudit(access.tx, access.estateId, actorOf(access), event);
 
 /** A last day ends at midnight, which is already the next day. */
-const lastDayOf = (endsAt: Date): LagosDate => lagosDate(new Date(endsAt.getTime() - 1));
+export const lastDayOf = (endsAt: Date): LagosDate => lagosDate(new Date(endsAt.getTime() - 1));
 
 const kindOrder: Record<OccupancyKind, number> = { owner: 0, tenant: 1, household: 2 };
 

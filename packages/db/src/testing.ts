@@ -1,6 +1,7 @@
+import { companyCodeAlphabet, companyCodeLength } from "@vento-estates/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { setUpEstate } from "./accounts.ts";
+import { setUpCompany, setUpEstate } from "./accounts.ts";
 import type { Database } from "./client.ts";
 import { migrate } from "./migrate.ts";
 import { setStaffScope } from "./staff-access.ts";
@@ -38,6 +39,11 @@ export const testPhone = () =>
 /** Stands for our staff in tests that only need an estate. */
 const testStaffId = "00000000-0000-7000-8000-000000000001";
 
+const addTestStaff = sql`
+  insert into platform_staff (id, full_name, role)
+  values (${testStaffId}, 'Test Staff', 'operations') on conflict do nothing`;
+const testStaff = { staffId: testStaffId, fullName: "Test Staff", sessionId: "" };
+
 /** Sets up a new estate with its owner contact. Needs the platform's connection. */
 export async function createEstate(
   db: Database,
@@ -49,25 +55,39 @@ export async function createEstate(
   },
 ): Promise<{ estateId: string; principalId: string }> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`
-      insert into platform_staff (id, full_name, role)
-      values (${testStaffId}, 'Test Staff', 'operations') on conflict do nothing`);
+    await tx.execute(addTestStaff);
     const { rows } = await tx.execute<{ id: string }>(sql`select uuidv7() as id`);
     const estateId = rows[0]?.id;
     if (!estateId) throw new Error("Could not make an estate id");
     await setStaffScope(tx, testStaffId, estateId);
     const { personId } = await setUpEstate(
-      {
-        tx,
-        estateId,
-        staffId: testStaffId,
-        fullName: "Test Staff",
-        role: "operations",
-        sessionId: "",
-      },
+      { tx, estateId, role: "operations", ...testStaff },
       { ...input, contact: input.principal },
     );
     if (!personId) throw new Error("Owner contact was not created");
     return { estateId, principalId: personId };
+  });
+}
+
+/** A code that no other test uses, except by a one in a trillion chance. */
+const testCompanyCode = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(companyCodeLength)), (byte) =>
+    companyCodeAlphabet.charAt(byte % companyCodeAlphabet.length),
+  ).join("");
+
+/** Sets up a management company with its first admin. Needs the platform's connection. */
+export async function createCompany(
+  db: Database,
+  input: { name: string; admin: { fullName: string; phone: string } },
+): Promise<{ companyId: string; code: string }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(addTestStaff);
+    const id = crypto.randomUUID();
+    await setStaffScope(tx, testStaffId, "", id);
+    const { code } = await setUpCompany(
+      { tx, role: "operations", ...testStaff },
+      { ...input, id, code: testCompanyCode() },
+    );
+    return { companyId: id, code };
   });
 }

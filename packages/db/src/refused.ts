@@ -54,6 +54,15 @@ const byConstraint = {
   platform_staff_removed: "changed",
   platform_staff_not_self: "not_yourself",
   platform_settings_not_past: "date_passed",
+  management_companies_already_set_up: "already_set_up",
+  management_appointments_one_current: "changed",
+  management_appointments_ended: "changed",
+  company_members_one_current: "already_in_company",
+  company_members_ended: "changed",
+  company_members_not_self: "not_yourself",
+  company_estate_access_one_current: "already_has_access",
+  company_estate_access_ended: "changed",
+  company_estate_access_is_current: "not_found",
 } as const satisfies Record<string, RefusedCode>;
 
 export function constraintOf(error: unknown): string | undefined {

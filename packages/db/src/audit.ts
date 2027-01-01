@@ -2,10 +2,11 @@ import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-e
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import type { Transaction } from "./client.ts";
-import { auditLog, estatePeople, homes } from "./schema.ts";
+import { auditLog, estatePeople, homes, managementCompanies } from "./schema.ts";
 
 type RoleDetails = { personId: string; role: EstateRole };
 type TrialDetails = { from: LagosDate; to: LagosDate; reason: TrialReason };
+type CompanyDetails = { companyId: string };
 type OccupancyDetails = { homeId: string; personId: string; kind: OccupancyKind };
 
 /**
@@ -33,6 +34,19 @@ export type AuditEvent =
       targetId: string;
       details: OccupancyDetails & { livesHere: boolean; household: number };
     }
+  // From the owner contact.
+  | { action: "company.appointed" | "company.ended"; targetId: string; details: CompanyDetails }
+  | {
+      action: "company.replaced";
+      targetId: string;
+      details: CompanyDetails & { previousCompanyId: string };
+    }
+  // From the company's admin. See `companies.ts`.
+  | {
+      action: "company_access.given" | "company_access.ended";
+      targetId: string;
+      details: CompanyDetails & { personId: string };
+    }
   // Only our staff write these. See `activity.ts`.
   | { action: "trial.changed"; details: TrialDetails }
   | { action: "electricity.changed"; details: { on: boolean } };
@@ -42,7 +56,9 @@ type AuditAction = AuditEvent["action"] | "person.added";
 export type AuditDetails = Partial<
   RoleDetails &
     OccupancyDetails &
-    TrialDetails & {
+    TrialDetails &
+    CompanyDetails & {
+      previousCompanyId: string;
       count: number;
       lastDay: LagosDate;
       household: number;
@@ -51,8 +67,11 @@ export type AuditDetails = Partial<
     }
 >;
 
-/** For "platform", the id of the member of staff. Estates are never told it. */
-export type Actor = { kind: "person" | "platform"; id: string };
+/**
+ * For "platform", the id of the member of staff. For "company", the admin's id in their company,
+ * because they may have no record in this estate. Estates are never told either.
+ */
+export type Actor = { kind: "person" | "platform" | "company"; id: string };
 
 export const actorOf = (access: EstateAccess): Actor => ({ kind: "person", id: access.personId });
 
@@ -100,21 +119,30 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
     .select({ id: homes.id, name: homes.label })
     .from(homes)
     .where(and(eq(homes.estateId, estateId), inArray(homes.id, ids(page.map((r) => r.homeId)))));
-  const names = new Map([...people, ...places].map(({ id, name }) => [id, name]));
-  const nameOf = (id: string | null) => (id && names.get(id)) || null;
+  const companyIds = ids(
+    page.flatMap(({ details }) => [details.companyId ?? null, details.previousCompanyId ?? null]),
+  );
+  const companies = await tx
+    .select({ id: managementCompanies.id, name: managementCompanies.name })
+    .from(managementCompanies)
+    .where(inArray(managementCompanies.id, companyIds));
+  const names = new Map([...people, ...places, ...companies].map(({ id, name }) => [id, name]));
+  const nameOf = (id: string | null | undefined) => (id && names.get(id)) || null;
 
-  const entries = page.map(({ id, createdAt, action, actorId, personId, homeId, details }) => {
-    const { personId: _person, homeId: _home, ...rest } = details;
+  const entries = page.map((row) => {
+    const { id, createdAt, action, actorId, personId, homeId, details } = row;
+    const { personId: _person, homeId: _home, companyId, previousCompanyId, ...rest } = details;
+    const companyName = nameOf(companyId);
     return {
       id,
       createdAt: createdAt.toISOString(),
       action: action as AuditAction,
       actorId,
-      actorName: nameOf(actorId),
+      actorName: row.actorKind === "company" ? companyName : nameOf(actorId),
       personName: nameOf(personId),
       homeLabel: nameOf(homeId),
-      companyName: null,
-      previousCompanyName: null,
+      companyName,
+      previousCompanyName: nameOf(previousCompanyId),
       details: rest,
     };
   });

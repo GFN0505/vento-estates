@@ -11,7 +11,7 @@ import { recordAccountAction, recordStaffAction } from "./activity.ts";
 import { recordAudit } from "./audit.ts";
 import { platformActivity } from "./platform-schema.ts";
 import { Refused } from "./refused.ts";
-import { estates } from "./schema.ts";
+import { estates, managementCompanies } from "./schema.ts";
 import { masterElectricityIsOn } from "./settings.ts";
 import type { AccountAccess, StaffAccess } from "./staff-access.ts";
 
@@ -181,4 +181,41 @@ export async function unblockPhone({ tx }: StaffAccess, phone: string): Promise<
   if (rows[0]?.id) {
     await recordStaffAction(tx, { action: "phone.unblocked", targetId: rows[0].id });
   }
+}
+
+// Management companies. We see their names and codes, never their people or estates.
+
+async function readCompanies({ tx }: StaffAccess, companyId?: string) {
+  const rows = await tx
+    .select()
+    .from(managementCompanies)
+    .where(companyId ? eq(managementCompanies.id, companyId) : undefined)
+    .orderBy(asc(sql`lower(${managementCompanies.name})`), asc(managementCompanies.id));
+  return rows.map(({ createdAt, ...company }) => ({
+    ...company,
+    createdAt: createdAt.toISOString(),
+  }));
+}
+
+export const listCompanies = (access: StaffAccess) => readCompanies(access);
+
+/** Needs `companyId` in the staff scope. A repeat answers with the code made the first time. */
+export async function setUpCompany(
+  access: StaffAccess,
+  input: {
+    id: string;
+    name: string;
+    code: string;
+    admin: { fullName: string; phone: string };
+  },
+) {
+  const { rows } = await access.tx.execute<{ repeated: boolean }>(sql`
+    select set_up_company(${input.name}, ${input.code}, ${input.admin.fullName},
+                          ${input.admin.phone}) as repeated`);
+  if (!rows[0]?.repeated) {
+    await recordStaffAction(access.tx, { action: "company.created", targetId: input.id });
+  }
+  const [company] = await readCompanies(access, input.id);
+  if (!company) throw new Error("The company was not set up");
+  return company;
 }

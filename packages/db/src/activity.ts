@@ -1,9 +1,9 @@
 import type { BlockReason, LagosDate, StaffRole, TrialReason } from "@vento-estates/domain";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, like, lt, sql } from "drizzle-orm";
 import { recordAudit } from "./audit.ts";
 import type { Transaction } from "./client.ts";
 import { platformActivity, platformStaff } from "./platform-schema.ts";
-import { estates } from "./schema.ts";
+import { estates, managementCompanies } from "./schema.ts";
 import type { AccountAccess, StaffAccess } from "./staff-access.ts";
 
 /** What our staff do to one estate. Its own history gets the same entry. */
@@ -21,6 +21,7 @@ export type AccountEvent =
 export type StaffEvent =
   /** A wrong guess at a contact's name. Not in the estate's history, because nothing changed. */
   | { action: "person.rename_refused"; estateId: string }
+  | { action: "company.created"; targetId: string }
   | { action: "staff.invited"; targetId: string; details: { role: StaffRole } }
   | { action: "staff.invited_by_command"; targetId: string; details: { lostPasskeys?: true } }
   | { action: "staff.link_renewed"; targetId: string }
@@ -92,10 +93,18 @@ export async function readActivity({ tx }: StaffAccess, before?: string, limit =
       targetId: platformActivity.targetId,
       details: platformActivity.details,
       estate: { id: estates.id, name: estates.name },
+      company: { id: managementCompanies.id, name: managementCompanies.name },
     })
     .from(platformActivity)
     .innerJoin(platformStaff, eq(platformStaff.id, platformActivity.staffId))
     .leftJoin(estates, eq(estates.id, platformActivity.aboutEstateId))
+    .leftJoin(
+      managementCompanies,
+      and(
+        eq(managementCompanies.id, platformActivity.targetId),
+        like(platformActivity.action, "company.%"),
+      ),
+    )
     .where(and(before ? lt(platformActivity.id, before) : undefined))
     .orderBy(desc(platformActivity.id))
     .limit(limit + 1);
@@ -110,7 +119,6 @@ export async function readActivity({ tx }: StaffAccess, before?: string, limit =
     ...row,
     action: action as ActivityAction,
     createdAt: createdAt.toISOString(),
-    company: null,
     member: (action.startsWith("staff.") && targetId && members.get(targetId)) || null,
   }));
   return { entries, next: rows.length > limit ? (entries.at(-1)?.id ?? null) : null };
