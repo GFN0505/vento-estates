@@ -1,0 +1,15 @@
+{
+  "name": "@vento-estates/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@vento-estates/domain": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

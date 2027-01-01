@@ -15,62 +15,62 @@ This describes the target model. Tables are created in the stage that needs them
 
 These have no `estate_id` and are reached only through narrow server functions.
 
-| Table | Holds |
-|---|---|
-| `users` | Sign-in identity: phone, status. |
-| `sessions`, `login_codes` | Sign-in sessions and one-time codes, stored as hashes. |
-| `management_companies`, `company_members` | Companies and their people. |
-| `platform_staff`, `support_grants` | Our staff, and time-limited support access. |
-| `plans`, `platform_settings` | Fees, trial length, percentage and cap, with effective dates. |
+| Table                                     | Holds                                                         |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `users`                                   | Sign-in identity: phone, status.                              |
+| `sessions`, `login_codes`                 | Sign-in sessions and one-time codes, stored as hashes.        |
+| `management_companies`, `company_members` | Companies and their people.                                   |
+| `platform_staff`, `support_grants`        | Our staff, and time-limited support access.                   |
+| `plans`, `platform_settings`              | Fees, trial length, percentage and cap, with effective dates. |
 
 ## Estate structure and people
 
-| Table | Holds |
-|---|---|
-| `estates` | Name, state, type of management, status. |
-| `estate_people` | The estate's own record of a person, linked to a `user` once they sign in. |
-| `home_types`, `homes`, `gates` | Structure of the estate. |
-| `occupancies` | Person, home, kind (owner, tenant, household), living there or not, dates, allowed actions. |
-| `estate_roles` | Person, role, permission sets, dates. |
-| `management_appointments` | Company, dates. One current per estate. |
-| `company_estate_access` | Which company people may open this estate, and as what. |
-| `estate_settings`, `estate_features` | Choices by the estate, and what we allow it. |
-| `subscriptions`, `fee_overrides` | Trial, status and special terms. |
-| `audit_log` | Permanent record of sensitive actions. |
+| Table                                | Holds                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `estates`                            | Name, state, type of management, status.                                                    |
+| `estate_people`                      | The estate's own record of a person, linked to the `user` with that phone number.           |
+| `home_types`, `homes`, `gates`       | Structure of the estate.                                                                    |
+| `occupancies`                        | Person, home, kind (owner, tenant, household), living there or not, dates, allowed actions. |
+| `estate_roles`                       | Person, role, permission sets, dates.                                                       |
+| `management_appointments`            | Company, dates. One current per estate.                                                     |
+| `company_estate_access`              | Which company people may open this estate, and as what.                                     |
+| `estate_settings`, `estate_features` | Choices by the estate, and what we allow it.                                                |
+| `subscriptions`, `fee_overrides`     | Trial, status and special terms.                                                            |
+| `audit_log`                          | Permanent record of sensitive actions.                                                      |
 
 `estate_people` is separate from `users` so an estate sees only the details given to it, and never learns that a person belongs to another estate.
 
 ## Gate
 
-| Table | Holds |
-|---|---|
-| `passes` | Home, creator, type, times, repeat rule, intended gate, short code, status. |
-| `pass_links` | Hash of the random link address. |
-| `visitor_details` | Name or label and, if the estate asks, vehicle plate. Kept apart so it can be deleted alone. |
-| `gate_events` | Entry, exit or refusal: gate, device, guard, time on phone, time received, result, last synced, device sequence number. Insert-only. |
-| `walk_in_requests` | Home, answer, who answered, how. |
-| `guard_devices`, `guard_shifts` | Enrolled phones and who used them. |
-| `signing_keys` | Public keys and references to private keys, never the private key itself. |
-| `gate_conflicts` | Double use, use after cancellation, missing sequence numbers. |
+| Table                           | Holds                                                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `passes`                        | Home, creator, type, times, repeat rule, intended gate, short code, status.                                                          |
+| `pass_links`                    | Hash of the random link address.                                                                                                     |
+| `visitor_details`               | Name or label and, if the estate asks, vehicle plate. Kept apart so it can be deleted alone.                                         |
+| `gate_events`                   | Entry, exit or refusal: gate, device, guard, time on phone, time received, result, last synced, device sequence number. Insert-only. |
+| `walk_in_requests`              | Home, answer, who answered, how.                                                                                                     |
+| `guard_devices`, `guard_shifts` | Enrolled phones and who used them.                                                                                                   |
+| `signing_keys`                  | Public keys and references to private keys, never the private key itself.                                                            |
+| `gate_conflicts`                | Double use, use after cancellation, missing sequence numbers.                                                                        |
 
 Short codes are unique among an estate's active passes. Gate events point to passes, and never hold a visitor's name.
 
 ## Money
 
-| Table | Holds |
-|---|---|
-| `billing_accounts` | Home, responsible party, dates. |
-| `charges`, `charge_targets` | What to bill, to which homes or home types, and who pays: owner or occupier. |
-| `invoices`, `invoice_lines`, `credit_notes` | Issued documents. Fixed once issued. |
-| `payment_integrations` | The estate's Paystack account, with a reference to its encrypted key. |
-| `payments` | Amount, collection charge, provider fee, reference, state. |
-| `payment_allocations` | Which invoice a payment covers. Insert-only. |
-| `manual_payments` | Cash and transfers, with recorder and confirmer. |
-| `refunds` | Request, approval, outcome. |
-| `webhook_receipts` | Raw notice and a unique key, so repeats do nothing. |
-| `settlements`, `reconciliation_items` | Daily matching and differences. |
-| `journal_accounts`, `journal_entries`, `journal_lines` | The ledger. |
-| `receipts` | Numbered per estate. |
+| Table                                                  | Holds                                                                        |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `billing_accounts`                                     | Home, responsible party, dates.                                              |
+| `charges`, `charge_targets`                            | What to bill, to which homes or home types, and who pays: owner or occupier. |
+| `invoices`, `invoice_lines`, `credit_notes`            | Issued documents. Fixed once issued.                                         |
+| `payment_integrations`                                 | The estate's Paystack account, with a reference to its encrypted key.        |
+| `payments`                                             | Amount, collection charge, provider fee, reference, state.                   |
+| `payment_allocations`                                  | Which invoice a payment covers. Insert-only.                                 |
+| `manual_payments`                                      | Cash and transfers, with recorder and confirmer.                             |
+| `refunds`                                              | Request, approval, outcome.                                                  |
+| `webhook_receipts`                                     | Raw notice and a unique key, so repeats do nothing.                          |
+| `settlements`, `reconciliation_items`                  | Daily matching and differences.                                              |
+| `journal_accounts`, `journal_entries`, `journal_lines` | The ledger.                                                                  |
+| `receipts`                                             | Numbered per estate.                                                         |
 
 ### Ledger rules
 
@@ -83,51 +83,51 @@ Short codes are unique among an estate's active passes. Gate events point to pas
 
 Example: a resident owes ₦25,000 and pays ₦30,000 online. The estate bears the fees: ₦300 to us (1% shown only as an example) and ₦550 to Paystack (1.5% plus ₦100).
 
-| Account | Debit | Credit |
-|---|---:|---:|
-| Paystack settlement due to the estate | ₦29,150 | |
-| Collection charge expense | ₦300 | |
-| Provider fee expense | ₦550 | |
-| Resident's service charge owed | | ₦25,000 |
-| Resident's service charge credit | | ₦5,000 |
-| **Total** | **₦30,000** | **₦30,000** |
+| Account                               |       Debit |      Credit |
+| ------------------------------------- | ----------: | ----------: |
+| Paystack settlement due to the estate |     ₦29,150 |             |
+| Collection charge expense             |        ₦300 |             |
+| Provider fee expense                  |        ₦550 |             |
+| Resident's service charge owed        |             |     ₦25,000 |
+| Resident's service charge credit      |             |      ₦5,000 |
+| **Total**                             | **₦30,000** | **₦30,000** |
 
 The ₦5,000 appears as Estate balance. When Paystack settles, a second entry moves ₦29,150 to the estate's bank account.
 
 ## Estate accounts
 
-| Table | Holds |
-|---|---|
-| `expense_categories`, `suppliers` | Lists for each estate. |
-| `expenses`, `expense_approvals` | Amount, dates, recorder, approver. |
-| `expense_files` | Original receipt, and a redacted copy residents may see. |
-| `open_account_levels` | Level, who changed it, when. |
+| Table                             | Holds                                                    |
+| --------------------------------- | -------------------------------------------------------- |
+| `expense_categories`, `suppliers` | Lists for each estate.                                   |
+| `expenses`, `expense_approvals`   | Amount, dates, recorder, approver.                       |
+| `expense_files`                   | Original receipt, and a redacted copy residents may see. |
+| `open_account_levels`             | Level, who changed it, when.                             |
 
 ## Electricity
 
-| Table | Holds |
-|---|---|
-| `electricity_settings` | Allowed modes, default mode, fulfilment method, paused or not. |
-| `home_electricity_modes` | Mode for each home with dates. No overlaps. |
-| `meters`, `meter_assignments` | Meters, and which home they serve when. |
-| `meter_readings` | Value, source, estimated or actual, photo. Corrected by a new row. |
-| `power_costs` | Grid and diesel cost and units for a period. |
-| `price_plans` | Price, working, notice date, start date. Fixed once announced. |
-| `electricity_bill_runs`, `reading_disputes` | Draft, review and issue; disputes and outcomes. |
-| `token_purchases` | Payment, meter, amount, units, price plan, state. |
-| `token_attempts` | Each request to a provider and its answer. |
-| `tokens` | One per purchase, enforced by the database. |
+| Table                                       | Holds                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| `electricity_settings`                      | Allowed modes, default mode, fulfilment method, paused or not.     |
+| `home_electricity_modes`                    | Mode for each home with dates. No overlaps.                        |
+| `meters`, `meter_assignments`               | Meters, and which home they serve when.                            |
+| `meter_readings`                            | Value, source, estimated or actual, photo. Corrected by a new row. |
+| `power_costs`                               | Grid and diesel cost and units for a period.                       |
+| `price_plans`                               | Price, working, notice date, start date. Fixed once announced.     |
+| `electricity_bill_runs`, `reading_disputes` | Draft, review and issue; disputes and outcomes.                    |
+| `token_purchases`                           | Payment, meter, amount, units, price plan, state.                  |
+| `token_attempts`                            | Each request to a provider and its answer.                         |
+| `tokens`                                    | One per purchase, enforced by the database.                        |
 
 ### Price working (illustration)
 
-| Step | Figure |
-|---|---:|
-| Grid: 10,000 units | ₦2,100,000 |
-| Generator: 4,000 units | ₦1,800,000 |
-| Total supplied | 14,000 units |
-| Less losses at 8% | 1,120 units |
-| Less common-area use | 880 units |
-| Units residents are billed for | 12,000 units |
+| Step                                           |            Figure |
+| ---------------------------------------------- | ----------------: |
+| Grid: 10,000 units                             |        ₦2,100,000 |
+| Generator: 4,000 units                         |        ₦1,800,000 |
+| Total supplied                                 |      14,000 units |
+| Less losses at 8%                              |       1,120 units |
+| Less common-area use                           |         880 units |
+| Units residents are billed for                 |      12,000 units |
 | Price before payment fees: ₦3,900,000 ÷ 12,000 | **₦325 per unit** |
 
 If common-area power is already paid for through the service charge, its cost is taken out first so residents don't pay twice.
@@ -140,13 +140,13 @@ If common-area power is already paid for through the service charge, its cost is
 
 Starting points for a lawyer to confirm. None is legal advice.
 
-| Data | Proposed period |
-|---|---|
-| Visitor names and plates | 90 days after the visit; the estate may choose 30 to 180 |
-| Gate events without visitor names | 2 years |
-| Login codes | 1 day |
-| Money records and audit log | At least 6 years |
-| Photos of meters and faults | 2 years |
+| Data                                | Proposed period                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| Visitor names and plates            | 90 days after the visit; the estate may choose 30 to 180                                 |
+| Gate events without visitor names   | 2 years                                                                                  |
+| Login codes                         | 1 day                                                                                    |
+| Money records and audit log         | At least 6 years                                                                         |
+| Photos of meters and faults         | 2 years                                                                                  |
 | A former resident's contact details | 1 year after their account is settled, then removed from everything except money records |
 
 When someone deletes their app account, we remove their sign-in and app data. The estate keeps the money records it must keep.

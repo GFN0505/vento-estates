@@ -38,7 +38,7 @@ Packages are added when a stage needs them. `domain` has no database or network 
 Three layers. Any one of them should stop a leak on its own.
 
 1. **Access check.** The client may say which estate it wants. The server looks up a current link for the signed-in person and uses the estate from that link. With no link, the answer is "not found".
-2. **One way in.** Estate data is reached only through `withEstate(access, work)`. It opens a transaction and sets the estate for that transaction only, so a pooled connection can't carry it over.
+2. **One way in.** Estate data is reached only through `withEstate(claim, work)`. It opens a transaction and sets the estate for that transaction only, so a pooled connection can't carry it over.
 3. **Row-level security.** PostgreSQL refuses rows from any other estate. The API's database role does not own the tables and can't bypass this. With no estate set, it sees nothing.
 
 Every estate table gets an automatic test that tries to read, change, insert and delete across estates. A further test fails the build if a table with `estate_id` lacks security rules.
@@ -55,15 +55,15 @@ Sessions are random tokens held as hashes in the database, so they can be ended 
 
 **What the QR holds.** Pass id, estate, intended gate, times, repeat rule, type, issue time and key id, signed with Ed25519. No visitor name. The private key stays on the server, so a stolen guard phone can't create passes.
 
-| Situation | What we do | What remains |
-|---|---|---|
-| QR created after last sync | The signature proves it is ours | We can't know if it was cancelled since |
-| Short code created after last sync | Amber. Ask for the QR or call | Slower, but safe |
-| Pass cancelled while the gate is offline | Blocked after next sync. Resident is warned | It may work until then |
-| One-time pass at two offline gates | It is green only at its intended gate | If a guard overrides at the other gate, we flag it after sync |
-| Long time offline | After the offline limit (12 hours by default), every pass turns amber | Guards call residents |
-| Phone clock changed | Compared with server time and the latest time seen. Turns amber | |
-| Phone lost or stolen | Removed by the manager. The copy locks after 72 hours without sync | Data stays encrypted until then |
+| Situation                                | What we do                                                            | What remains                                                  |
+| ---------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| QR created after last sync               | The signature proves it is ours                                       | We can't know if it was cancelled since                       |
+| Short code created after last sync       | Amber. Ask for the QR or call                                         | Slower, but safe                                              |
+| Pass cancelled while the gate is offline | Blocked after next sync. Resident is warned                           | It may work until then                                        |
+| One-time pass at two offline gates       | It is green only at its intended gate                                 | If a guard overrides at the other gate, we flag it after sync |
+| Long time offline                        | After the offline limit (12 hours by default), every pass turns amber | Guards call residents                                         |
+| Phone clock changed                      | Compared with server time and the latest time seen. Turns amber       |                                                               |
+| Phone lost or stolen                     | Removed by the manager. The copy locks after 72 hours without sync    | Data stays encrypted until then                               |
 
 After 72 hours without sync, guards can still record entries and call the estate office. The gate is never fully locked out.
 
@@ -120,10 +120,10 @@ We track failed jobs, webhook delays, pending payments, unmatched settlements, g
 
 ## Testing
 
-| Kind | Covers |
-|---|---|
-| Vitest, rules | Money, permissions, pricing, pass checks |
-| Vitest with a real PostgreSQL | Isolation, ledger, audit log, races |
-| Playwright | Both admins and the visitor page |
-| Maestro | Resident and guard apps |
-| By hand on real phones | Low-cost Android, sunlight, night, no network |
+| Kind                          | Covers                                        |
+| ----------------------------- | --------------------------------------------- |
+| Vitest, rules                 | Money, permissions, pricing, pass checks      |
+| Vitest with a real PostgreSQL | Isolation, ledger, audit log, races           |
+| Playwright                    | Both admins and the visitor page              |
+| Maestro                       | Resident and guard apps                       |
+| By hand on real phones        | Low-cost Android, sunlight, night, no network |

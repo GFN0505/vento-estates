@@ -1,0 +1,19 @@
+# Local development and tests only. Never use these passwords anywhere else.
+name: vento-estates
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:54329:5432"]
+    volumes: ["./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      # Checks the last thing init.sql creates, over TCP, so we never connect mid-setup.
+      test:
+        [
+          "CMD-SHELL",
+          "PGPASSWORD=local-only psql -h 127.0.0.1 -U vento_app -d vento_test_api -c 'select 1'",
+        ]
+      interval: 1s
+      timeout: 3s
+      retries: 60

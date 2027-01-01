@@ -1,0 +1,42 @@
+import { describe, expect, test } from "vitest";
+import { can, canManageRole, estateRoles, normalisePhone } from "../src/index.ts";
+
+describe("phone numbers", () => {
+  test.each([
+    ["08031234567", "+2348031234567"],
+    ["0803 123 4567", "+2348031234567"],
+    ["+234 803 123 4567", "+2348031234567"],
+    ["2348031234567", "+2348031234567"],
+    ["+23408031234567", "+2348031234567"],
+    ["+44 7911 123456", "+447911123456"],
+  ])("%s becomes %s", (input, expected) => {
+    expect(normalisePhone(input)).toBe(expected);
+  });
+
+  test.each(["", "hello", "0803123456", "+2341234567890", "7911123456", "08031234567x"])(
+    "%j is refused",
+    (input) => expect(normalisePhone(input)).toBeNull(),
+  );
+});
+
+describe("permissions", () => {
+  test("guards and staff can't see people or the audit log", () => {
+    for (const role of ["guard", "staff"] as const) {
+      expect(can([role], "people.view")).toBe(false);
+      expect(can([role], "audit.view")).toBe(false);
+      expect(can([role], "estate.edit")).toBe(false);
+    }
+  });
+
+  test("no role gives no access", () => expect(can([], "estate.view")).toBe(false));
+
+  test("only the owner contact manages managers and committee", () => {
+    for (const target of ["manager", "committee"] as const) {
+      expect(estateRoles.filter((role) => canManageRole([role], target))).toEqual(["principal"]);
+    }
+  });
+
+  test("nobody can hand out the owner contact role", () => {
+    expect(canManageRole(estateRoles, "principal")).toBe(false);
+  });
+});

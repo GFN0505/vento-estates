@@ -11,18 +11,18 @@ One person can hold several links, such as tenant in one estate and owner in ano
 
 ## Residents
 
-| Action | Owner | Tenant | Household member |
-|---|:-:|:-:|:-:|
-| Create and cancel own passes | If living there | Yes | Yes |
-| Cancel any pass for the home | If living there | Yes | No |
-| Answer a walk-in request | If living there | Yes | If allowed |
-| See bills, balance and receipts | Own account only | Own account only | If allowed |
-| Pay a bill | Own account | Own account | If allowed |
-| Buy electricity and see tokens | If living there | Yes | If allowed |
-| Add and remove household members | If living there | Yes | No |
-| Report a fault, read notices | Yes | Yes | Yes |
-| Send an emergency alert | If living there | Yes | Yes |
-| See open accounts | If enabled | If enabled | If enabled |
+| Action                           |      Owner       |      Tenant      | Household member |
+| -------------------------------- | :--------------: | :--------------: | :--------------: |
+| Create and cancel own passes     | If living there  |       Yes        |       Yes        |
+| Cancel any pass for the home     | If living there  |       Yes        |        No        |
+| Answer a walk-in request         | If living there  |       Yes        |    If allowed    |
+| See bills, balance and receipts  | Own account only | Own account only |    If allowed    |
+| Pay a bill                       |   Own account    |   Own account    |    If allowed    |
+| Buy electricity and see tokens   | If living there  |       Yes        |    If allowed    |
+| Add and remove household members | If living there  |       Yes        |        No        |
+| Report a fault, read notices     |       Yes        |       Yes        |       Yes        |
+| Send an emergency alert          | If living there  |       Yes        |       Yes        |
+| See open accounts                |    If enabled    |    If enabled    |    If enabled    |
 
 "If allowed" means allowed by the owner or tenant who added them. An owner who has let their home does not see the tenant's visitors, bills or tokens. The tenant does not see the owner's.
 
@@ -30,30 +30,30 @@ One person can hold several links, such as tenant in one estate and owner in ano
 
 **Estate staff** start with no permissions. The manager gives them one or more sets: gate, billing, electricity, expenses, or faults and notices.
 
-| Action | Guard | Staff with that set | Manager | Committee |
-|---|:-:|:-:|:-:|:-:|
-| Check passes, record entry and exit | Yes | Gate | Yes | No |
-| Handle walk-ins | Yes | Gate | Yes | No |
-| Receive emergency alerts | Yes | Gate | Yes | No |
-| See gate records | Current shift | Gate | Yes | No |
-| Enrol or remove a guard phone | No | No | Yes | No |
-| Manage homes and residents | No | No | Yes | View |
-| Create charges, issue invoices | No | Billing | Yes | View |
-| Record cash or a transfer | No | Billing | Yes | No |
-| Confirm cash or a transfer | No | Billing | Yes | Yes |
-| See the debtor list | No | Billing | Yes | Yes |
-| Request a refund | No | Billing | Yes | No |
-| Approve a refund | No | No | Yes | Yes |
-| Record an expense | No | Expenses | Yes | No |
-| Approve an expense over the limit | No | No | Yes | Yes |
-| Set the approval limit | No | No | If no association | Yes |
-| Change open accounts | No | No | If no association | Yes |
-| Enter readings, fulfil tokens | No | Electricity | Yes | No |
-| Approve and issue electricity bills | No | No | Yes | No |
-| Set electricity prices and default mode | No | No | Yes | View |
-| Handle faults, send notices | No | Faults and notices | Yes | View |
-| Manage guards and staff | No | No | Yes | No |
-| Export records, view the audit log | No | No | Yes | Yes |
+| Action                                  |     Guard     | Staff with that set |      Manager      | Committee |
+| --------------------------------------- | :-----------: | :-----------------: | :---------------: | :-------: |
+| Check passes, record entry and exit     |      Yes      |        Gate         |        Yes        |    No     |
+| Handle walk-ins                         |      Yes      |        Gate         |        Yes        |    No     |
+| Receive emergency alerts                |      Yes      |        Gate         |        Yes        |    No     |
+| See gate records                        | Current shift |        Gate         |        Yes        |    No     |
+| Enrol or remove a guard phone           |      No       |         No          |        Yes        |    No     |
+| Manage homes and residents              |      No       |         No          |        Yes        |   View    |
+| Create charges, issue invoices          |      No       |       Billing       |        Yes        |   View    |
+| Record cash or a transfer               |      No       |       Billing       |        Yes        |    No     |
+| Confirm cash or a transfer              |      No       |       Billing       |        Yes        |    Yes    |
+| See the debtor list                     |      No       |       Billing       |        Yes        |    Yes    |
+| Request a refund                        |      No       |       Billing       |        Yes        |    No     |
+| Approve a refund                        |      No       |         No          |        Yes        |    Yes    |
+| Record an expense                       |      No       |      Expenses       |        Yes        |    No     |
+| Approve an expense over the limit       |      No       |         No          |        Yes        |    Yes    |
+| Set the approval limit                  |      No       |         No          | If no association |    Yes    |
+| Change open accounts                    |      No       |         No          | If no association |    Yes    |
+| Enter readings, fulfil tokens           |      No       |     Electricity     |        Yes        |    No     |
+| Approve and issue electricity bills     |      No       |         No          |        Yes        |    No     |
+| Set electricity prices and default mode |      No       |         No          |        Yes        |   View    |
+| Handle faults, send notices             |      No       | Faults and notices  |        Yes        |   View    |
+| Manage guards and staff                 |      No       |         No          |        Yes        |    No     |
+| Export records, view the audit log      |      No       |         No          |        Yes        |    Yes    |
 
 Only the **estate owner contact** can add or remove committee members and appoint or end a management company.
 
@@ -80,16 +80,16 @@ Each estate names one contact, normally the association chair. Without an associ
 
 ## Platform staff
 
-| Action | Support | Operations | Finance | Admin |
-|---|:-:|:-:|:-:|:-:|
-| See the list of estates and their status | Yes | Yes | Yes | Yes |
-| Open an estate's records through support access | Yes | Yes | No | Yes |
-| Set up estates and trials | No | Yes | No | Yes |
-| Change estate feature switches | No | Yes | No | Yes |
-| Set up providers, work failed queues | No | Yes | No | Yes |
-| Change plans, fees and caps | No | No | Yes | Yes |
-| Use the electricity master switch | No | No | No | Yes |
-| Manage platform staff | No | No | No | Yes |
+| Action                                          | Support | Operations | Finance | Admin |
+| ----------------------------------------------- | :-----: | :--------: | :-----: | :---: |
+| See the list of estates and their status        |   Yes   |    Yes     |   Yes   |  Yes  |
+| Open an estate's records through support access |   Yes   |    Yes     |   No    |  Yes  |
+| Set up estates and trials                       |   No    |    Yes     |   No    |  Yes  |
+| Change estate feature switches                  |   No    |    Yes     |   No    |  Yes  |
+| Set up providers, work failed queues            |   No    |    Yes     |   No    |  Yes  |
+| Change plans, fees and caps                     |   No    |     No     |   Yes   |  Yes  |
+| Use the electricity master switch               |   No    |     No     |   No    |  Yes  |
+| Manage platform staff                           |   No    |     No     |   No    |  Yes  |
 
 **Support access** needs a written reason, lasts one hour by default and four at most, and is read-only. The estate can see who opened its records, when and why. Platform staff cannot create payments, confirm cash, approve expenses or issue tokens for an estate.
 

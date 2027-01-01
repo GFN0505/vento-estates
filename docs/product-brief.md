@@ -12,14 +12,14 @@ Vento Estates is an app for gated residential estates in Nigeria. We win on a fa
 
 We sell to facility management companies and residents' associations. **The estate is the customer account and owns its data.** A manager is given access to an estate, and replacing them loses no history.
 
-| User | What they need |
-|---|---|
+| User                                         | What they need                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------- |
 | Resident (owner, tenant or household member) | Let people in, pay, get power, report faults. May have several homes. |
-| Guard | Check people quickly on a cheap Android phone with poor internet. |
-| Estate manager and staff | Run billing, spending, faults and the gate. |
-| Association committee | Oversee money and approvals. Members change often. |
-| Facility management company | Run several estates from one login, with separate books. |
-| Platform staff | Our team, using the internal admin. |
+| Guard                                        | Check people quickly on a cheap Android phone with poor internet.     |
+| Estate manager and staff                     | Run billing, spending, faults and the gate.                           |
+| Association committee                        | Oversee money and approvals. Members change often.                    |
+| Facility management company                  | Run several estates from one login, with separate books.              |
+| Platform staff                               | Our team, using the internal admin.                                   |
 
 ## The apps
 
@@ -32,24 +32,28 @@ We sell to facility management companies and residents' associations. **The esta
 ## What the first version does
 
 ### Gate
+
 - Passes for one visit, a time window or a repeating schedule. Each has a short code and a signed QR code, shared by link.
 - Entry and exit records, walk-in approval, cancellation and arrival notices.
 - Offline checks against the last synced copy, with queued entries and a visible "last synced" time.
 - **Debt never affects the gate**, for residents or their visitors. Guards never see it.
 
 ### Bills and payments
+
 - Recurring service charges and one-off levies, by home or home type.
 - Invoices, part payments, receipts, reminders, statements and debtor lists.
 - Online payment through the estate's **own** Paystack account. We never hold estate or resident money.
 - Cash and bank transfers recorded by one person and confirmed by another.
 
 ### Estate balance
+
 - Credit a resident has prepaid into the estate's bank account. Screens say that the estate holds the money.
 - Separate service charge and electricity credit. Moving credit between them needs the resident's agreement.
 - No withdrawals and no transfers between residents. Refunds come from the estate.
 - Deliberate top-ups stay switched off until a lawyer clears them. Accidental overpayments still show as credit.
 
 ### Electricity
+
 Off at launch. Modes are then added in this order:
 
 1. **Central month-end:** residents use power first, then get one bill.
@@ -59,15 +63,18 @@ Off at launch. Modes are then added in this order:
 Internal admin has a master switch, a switch for each estate, and control over allowed modes. The estate picks a default and a home can override it. Electricity debt stays separate. We do not build automatic disconnection or block purchases over debt.
 
 ### Estate accounts
+
 - Expenses with category, supplier, date and receipt. Large ones need a second approver.
 - **Open accounts** shows spending to residents at Off, Summary, By category or Full with receipts.
 - It starts at Summary for association-run estates and Off for manager-run ones. Where an association exists, it controls this setting.
 - One household's debt is never shown to another.
 
 ### Daily life
+
 - Fault reports, notices, household members and an emergency alert to guards and managers. The alert never implies that it contacts the police or emergency services.
 
 ### Internal admin
+
 - Estates, trials, plans, fees, subscriptions, feature switches, provider setup, system health and failed-payment queues.
 - Support access to an estate needs a reason, ends on its own and is logged.
 

@@ -1,0 +1,27 @@
+{
+  "name": "vento-estates",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "pnpm --filter @vento-estates/db migrate",
+    "estate:create": "pnpm --filter @vento-estates/db estate:create",
+    "dev:api": "pnpm --filter @vento-estates/api dev",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "turbo": "^2.11.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
