@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { setScope } from "../src/access.ts";
 import { assertSafeRole, connect, NoEstateAccess, withEstate } from "../src/index.ts";
+import * as platformSchema from "../src/platform-schema.ts";
 import * as schema from "../src/schema.ts";
 import { createEstate, testPhone, testUrls } from "../src/testing.ts";
 
@@ -47,8 +48,8 @@ const { rows: tables } = await owner.query<{ name: string; key: string }>(`
       select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'estate_id'))
   order by 1`);
 
-/** Platform staff never see homes or who lives in them. */
-const hiddenFromPlatform = ["homes", "occupancies"];
+/** Platform staff never see homes, people, roles or an estate's history. */
+const hiddenFromPlatform = ["audit_log", "estate_people", "estate_roles", "homes", "occupancies"];
 
 /** One row in every estate table, added as the API would. */
 async function seed(estateId: string) {
@@ -126,17 +127,19 @@ describe.each(tables)("$name", ({ name, key }) => {
     expect(rows.filter((row) => row.estate !== a)).toEqual([]);
   });
 
-  test("shows platform tools only the estate they are working on", async () => {
-    const read = platform.db.transaction(async (tx) => {
-      await setScope(tx, { estateId: a });
-      return (await tx.execute(sql`select ${column} as estate from ${table}`)).rows;
-    });
-    if (hiddenFromPlatform.includes(name)) {
-      await expect(read).rejects.toMatchObject({ cause: { code: refusedByPermission } });
-      return;
+  test("is hidden from platform staff, except the list of estates", async () => {
+    for (const scope of [{ estateId: a }, { userId: a }]) {
+      const read = platform.db.transaction(async (tx) => {
+        await setScope(tx, scope);
+        return (await tx.execute(sql`select ${column} as estate from ${table}`)).rows;
+      });
+      if (hiddenFromPlatform.includes(name)) {
+        await expect(read).rejects.toMatchObject({ cause: { code: refusedByPermission } });
+      } else {
+        expect(name).toBe("estates");
+        expect((await read).map((row) => row.estate)).toEqual(expect.arrayContaining([a, b]));
+      }
     }
-    const rows = await read;
-    expect(rows.filter((row) => row.estate !== a)).toEqual([]);
   });
 
   test("shows nothing when no estate is set", async () => {
@@ -307,10 +310,18 @@ test("losing a connection half way fails that request and nothing else", async (
 
 describe("database roles", () => {
   test("the API's role is accepted and the owner's is refused", async () => {
-    await expect(assertSafeRole(app.db)).resolves.toBeUndefined();
+    await expect(assertSafeRole(app.db, "vento_app")).resolves.toBeUndefined();
+    await expect(assertSafeRole(platform.db, "vento_platform")).resolves.toBeUndefined();
     const tooPowerful = connect(urls.owner, { max: 1 });
-    await expect(assertSafeRole(tooPowerful.db)).rejects.toThrow("too powerful");
+    await expect(assertSafeRole(tooPowerful.db, "vento_app")).rejects.toThrow("too powerful");
     await tooPowerful.close();
+  });
+
+  test("each server refuses the other's role", async () => {
+    await expect(assertSafeRole(platform.db, "vento_app")).rejects.toThrow(
+      "must use the vento_app",
+    );
+    await expect(assertSafeRole(app.db, "vento_platform")).rejects.toThrow("must use the");
   });
 
   test("the API can't create estates", async () => {
@@ -323,8 +334,50 @@ describe("database roles", () => {
   });
 });
 
+const tablesIn = (described: object) =>
+  Object.values(described).filter((value): value is PgTable => is(value, PgTable));
+
 test("the schema used in code matches the database", async () => {
-  for (const table of Object.values(schema).filter((value) => is(value, PgTable))) {
-    await expect(app.db.select().from(table).limit(1), getTableName(table)).resolves.toBeDefined();
+  for (const [db, described] of [
+    [app.db, schema],
+    [platform.db, platformSchema],
+  ] as const) {
+    for (const table of tablesIn(described)) {
+      await expect(db.select().from(table).limit(1), getTableName(table)).resolves.toBeDefined();
+    }
   }
+});
+
+describe("what belongs to our staff", () => {
+  test("the API's role can't do anything with it", async () => {
+    const { rows } = await owner.query<{ name: string; any: boolean }>(`
+      select c.relname as name,
+             has_table_privilege('vento_app', c.oid,
+               'select, insert, update, delete, truncate, references, trigger')
+             or has_any_column_privilege('vento_app', c.oid,
+               'select, insert, update, references') as any
+      from pg_class c
+      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+        and c.relname like 'platform%' order by 1`);
+    expect(rows.map(({ name }) => name)).toEqual(tablesIn(platformSchema).map(getTableName).sort());
+    expect(rows.filter((row) => row.any)).toEqual([]);
+  });
+
+  test("only three functions run as the owner, and only platform staff can call them", async () => {
+    const { rows } = await owner.query(`
+      select p.proname as name, p.proconfig as settings, r.rolname as owner,
+             has_function_privilege('vento_platform', p.oid, 'execute') as platform,
+             has_function_privilege('vento_app', p.oid, 'execute') as app,
+             exists (select 1 from aclexplode(p.proacl) where grantee = 0) as everyone
+      from pg_proc p join pg_roles r on r.oid = p.proowner
+      where p.pronamespace = 'public'::regnamespace and p.prosecdef order by 1`);
+    const expected = { owner: "vento_owner", platform: true, app: false, everyone: false };
+    expect(rows).toEqual(
+      ["correct_contact_name", "set_phone_blocked", "set_up_estate"].map((name) => ({
+        name,
+        settings: ["search_path=pg_catalog, public, pg_temp"],
+        ...expected,
+      })),
+    );
+  });
 });

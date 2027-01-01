@@ -1,4 +1,4 @@
-import type { LagosDate } from "@vento-estates/domain";
+import { can } from "@vento-estates/domain";
 import { and, eq, ne } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import { actorOf, recordAudit } from "./audit.ts";
@@ -7,12 +7,11 @@ import { estates } from "./schema.ts";
 /** The estate as the person asking sees it. */
 export async function getEstate({ tx, estateId, roles }: EstateAccess) {
   const [estate] = await tx
-    .select({ id: estates.id, name: estates.name })
+    .select({ id: estates.id, name: estates.name, trialEndsOn: estates.trialEndsOn })
     .from(estates)
     .where(eq(estates.id, estateId));
   if (!estate) throw new Error("Estate disappeared");
-  // The trial's columns come with the next migration. Until then there is no date to show.
-  const trialEndsOn: LagosDate | null = null;
+  const trialEndsOn = can(roles, "trial.view") ? estate.trialEndsOn : null;
   return { ...estate, roles, trialEndsOn };
 }
 

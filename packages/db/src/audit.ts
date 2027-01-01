@@ -1,10 +1,11 @@
-import type { EstateRole, LagosDate, OccupancyKind } from "@vento-estates/domain";
+import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-estates/domain";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import type { Transaction } from "./client.ts";
 import { auditLog, estatePeople, homes } from "./schema.ts";
 
 type RoleDetails = { personId: string; role: EstateRole };
+type TrialDetails = { from: LagosDate; to: LagosDate; reason: TrialReason };
 type OccupancyDetails = { homeId: string; personId: string; kind: OccupancyKind };
 
 /**
@@ -31,16 +32,27 @@ export type AuditEvent =
       action: "occupancy.lives_here_changed";
       targetId: string;
       details: OccupancyDetails & { livesHere: boolean; household: number };
-    };
+    }
+  // Only our staff write these. See `activity.ts`.
+  | { action: "trial.changed"; details: TrialDetails }
+  | { action: "electricity.changed"; details: { on: boolean } };
 
 /** Older entries also say when a person was added. Now the role or home entry covers that. */
 type AuditAction = AuditEvent["action"] | "person.added";
 export type AuditDetails = Partial<
   RoleDetails &
-    OccupancyDetails & { count: number; lastDay: LagosDate; household: number; livesHere: boolean }
+    OccupancyDetails &
+    TrialDetails & {
+      count: number;
+      lastDay: LagosDate;
+      household: number;
+      livesHere: boolean;
+      on: boolean;
+    }
 >;
 
-export type Actor = { kind: "person"; id: string } | { kind: "platform" };
+/** For "platform", the id of the member of staff. Estates are never told it. */
+export type Actor = { kind: "person" | "platform"; id: string };
 
 export const actorOf = (access: EstateAccess): Actor => ({ kind: "person", id: access.personId });
 
@@ -54,7 +66,7 @@ export async function recordAudit(
   // Plain SQL, because Drizzle names every column and we aren't allowed to set the time.
   await tx.execute(sql`
     insert into audit_log (estate_id, actor_kind, actor_id, action, target_id, details)
-    values (${estateId}, ${actor.kind}, ${actor.kind === "person" ? actor.id : null},
+    values (${estateId}, ${actor.kind}, ${actor.id},
             ${event.action}, ${"targetId" in event ? event.targetId : null},
             ${JSON.stringify("details" in event ? event.details : {})}::jsonb)`);
 }
@@ -69,6 +81,7 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
     .limit(limit + 1);
   const page = rows.slice(0, limit).map((row) => ({
     ...row,
+    actorId: row.actorKind === "person" ? row.actorId : null,
     personId: row.details.personId ?? (row.action.startsWith("person.") ? row.targetId : null),
     homeId: row.details.homeId ?? (row.action.startsWith("home.") ? row.targetId : null),
   }));

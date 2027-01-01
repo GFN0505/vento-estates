@@ -13,6 +13,12 @@ type Refusals = {
   move_out_pending: undefined;
   only_owners_live_elsewhere: undefined;
   already_has_role: undefined;
+  // For our own staff.
+  already_set_up: undefined;
+  name_differs: undefined;
+  not_yourself: undefined;
+  link_not_valid: undefined;
+  wrong_passkey: undefined;
 };
 export type RefusedCode = keyof Refusals;
 
@@ -40,6 +46,12 @@ const byConstraint = {
   homes_archive_when_empty: "home_occupied",
   // A role given and ended at the same moment by two people.
   estate_roles_check: "changed",
+  estates_already_set_up: "already_set_up",
+  // An id that was used before.
+  platform_staff_pkey: "changed",
+  platform_staff_removed: "changed",
+  platform_staff_not_self: "not_yourself",
+  platform_settings_not_past: "date_passed",
 } as const satisfies Record<string, RefusedCode>;
 
 export function constraintOf(error: unknown): string | undefined {

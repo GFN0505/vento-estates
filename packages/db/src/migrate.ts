@@ -4,8 +4,8 @@ import pg from "pg";
 
 const folder = new URL("../migrations/", import.meta.url);
 
-/** Applies new SQL files in order. Refuses to run if an applied file was edited. */
-export async function migrate(url: string): Promise<string[]> {
+/** Applies new SQL files in order. Refuses to run if an applied file was edited. `last` stops early, for tests. */
+export async function migrate(url: string, last?: string): Promise<string[]> {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   const applied: string[] = [];
@@ -19,6 +19,7 @@ export async function migrate(url: string): Promise<string[]> {
     const done = new Map(rows.map((row) => [row.name, row.checksum]));
     const files = (await readdir(folder)).filter((file) => file.endsWith(".sql")).sort();
     for (const file of files) {
+      if (last && file > last) break;
       const body = await readFile(new URL(file, folder), "utf8");
       const checksum = createHash("sha256").update(body).digest("hex");
       const previous = done.get(file);

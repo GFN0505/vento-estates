@@ -1,9 +1,30 @@
 export { type EstateAccess, listMyEstates, NoEstateAccess, withEstate } from "./access.ts";
+export {
+  blockPhone,
+  changeTrialEnd,
+  correctContactName,
+  getAccount,
+  listAccounts,
+  setUpEstate,
+  switchEstateElectricity,
+  unblockPhone,
+} from "./accounts.ts";
+export { readActivity } from "./activity.ts";
 export { readAudit } from "./audit.ts";
 export { assertSafeRole, connect, type Database } from "./client.ts";
 export { getEstate, renameEstate } from "./estates.ts";
 export { addHomes, archiveHome, getHome, listHomes, renameHome } from "./homes.ts";
 export { addOccupancy, cancelEnd, changeLivesHere, endOccupancy } from "./occupancies.ts";
+export {
+  findInvited,
+  findPasskey,
+  type Passkey,
+  passkeyLimits,
+  saveChallenge,
+  savePasskey,
+  startStaffSession,
+  takeChallenge,
+} from "./passkeys.ts";
 export {
   currentRolesOf,
   endRole,
@@ -15,6 +36,7 @@ export {
   rolesEverHeld,
 } from "./people.ts";
 export { Refused, type RefusedCode } from "./refused.ts";
+export { changeTrialLength, getSettings, switchMasterElectricity } from "./settings.ts";
 export {
   endAllSessions,
   endSession,
@@ -23,3 +45,20 @@ export {
   saveLoginCode,
   signInLimits,
 } from "./sign-in.ts";
+export {
+  changeStaffRole,
+  inviteAdminByCommand,
+  inviteStaff,
+  listStaff,
+  removeStaff,
+  renewStaffLink,
+} from "./staff.ts";
+export {
+  type AccountAccess,
+  endStaffSession,
+  hasStaffSession,
+  type StaffAccess,
+  StaffNotAllowed,
+  StaffSignedOut,
+  withStaff,
+} from "./staff-access.ts";

@@ -22,16 +22,26 @@ export function connect(url: string, options: { max?: number } = {}) {
   return { db: drizzle(pool) as Database, close: () => pool.end() };
 }
 
-/** Stops startup if the database role could see past row-level security. */
-export async function assertSafeRole(db: Database): Promise<void> {
-  const { rows } = await db.execute<{ unsafe: boolean }>(sql`
-    select (r.rolsuper or r.rolbypassrls or exists (
+/**
+ * Stops startup if this is another server's database role, or one that could see past row-level
+ * security.
+ */
+export async function assertSafeRole(
+  db: Database,
+  expected: "vento_app" | "vento_platform",
+): Promise<void> {
+  const { rows } = await db.execute<{ name: string; unsafe: boolean }>(sql`
+    select current_user as name,
+           (r.rolsuper or r.rolbypassrls or exists (
       select 1 from pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
         and pg_has_role(current_user, c.relowner, 'member')
     )) as unsafe
     from pg_roles r where r.rolname = current_user`);
   if (rows[0]?.unsafe !== false) {
-    throw new Error("The API's database role is too powerful. Use a role that owns no tables.");
+    throw new Error("The server's database role is too powerful. Use a role that owns no tables.");
+  }
+  if (rows[0].name !== expected) {
+    throw new Error(`This server must use the ${expected} database role.`);
   }
 }

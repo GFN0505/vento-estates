@@ -54,20 +54,21 @@ export async function saveLoginCode(
     const old = sql`now() - interval '1 day'`;
     await tx.delete(loginCodes).where(lt(loginCodes.createdAt, old));
     await tx.delete(signInTries).where(lt(signInTries.createdAt, old));
+    const [user] = await tx
+      .select({ round: users.signInRound })
+      .from(users)
+      .where(and(eq(users.phone, input.phone), eq(users.status, "active")));
     const [code] = await tx
       .insert(loginCodes)
       .values({
         phoneHash: input.phoneHash,
         ipHash: input.ipHash,
         codeHash: input.codeHash,
+        signInRound: user?.round ?? null,
         expiresAt: sql`now() + make_interval(mins => ${signInLimits.codeMinutes})` as never,
       })
       .returning({ id: loginCodes.id });
     if (!code) throw new Error("Code was not saved");
-    const [user] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.phone, input.phone), eq(users.status, "active")));
     return { saved: true, known: user !== undefined, requestId: code.id };
   });
 }
@@ -127,15 +128,18 @@ export async function redeemLoginCode(
       .update(loginCodes)
       .set({ consumedAt: sql`now()` })
       .where(and(eq(loginCodes.id, attempt.id), isNull(loginCodes.consumedAt)))
-      .returning({ id: loginCodes.id });
+      .returning({ round: loginCodes.signInRound });
+    // If the number is blocked right after this, the session keeps the round read here, which is
+    // then too old to work.
     const [user] = await tx
-      .select({ id: users.id })
+      .select({ id: users.id, round: users.signInRound })
       .from(users)
       .where(and(eq(users.phone, input.phone), eq(users.status, "active")));
-    if (!used || !user) return "wrong";
+    if (!used || !user || used.round !== user.round) return "wrong";
     await tx.insert(sessions).values({
       userId: user.id,
       tokenHash: input.tokenHash,
+      signInRound: user.round,
       client: input.client,
       expiresAt: sql`now() + make_interval(days => ${input.sessionDays})` as never,
     });
@@ -154,6 +158,7 @@ export async function findSession(db: Database, tokenHash: Buffer) {
         isNull(sessions.revokedAt),
         gt(sessions.expiresAt, sql`now()`),
         eq(users.status, "active"),
+        eq(users.signInRound, sessions.signInRound),
       ),
     );
   return session ?? null;
