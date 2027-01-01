@@ -27,7 +27,11 @@ describe("staff server settings", () => {
 
   test.each([
     ["STAFF_ORIGIN", undefined],
+    ["NODE_ENV", undefined],
+    ["NODE_ENV", "prod"],
+    ["STAFF_ORIGIN", ""],
     ["STAFF_ORIGIN", "http://staff.example.com"],
+    ["STAFF_ORIGIN", "https://staff.example.com, https://evil.example"],
     ["STAFF_ORIGIN", "https://staff.example.com/"],
     ["STAFF_ORIGIN", "https://staff.example.com/sign-in"],
     ["TRUSTED_PROXY_COUNT", undefined],

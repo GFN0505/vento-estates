@@ -1,7 +1,7 @@
 import type { SettingsAnswer } from "@vento-estates/contracts";
 import { testPhone } from "@vento-estates/db/testing";
 import { lagosDate, type StaffRole, staffRoles, tidyText } from "@vento-estates/domain";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { addPerson, askForCode, call, newEstate, sent, signIn } from "./helpers.ts";
 import {
   activityBy,
@@ -528,6 +528,24 @@ describe("the default trial length", () => {
       action: "settings.trial_changed",
       details: { days: 45, startsOn: inDays(0) },
     });
+  });
+
+  test("a planned change takes over at midnight in Lagos", async () => {
+    const start = inDays(20);
+    const { latestId } = (await read()).trial;
+    expect((await change({ days: 60, startsOn: start, latestId })).status).toBe(200);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.parse(`${start}T00:00:00+01:00`) - 1);
+      const before = (await read()).trial;
+      vi.setSystemTime(`${start}T00:00:00+01:00`);
+      const after = (await read()).trial;
+      expect(before.upcoming.map(({ startsOn }) => startsOn)).toEqual([start]);
+      expect(before.current.days).not.toBe(60);
+      expect(after).toMatchObject({ current: { days: 60, startsOn: start }, upcoming: [] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("two changes at once, an old view or a past date are refused", async () => {
