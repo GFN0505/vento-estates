@@ -5,6 +5,8 @@ export const paths = {
   estates: "/estates",
   addEstate: "/estates/add",
   estate: (id: string) => `/estates/${id}`,
+  companies: "/companies",
+  addCompany: "/companies/add",
   blockedNumbers: "/blocked-numbers",
   settings: "/settings",
   staff: "/staff",

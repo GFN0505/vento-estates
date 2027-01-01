@@ -8,6 +8,7 @@ import { staffRoleNames } from "../words.ts";
 
 const sections: (NavItem & { needs: StaffPermission })[] = [
   { to: paths.estates, label: "Estates", needs: "accounts.view" },
+  { to: paths.companies, label: "Companies", needs: "accounts.view" },
   { to: paths.blockedNumbers, label: "Blocked numbers", needs: "phones.block" },
   { to: paths.settings, label: "Settings", needs: "accounts.view" },
   { to: paths.staff, label: "Staff", needs: "staff.manage" },

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type {
+  CompanyAccounts,
   EstateAccountAnswer,
   EstateAccounts,
   Me,
@@ -15,6 +16,7 @@ export const keys = {
   me: ["me"],
   estates: ["estates"],
   estate: (id: string) => ["estates", id],
+  companies: ["companies"],
   settings: ["settings"],
   staff: ["staff"],
   activity: ["activity"],
@@ -41,6 +43,12 @@ export const useEstateAccount = (id: string) =>
   useQuery({
     queryKey: keys.estate(id),
     queryFn: async () => (await api.get<EstateAccountAnswer>(estatePath(id))).estate,
+  });
+
+export const useCompanies = () =>
+  useQuery({
+    queryKey: keys.companies,
+    queryFn: async () => (await api.get<CompanyAccounts>("/companies")).companies,
   });
 
 export const useSettings = () =>

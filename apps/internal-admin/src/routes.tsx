@@ -1,7 +1,9 @@
 import { Crashed } from "@vento-estates/ui-web";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-router";
 import { Activity } from "./pages/activity.tsx";
+import { AddCompany } from "./pages/add-company.tsx";
 import { BlockedNumbers } from "./pages/blocked-numbers.tsx";
+import { Companies } from "./pages/companies.tsx";
 import { EstatePage } from "./pages/estate.tsx";
 import { Estates } from "./pages/estates.tsx";
 import { Needs, StaffLayout } from "./pages/layout.tsx";
@@ -34,12 +36,16 @@ export const router = createBrowserRouter([
             children: [
               { path: paths.estates, element: <Estates /> },
               { path: paths.estate(":estateId"), element: <EstatePage /> },
+              { path: paths.companies, element: <Companies /> },
               { path: paths.settings, element: <Settings /> },
             ],
           },
           {
             element: <Needs permission="accounts.edit" />,
-            children: [{ path: paths.addEstate, element: <SetUpEstate /> }],
+            children: [
+              { path: paths.addEstate, element: <SetUpEstate /> },
+              { path: paths.addCompany, element: <AddCompany /> },
+            ],
           },
           {
             element: <Needs permission="phones.block" />,
