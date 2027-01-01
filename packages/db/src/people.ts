@@ -11,26 +11,30 @@ type NewPerson = { fullName: string; phone: string };
 /** Someone new, or someone already saved in this estate. */
 export type PersonInput = NewPerson | { personId: string };
 
+/**
+ * One at a time for each phone number, in every estate and company, until the transaction ends. An
+ * insert waits for another one of the same number only if the number is new. Without this lock, two
+ * people adding a number at the same moment could tell whether we knew it. So take it before
+ * anything that adds or changes a number, known or not. It comes after the homes.
+ */
+export const lockNumber = (tx: Transaction, phone: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('number:' || ${phone}::text, 0))`);
+
 /** Finds or creates the sign-in identity. Never tell an estate which of the two happened. */
 export async function userIdForPhone(tx: Transaction, phone: string): Promise<string> {
+  await lockNumber(tx, phone);
   await tx.execute(sql`insert into users (phone) values (${phone}) on conflict (phone) do nothing`);
   const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.phone, phone));
   if (!user) throw new Error("User was not created");
   return user.id;
 }
 
-/** Returns null if that phone number is already in this estate. */
+/**
+ * Returns null if that phone number is already in this estate. Only its first statement can wait,
+ * because that locks the number.
+ */
 export async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
-  return insertUserAsPerson(tx, estateId, await userIdForPhone(tx, person.phone), person);
-}
-
-/** The second half of `insertPerson`, for a caller that limits each wait. */
-export async function insertUserAsPerson(
-  tx: Transaction,
-  estateId: string,
-  userId: string,
-  person: NewPerson,
-) {
+  const userId = await userIdForPhone(tx, person.phone);
   const [row] = await tx
     .insert(estatePeople)
     .values({ estateId, userId, fullName: person.fullName, phone: person.phone })

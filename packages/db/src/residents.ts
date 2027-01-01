@@ -6,7 +6,7 @@ import type { Database } from "./client.ts";
 import { inLabelOrder } from "./homes.ts";
 import { shareLockBudget, type Wait } from "./lock-time.ts";
 import { kindOrder, lastDayOf } from "./occupancies.ts";
-import { insertUserAsPerson, sameName, userIdForPhone } from "./people.ts";
+import { insertPerson, sameName } from "./people.ts";
 import { Refused } from "./refused.ts";
 import { signInTries } from "./schema.ts";
 
@@ -168,8 +168,11 @@ async function readHousemates({ tx, estateId, homeId, link }: HomeAccess) {
     .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]);
 }
 
-/** How long the list waits for one estate whose company is being changed, in milliseconds. */
-const listPatience = 500;
+/**
+ * How long the list waits for estates whose company is being changed, in milliseconds: for each, and
+ * for all of them together. After that, each has only long enough to open if it isn't busy.
+ */
+const listPatience = { each: 500, together: 1_000, least: 50 };
 
 /**
  * Opens each estate by itself, so no query ever reads two estates' records together. An estate
@@ -186,6 +189,7 @@ export async function listMyHomes(db: Database, userId: string) {
   });
   const homes = [];
   let incomplete = false;
+  const started = performance.now();
   for (const estateId of estateIds) {
     const work = async ({ tx, personId }: EstateAccess) => {
       const { rows } = await tx.execute<{
@@ -206,7 +210,9 @@ export async function listMyHomes(db: Database, userId: string) {
     };
     try {
       const claim = { userId, estateId };
-      homes.push(...(await withEstate(db, claim, work, { patience: listPatience })));
+      const left = Math.round(listPatience.together - (performance.now() - started));
+      const patience = Math.max(listPatience.least, Math.min(listPatience.each, left));
+      homes.push(...(await withEstate(db, claim, work, { patience })));
     } catch (error) {
       if (error instanceof Refused && error.code === "busy") incomplete = true;
       // Otherwise they lost their last link there since we looked.
@@ -278,8 +284,7 @@ async function addNow(before: HomeAccess, { fullName, phone }: NewMember, wait: 
 
   // Does nothing for a number the estate has, which keeps the estate's own name. Which of the two
   // happened must not change anything below.
-  const userId = await wait(() => userIdForPhone(tx, phone));
-  await wait(() => insertUserAsPerson(tx, estateId, userId, { fullName, phone }));
+  await wait(() => insertPerson(tx, estateId, { fullName, phone }));
   const { rows } = await tx.execute<{ id: string; isHere: boolean }>(sql`
     select p.id, exists (
       select 1 from occupancies o

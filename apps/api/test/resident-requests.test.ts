@@ -304,6 +304,30 @@ test("an estate that is busy is left out of the list, which says so", async () =
   });
 });
 
+test("many busy estates together hold the list up for about a second, and the rest are in it", async () => {
+  const { contact, tenant } = await withTenant();
+  const busy = [];
+  for (let n = 0; n < 6; n++) {
+    const { contact, manager } = await withTenant();
+    await moveIn(manager, await newHome(manager), { kind: "tenant" }, tenant.person);
+    busy.push(contact.estateId);
+  }
+  expect(await myHomes(tenant)).toHaveLength(7);
+  await database.query("begin");
+  try {
+    for (const estateId of busy) await database.query("select take_estate($1)", [estateId]);
+    const started = performance.now();
+    const { status, body } = await call("GET", "/me/homes", { token: tenant.token });
+    // Half a second for each would be three.
+    expect(performance.now() - started).toBeLessThan(2_200);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ incomplete: true, homes: [{ estateId: contact.estateId }] });
+    expect(body.homes).toHaveLength(1);
+  } finally {
+    await database.query("rollback");
+  }
+});
+
 test("an estate whose last link ends while the list is being read is left out", async () => {
   const one = await withTenant();
   const two = await withTenant();
