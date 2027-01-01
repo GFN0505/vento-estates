@@ -27,9 +27,10 @@ You need Docker, pnpm 12 and Node 24 or newer. Production targets Node 26.
 3. Run `pnpm db:up`, then `pnpm db:migrate`.
 4. Create an estate: `pnpm estate:create --name "Palm Court" --state Lagos --type association --contact "Ada Obi" --phone 08031234567`
 5. Run `pnpm dev:api`. Sign-in codes are printed in the terminal.
+6. In a second terminal, run `pnpm dev:estate-admin` and open http://localhost:5173. If that port is taken, run `SITE_PORT=5174 pnpm dev:estate-admin` and open http://localhost:5174.
 
-`pnpm check` runs the linter, type checks and all tests.
+`pnpm check` runs the linter, type checks and tests. `pnpm e2e` tests the site in a real browser. Before its first run, install the browser with `pnpm --filter @vento-estates/e2e exec playwright install chromium`.
 
 ## Progress
 
-Stage 1a is built: sign-in, estates, roles, isolation and the audit log, through the API only. The admin screens come in stage 1b. No SMS provider is connected yet, so the API refuses to start in production.
+Stage 1a is built: sign-in, estates, roles, isolation and the audit log. So is the first part of 1b: homes, the people in them, and the estate admin site. Our own internal admin and management companies come next. No SMS provider is connected yet, so the API refuses to start in production.
