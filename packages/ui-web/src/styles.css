@@ -94,6 +94,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 ul,
 fieldset {
@@ -283,7 +284,12 @@ a {
   min-width: 0;
 }
 
+/* A long name stops after two lines. */
 .shell-context {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--on-navy-quiet);
   font-size: var(--text-small);
   line-height: 1.3;
@@ -724,11 +730,16 @@ a.row:focus-visible {
   gap: var(--space-1) var(--space-3);
 }
 
+.row-actions:empty {
+  display: none;
+}
+
 .badge {
   display: inline-block;
   padding: 0 var(--space-2);
   border: 1px solid var(--inactive-line);
-  border-radius: 99px;
+  /* Fully round on one line, and still soft when a long name wraps. */
+  border-radius: 0.75rem;
   background: var(--inactive-tint);
   color: var(--inactive);
   font-size: var(--text-small);
@@ -850,11 +861,20 @@ a.row:focus-visible {
   gap: var(--space-4);
 }
 
+.dialog h3 {
+  font-size: 1rem;
+}
+
+.dialog section {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .dialog::backdrop {
   background: rgb(10 12 30 / 45%);
 }
 
-/* A phone number to check digit by digit. */
+/* A phone number or company code to check character by character. */
 .big-number {
   font-size: 1.75rem;
   font-weight: 700;

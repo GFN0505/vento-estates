@@ -1,4 +1,4 @@
-import { normalisePhone, tidyText } from "@vento-living/domain";
+import { normaliseCompanyCode, normalisePhone, tidyText } from "@vento-living/domain";
 import { z } from "zod";
 
 // The parts that requests are made of.
@@ -13,6 +13,17 @@ export const phone = z
     const normalised = normalisePhone(value);
     if (normalised) return normalised;
     context.addIssue({ code: "custom", message: "Enter a valid phone number." });
+    return z.NEVER;
+  });
+
+/** Capitals, spaces and hyphens don't matter. */
+export const companyCode = z
+  .string()
+  .max(30)
+  .transform((value, context) => {
+    const normalised = normaliseCompanyCode(value);
+    if (normalised) return normalised;
+    context.addIssue({ code: "custom", message: "Enter the 8-character code, like ABCD-2345." });
     return z.NEVER;
   });
 

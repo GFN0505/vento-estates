@@ -28,14 +28,14 @@ describe("the staff server's database role", () => {
     "platform_staff",
   ];
 
-  test("can read estates and our own tables, and not one column of anything else", async () => {
+  test("can read estates, company names and our own tables, and not one column of anything else", async () => {
     const { rows } = await owner.query<{ name: string }>(`
       select c.relname as name from pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
         and (has_table_privilege('vento_platform', c.oid, 'select')
              or has_any_column_privilege('vento_platform', c.oid, 'select'))
       order by 1`);
-    expect(rows.map(({ name }) => name)).toEqual(["estates", ...ownTables]);
+    expect(rows.map(({ name }) => name)).toEqual(["estates", "management_companies", ...ownTables]);
   });
 
   test("can change nothing of an estate's but its trial end, its switch and its history", async () => {
@@ -70,6 +70,9 @@ describe("the staff server's database role", () => {
     "estate_people",
     "estate_roles",
     "audit_log",
+    "company_members",
+    "company_estate_access",
+    "management_appointments",
     "users",
     "sessions",
     "login_codes",

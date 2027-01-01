@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import {
   type ActivityPage,
+  addCompanyBody,
   blockPhoneBody,
+  type CompanyAccountAnswer,
+  type CompanyAccounts,
   changeStaffRoleBody,
   changeTrialBody,
   changeTrialLengthBody,
@@ -41,6 +44,7 @@ import {
   hasStaffSession,
   inviteStaff,
   listAccounts,
+  listCompanies,
   listStaff,
   passkeyLimits,
   Refused,
@@ -49,6 +53,7 @@ import {
   renewStaffLink,
   saveChallenge,
   savePasskey,
+  setUpCompany,
   setUpEstate,
   startStaffSession,
   switchEstateElectricity,
@@ -63,7 +68,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { RequestIdVariables } from "hono/request-id";
 import { Refusal, readBody, readId, signedOut, sizeLimit, startApp } from "./http.ts";
 import { passkeysFor } from "./passkeys.ts";
-import { hashToken, keyedHasher, newSessionToken } from "./secrets.ts";
+import { hashToken, keyedHasher, newCompanyCode, newSessionToken } from "./secrets.ts";
 import { newStaffLink } from "./staff-link.ts";
 
 const cookieName = "vento_staff";
@@ -243,6 +248,26 @@ export function createStaffApp({ db, origin, clientAddress }: StaffAppOptions) {
       throw new Refusal(409, "name_differs", message);
     }
     return c.body(null, 204);
+  });
+
+  // Companies -----------------------------------------------------------------
+
+  app.get("/companies", async (c) =>
+    c.json({
+      companies: await withStaff(db, c.var.tokenHash, "accounts.view", listCompanies),
+    } satisfies CompanyAccounts),
+  );
+
+  app.post("/companies", async (c) => {
+    const body = await readBody(c, addCompanyBody);
+    const company = await withStaff(
+      db,
+      c.var.tokenHash,
+      "accounts.edit",
+      (access) => setUpCompany(access, { ...body, code: newCompanyCode() }),
+      { companyId: body.id },
+    );
+    return c.json({ company } satisfies CompanyAccountAnswer, 201);
   });
 
   // Phone numbers -------------------------------------------------------------

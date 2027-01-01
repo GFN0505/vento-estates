@@ -1,6 +1,6 @@
 import type { HistoryEntry, HomePerson } from "@vento-living/contracts";
 import type { EstateRole } from "@vento-living/domain";
-import { count, lower, showDay, trialReasonNames } from "@vento-living/ui-web";
+import { count, listNames, lower, showDay, trialReasonNames } from "@vento-living/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
   principal: "Estate owner contact",
@@ -29,13 +29,25 @@ export function describeLink(
   return main ? `Household of ${main.fullName}` : "Household member";
 }
 
+/** Up to three names, or how many there are: "40 estates". */
+export const nameOrCount = (names: string[], many: string) =>
+  names.length > 3 ? `${names.length.toLocaleString("en-NG")} ${many}` : listNames(names);
+
 const householdOf = (size: number) => count(size, "household member", "household members");
 const withHousehold = (size: number | undefined) => (size ? `, with ${householdOf(size)}` : "");
 
 /** One plain sentence for each entry. Who did it is shown beside it. */
-export function describeEntry({ action, personName, homeLabel, details }: HistoryEntry): string {
+export function describeEntry({
+  action,
+  personName,
+  homeLabel,
+  companyName,
+  previousCompanyName,
+  details,
+}: HistoryEntry): string {
   const person = personName ?? "someone";
   const home = homeLabel ?? "a home";
+  const company = companyName ?? "a management company";
   const role = details.role ? lower(roleNames[details.role]) : "a role";
   switch (action) {
     case "estate.created":
@@ -70,6 +82,16 @@ export function describeEntry({ action, personName, homeLabel, details }: Histor
         : `Changed ${person} to living away from ${home}${
             details.household ? `. Ended access for ${householdOf(details.household)}` : ""
           }`;
+    case "company.appointed":
+      return `Appointed ${company} to manage the estate`;
+    case "company.replaced":
+      return `Replaced ${previousCompanyName ?? "the management company"} with ${company}`;
+    case "company.ended":
+      return `Ended the appointment of ${company}`;
+    case "company_access.given":
+      return `Chose ${person} as a manager for ${company}`;
+    case "company_access.ended":
+      return `Ended ${person}'s access as a manager for ${company}`;
     case "trial.changed":
       return `Changed the trial's last day${details.from ? ` from ${showDay(details.from)}` : ""}${
         details.to ? ` to ${showDay(details.to)}` : ""

@@ -6,13 +6,35 @@ export {
   correctionLimits,
   getAccount,
   listAccounts,
+  listCompanies,
+  setUpCompany,
   setUpEstate,
   switchEstateElectricity,
   unblockPhone,
 } from "./accounts.ts";
 export { readActivity } from "./activity.ts";
+export {
+  appointCompany,
+  checkCompany,
+  companyCodeLimits,
+  endAppointment,
+  getCurrentCompany,
+  reviewAccess,
+} from "./appointments.ts";
 export { readAudit } from "./audit.ts";
 export { assertSafeRole, connect, type Database } from "./client.ts";
+export {
+  addCompanyPerson,
+  type CompanyAccess,
+  endCompanyAccess,
+  giveCompanyAccess,
+  listCompanyEstates,
+  listCompanyPeople,
+  listMyCompanies,
+  NoCompanyAccess,
+  removeCompanyPerson,
+  withCompany,
+} from "./companies.ts";
 export { getEstate, renameEstate } from "./estates.ts";
 export { addHomes, archiveHome, getHome, listHomes, renameHome } from "./homes.ts";
 export { addOccupancy, cancelEnd, changeLivesHere, endOccupancy } from "./occupancies.ts";

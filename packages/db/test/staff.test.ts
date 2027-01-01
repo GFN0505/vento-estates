@@ -21,8 +21,8 @@ import { setStaffScope } from "../src/staff-access.ts";
 import { createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
-const app = connect(urls.app);
-const platform = connect(urls.platform);
+const app = connect(urls.app, { max: 4 });
+const platform = connect(urls.platform, { max: 2 });
 const owner = new pg.Client({ connectionString: urls.owner });
 // `owner` watches who is waiting, so a change that waits needs its own connection.
 const owner2 = new pg.Client({ connectionString: urls.owner });

@@ -40,6 +40,16 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 
 Stop the API, migrate, then start the new version. The old version can't save sessions after this migration. Codes already sent stop working, and people ask for a new one. Anyone signed in stays signed in.
 
+## Applying migration `0006`
+
+Migrate first, then start the new version. The old version keeps working after the migration, but the new one fails without it.
+
+The migration briefly needs `estates`, `estate_roles`, `homes`, `occupancies`, `estate_people` and `audit_log` to itself. It gives up after five seconds if one is busy, with nothing changed. Run it again at a quieter time. Once it has them, requests wait until it ends, which takes longer as `audit_log` grows, because it checks every entry.
+
+## Applying migration `0007`
+
+It changes only how the rules about who can see what are written, so that requests are quick. Apply it before the version that came with it, which needs it. The older version works with it too. It gives up after five seconds like `0006`. Run it again at a quieter time.
+
 ## If `AUTH_SECRET` leaks
 
 Replace it and restart the API. Codes already sent stop working, and people ask for a new one. Sessions don't depend on it. End them separately if they may be at risk.

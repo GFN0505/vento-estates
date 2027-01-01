@@ -13,6 +13,8 @@ export type Permission =
   | "homes.phones"
   | "people.view"
   | "people.edit"
+  /** Appoint, replace or end the management company, and review who has access. */
+  | "company.manage"
   | "audit.view";
 
 const grants: Record<EstateRole, readonly Permission[]> = {
@@ -23,6 +25,7 @@ const grants: Record<EstateRole, readonly Permission[]> = {
     "homes.phones",
     "people.view",
     "people.edit",
+    "company.manage",
     "audit.view",
   ],
   manager: [

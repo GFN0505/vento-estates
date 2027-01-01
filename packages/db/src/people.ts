@@ -1,17 +1,17 @@
 import { type EstateRole, tidyText } from "@vento-living/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import type { EstateAccess } from "./access.ts";
+import { companyManagersNow, type EstateAccess } from "./access.ts";
 import { type Actor, actorOf, recordAudit } from "./audit.ts";
 import type { Transaction } from "./client.ts";
 import { Refused } from "./refused.ts";
-import { estatePeople, estateRoles, users } from "./schema.ts";
+import { companyEstateAccess, estatePeople, estateRoles, users } from "./schema.ts";
 
 type NewPerson = { fullName: string; phone: string };
 /** Someone new, or someone already saved in this estate. */
 export type PersonInput = NewPerson | { personId: string };
 
 /** Finds or creates the sign-in identity. Never tell an estate which of the two happened. */
-async function userIdForPhone(tx: Transaction, phone: string): Promise<string> {
+export async function userIdForPhone(tx: Transaction, phone: string): Promise<string> {
   await tx.execute(sql`insert into users (phone) values (${phone}) on conflict (phone) do nothing`);
   const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.phone, phone));
   if (!user) throw new Error("User was not created");
@@ -19,7 +19,7 @@ async function userIdForPhone(tx: Transaction, phone: string): Promise<string> {
 }
 
 /** Returns null if that phone number is already in this estate. */
-async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
+export async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
   const userId = await userIdForPhone(tx, person.phone);
   const [row] = await tx
     .insert(estatePeople)
@@ -62,6 +62,11 @@ export async function findPerson({ tx, estateId }: EstateAccess, person: PersonI
     .where(and(eq(estatePeople.estateId, estateId), match));
   return found ?? null;
 }
+
+/** The id settles equal names, so the order never changes between two answers. */
+const nameOrder = new Intl.Collator("en");
+const byName = (a: { fullName: string; id: string }, b: { fullName: string; id: string }) =>
+  nameOrder.compare(a.fullName, b.fullName) || (a.id < b.id ? -1 : 1);
 
 const sameName = (a: string, b: string) => {
   const plain = (name: string) => tidyText(name).toLowerCase();
@@ -110,9 +115,13 @@ export async function renamePerson(
   return renamed;
 }
 
-/** People who hold a role now. Residents are reached through their homes. */
+/**
+ * People who hold a role now or come from the company. Residents are reached through their homes.
+ * Two queries that each start from a short list. One query over everyone in the estate took
+ * seconds in a big one.
+ */
 export async function listPeople({ tx, estateId }: EstateAccess) {
-  const rows = await tx
+  const fromRoles = await tx
     .select({
       id: estatePeople.id,
       fullName: estatePeople.fullName,
@@ -130,17 +139,34 @@ export async function listPeople({ tx, estateId }: EstateAccess) {
       ),
     )
     .where(eq(estatePeople.estateId, estateId))
-    .orderBy(asc(estatePeople.fullName), asc(estatePeople.id), asc(estateRoles.id));
-  type Person = Pick<(typeof rows)[number], "id" | "fullName" | "phone"> & {
+    .orderBy(asc(estateRoles.id));
+  const { rows: fromCompany } = await tx.execute<{
+    id: string;
+    fullName: string;
+    phone: string;
+    companyName: string;
+  }>(sql`
+    select p.id, p.full_name as "fullName", p.phone, c.name as "companyName"
+    from ${companyManagersNow(estateId)}
+    join estate_people p on p.estate_id = x.estate_id and p.id = x.person_id
+    join management_companies c on c.id = x.company_id`);
+
+  type Person = {
+    id: string;
+    fullName: string;
+    phone: string;
     roles: { id: string; role: EstateRole }[];
+    company: { name: string } | null;
   };
   const people = new Map<string, Person>();
-  for (const { id, fullName, phone, roleId, role } of rows) {
-    const person = people.get(id) ?? { id, fullName, phone, roles: [] };
-    person.roles.push({ id: roleId, role });
+  const find = ({ id, fullName, phone }: Omit<Person, "roles" | "company">) => {
+    const person = people.get(id) ?? { id, fullName, phone, roles: [], company: null };
     people.set(id, person);
-  }
-  return [...people.values()];
+    return person;
+  };
+  for (const row of fromRoles) find(row).roles.push({ id: row.roleId, role: row.role });
+  for (const row of fromCompany) find(row).company = { name: row.companyName };
+  return [...people.values()].sort(byName);
 }
 
 export async function giveRole(access: EstateAccess, person: PersonInput, role: EstateRole) {
@@ -182,7 +208,7 @@ export async function endRole(access: EstateAccess, roleId: string): Promise<voi
 
 /**
  * Includes roles that have ended. Locks the person first, so nobody can be given a role between
- * this check and the change it allows. Giving a role waits for the same row.
+ * this check and the change it allows. Giving a role, or company access, waits for the same row.
  */
 export async function rolesEverHeld({ tx, estateId }: EstateAccess, personId: string) {
   await tx
@@ -194,7 +220,13 @@ export async function rolesEverHeld({ tx, estateId }: EstateAccess, personId: st
     .selectDistinct({ role: estateRoles.role })
     .from(estateRoles)
     .where(and(eq(estateRoles.estateId, estateId), eq(estateRoles.personId, personId)));
-  return rows.map(({ role }) => role);
+  const roles = rows.map(({ role }) => role);
+  // Anyone a company ever chose for this estate has been its manager.
+  const fromCompany = await tx.$count(
+    companyEstateAccess,
+    and(eq(companyEstateAccess.estateId, estateId), eq(companyEstateAccess.personId, personId)),
+  );
+  return fromCompany > 0 ? [...roles, "manager" as const] : roles;
 }
 
 export async function currentRolesOf({ tx, estateId }: EstateAccess, personId: string) {

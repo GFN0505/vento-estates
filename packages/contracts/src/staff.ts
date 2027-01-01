@@ -77,6 +77,13 @@ export const correctContactNameBody = z
     message: "The new name is the same as the old one.",
   });
 
+export const addCompanyBody = z.strictObject({
+  id: idParam,
+  name,
+  /** The first company admin. Staff can't add another later. */
+  admin: z.strictObject({ fullName: name, phone }),
+});
+
 export const blockPhoneBody = z.strictObject({
   phone,
   reason: z.enum(blockReasons, "Choose a reason."),
@@ -108,6 +115,7 @@ export type SetUpEstateBody = z.input<typeof setUpEstateBody>;
 export type ChangeTrialBody = z.input<typeof changeTrialBody>;
 export type SwitchElectricityBody = z.input<typeof switchElectricityBody>;
 export type CorrectContactNameBody = z.input<typeof correctContactNameBody>;
+export type AddCompanyBody = z.input<typeof addCompanyBody>;
 export type BlockPhoneBody = z.input<typeof blockPhoneBody>;
 export type UnblockPhoneBody = z.input<typeof unblockPhoneBody>;
 export type ChangeTrialLengthBody = z.input<typeof changeTrialLengthBody>;

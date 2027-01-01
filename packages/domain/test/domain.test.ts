@@ -60,6 +60,10 @@ describe("permissions", () => {
     expect(having("people.edit")).toEqual(["principal", "manager"]);
   });
 
+  test("only the owner contact appoints a company and reviews access", () => {
+    expect(estateRoles.filter((role) => can([role], "company.manage"))).toEqual(["principal"]);
+  });
+
   test("the only role someone can give themselves is manager, as the owner contact", () => {
     const pairs = estateRoles.flatMap((by) =>
       estateRoles.filter((role) => canGiveSelf([by], role)).map((role) => `${by} ${role}`),

@@ -1,9 +1,10 @@
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { lagosDate } from "@vento-living/domain";
 import {
   codeFor,
   expect,
   expectNoSidewaysScroll,
+  loseAnswer,
   open,
   signIn,
   test,
@@ -17,11 +18,6 @@ import {
   signInWithPasskey,
 } from "../staff-helpers.ts";
 
-/** The server does the work, but its answer never arrives. */
-const loseAnswer = async (route: Route) => {
-  await route.fetch();
-  await route.abort();
-};
 const showLocal = (phone: string) => phone.replace(/^\+234(\d{3})(\d{3})(\d{4})$/, "0$1 $2 $3");
 
 const daysAhead = (days: number) => lagosDate(new Date(Date.now() + days * 86_400_000));
@@ -166,17 +162,24 @@ test("support can look but not change, on the site and on the server", async ({
 }) => {
   await signInAsStaff(page, platform, "support");
   const sections = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
-  await expect(sections).toHaveText(["Estates", "Settings"]);
+  await expect(sections).toHaveText(["Estates", "Companies", "Settings"]);
   await expect(page.getByRole("link", { name: "Set up estate" })).toHaveCount(0);
   for (const [path, heading] of [
     [`/estates/${estate.id}`, "Trial"],
+    ["/companies", "Companies"],
     ["/settings", "Trial length"],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
   }
-  for (const path of ["/estates/add", "/blocked-numbers", "/staff", "/activity"]) {
+  for (const path of [
+    "/estates/add",
+    "/companies/add",
+    "/blocked-numbers",
+    "/staff",
+    "/activity",
+  ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("You can't open this");
     await expect(page.getByRole("link", { name: "Go to estates" })).toBeVisible();
@@ -435,6 +438,8 @@ test("no screen scrolls sideways at 360px, even with long names", async ({
     ["/estates", "Estates"],
     ["/estates/add", "Set up estate"],
     [`/estates/${estate.id}`, "Palm Court"],
+    ["/companies", "Companies"],
+    ["/companies/add", "Add company"],
     ["/blocked-numbers", "Blocked numbers"],
     ["/settings", "Settings"],
     ["/staff", "Platform staff"],

@@ -1,6 +1,8 @@
 type Refusals = {
   /** Someone changed it first, or it has already ended. */
   changed: undefined;
+  /** Waited too long for other changes. */
+  busy: undefined;
   not_found: undefined;
   duplicate_homes: { repeated: string[]; existing: string[] };
   home_occupied: undefined;
@@ -13,9 +15,12 @@ type Refusals = {
   move_out_pending: undefined;
   only_owners_live_elsewhere: undefined;
   already_has_role: undefined;
+  already_appointed: undefined;
+  already_in_company: undefined;
+  already_has_access: undefined;
+  not_yourself: undefined;
   // For our own staff.
   already_set_up: undefined;
-  not_yourself: undefined;
   link_not_valid: undefined;
   wrong_passkey: undefined;
 };
@@ -51,6 +56,15 @@ const byConstraint = {
   platform_staff_removed: "changed",
   platform_staff_not_self: "not_yourself",
   platform_settings_not_past: "date_passed",
+  management_companies_already_set_up: "already_set_up",
+  management_appointments_one_current: "changed",
+  management_appointments_ended: "changed",
+  company_members_one_current: "already_in_company",
+  company_members_ended: "changed",
+  company_members_not_self: "not_yourself",
+  company_estate_access_one_current: "already_has_access",
+  company_estate_access_ended: "changed",
+  company_estate_access_is_current: "not_found",
 } as const satisfies Record<string, RefusedCode>;
 
 export function constraintOf(error: unknown): string | undefined {
@@ -59,10 +73,11 @@ export function constraintOf(error: unknown): string | undefined {
 
 /** Turns a broken database rule into the matching refusal, and leaves other errors alone. */
 export function asRefused(error: unknown): unknown {
+  const code = (error as { cause?: { code?: string } }).cause?.code;
   // Two changes waiting for each other, such as swapping two names. PostgreSQL stops one.
-  if ((error as { cause?: { code?: string } }).cause?.code === "40P01") {
-    return new Refused("changed");
-  }
+  if (code === "40P01") return new Refused("changed");
+  // Waited longer than `lock_timeout`, for a row or for a whole estate or company.
+  if (code === "55P03") return new Refused("busy");
   const constraint = constraintOf(error) ?? "";
   return constraint in byConstraint
     ? new Refused(byConstraint[constraint as keyof typeof byConstraint])

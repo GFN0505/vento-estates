@@ -1,5 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Home, HomeAnswer, HomeList, OpenEstate, RoleHolders } from "@vento-living/contracts";
+import type {
+  AccessReview,
+  CompanyAnswer,
+  Home,
+  HomeAnswer,
+  HomeList,
+  OpenEstate,
+  RoleHolders,
+} from "@vento-living/contracts";
 import { api, useChange as useSharedChange } from "@vento-living/ui-web";
 import { useOutletContext } from "react-router";
 import { pathsOf } from "./paths.ts";
@@ -29,12 +37,35 @@ export function useHome(homeId: string) {
   });
 }
 
+export const peopleKey = (estateId: string) => [estateId, "people"];
+
 export function usePeople(enabled = true) {
   const { id } = useEstate();
   return useQuery({
-    queryKey: [id, "people"],
+    queryKey: peopleKey(id),
     queryFn: async () => (await api.get<RoleHolders>("/estate/people", id)).people,
     enabled,
+  });
+}
+
+export const companyKey = (estateId: string) => [estateId, "company"];
+
+/** The management company here now, or null. Only for the contact. */
+export function useAppointedCompany(enabled = true) {
+  const { id } = useEstate();
+  return useQuery({
+    queryKey: companyKey(id),
+    queryFn: async () => (await api.get<CompanyAnswer>("/estate/company", id)).current,
+    enabled,
+  });
+}
+
+/** Only for the contact. */
+export function useAccessReview() {
+  const { id } = useEstate();
+  return useQuery({
+    queryKey: [id, "access-review"],
+    queryFn: () => api.get<AccessReview>("/estate/access-review", id),
   });
 }
 

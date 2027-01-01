@@ -1,4 +1,4 @@
-export { ApiFailure, api, messageOf, type Problem, problemOf } from "./api.ts";
+export { ApiFailure, api, messageOf, type Place, type Problem, problemOf } from "./api.ts";
 export { AppShell, type NavItem, PageHeader } from "./app-shell.tsx";
 export { Button, ButtonLink } from "./button.tsx";
 export { useChange } from "./change.ts";

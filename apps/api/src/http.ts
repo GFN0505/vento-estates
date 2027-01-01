@@ -1,5 +1,6 @@
 import { type ApiError, type ErrorCode, idParam } from "@vento-living/contracts";
 import {
+  NoCompanyAccess,
   NoEstateAccess,
   Refused,
   type RefusedCode,
@@ -14,7 +15,7 @@ import type { z } from "zod";
 
 // What the estate API and the staff server share.
 
-type Status = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 500;
+type Status = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 500 | 503;
 /** Says no with a code for the site and a message for the person. */
 export class Refusal extends Error {
   status: Status;
@@ -29,6 +30,7 @@ export class Refusal extends Error {
 /** What to say when a rule in the database package says no. */
 const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   changed: [409, "Someone else changed this first. Here is the latest."],
+  busy: [503, "This is busy with other changes. Nothing was changed. Try again."],
   not_found: [404, "We couldn't find that."],
   duplicate_homes: [409, "Some of these homes are repeated or already here."],
   home_occupied: [409, "People still have this home. Move them out first."],
@@ -41,7 +43,10 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   move_out_pending: [409, "Cancel their move-out first."],
   only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
   already_has_role: [409, "This person already has that role."],
-  already_set_up: [409, "This estate is already set up, with different details."],
+  already_appointed: [409, "This company already manages this estate."],
+  already_in_company: [409, "Someone in this company already uses this phone number."],
+  already_has_access: [409, "This person can already open that estate."],
+  already_set_up: [409, "This is already set up, with different details."],
   not_yourself: [403, "You can't change your own access. Ask another admin."],
   link_not_valid: [410, "This link no longer works. Ask an admin for a new one."],
   wrong_passkey: [401, "That passkey didn't work. Please try again."],
@@ -50,6 +55,14 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
 export const notFound = () => new Refusal(404, "not_found", "We couldn't find that.");
 const noEstateAccess = () =>
   new Refusal(404, "no_estate_access", "You don't have access to this estate.");
+/** The same for a company that doesn't exist, so nobody learns which ids are real. */
+const noCompanyAccess = () =>
+  new Refusal(404, "no_company_access", "You don't have access to this company.");
+/** The same for a wrong code and for a code that isn't for the company shown. */
+export const companyNotFound = () =>
+  new Refusal(404, "company_not_found", "No company has that code. Check it with the company.");
+export const tooManyWrongCodes = () =>
+  new Refusal(429, "too_many_tries", "Too many wrong codes. Please wait an hour.");
 export const notAllowed = () =>
   new Refusal(403, "not_allowed", "You don't have permission to do that.");
 
@@ -82,6 +95,7 @@ export const signedOut = () => new Refusal(401, "signed_out", "Please sign in.")
 /** Errors from the database package that stand for one of our answers. */
 function asRefusal(error: Error): Error {
   if (error instanceof NoEstateAccess) return noEstateAccess();
+  if (error instanceof NoCompanyAccess) return noCompanyAccess();
   if (error instanceof StaffSignedOut) return signedOut();
   if (error instanceof StaffNotAllowed) return notAllowed();
   return error;

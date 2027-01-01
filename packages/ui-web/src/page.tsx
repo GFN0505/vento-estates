@@ -73,8 +73,15 @@ export function Loaded<T>({
   );
 }
 
-export function FormProblem({ error }: { error: unknown }) {
-  const message = messageOf(error);
+/** What went wrong. `message` replaces the usual words where this screen can say it better. */
+export function FormProblem({
+  error,
+  message: better,
+}: {
+  error: unknown;
+  message?: string | undefined;
+}) {
+  const message = messageOf(error) && (better ?? messageOf(error));
   return message ? <Notice tone="danger">{message}</Notice> : null;
 }
 

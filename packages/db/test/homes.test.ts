@@ -18,8 +18,8 @@ import {
 import { createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
-const app = connect(urls.app);
-const platform = connect(urls.platform);
+const app = connect(urls.app, { max: 4 });
+const platform = connect(urls.platform, { max: 2 });
 const watcher = new pg.Client({ connectionString: urls.owner });
 await watcher.connect();
 const open: pg.Client[] = [];
@@ -353,8 +353,9 @@ test("swapping two home names at once is refused, not an error", async () => {
       return renameHome(access, id, { version: 2, label });
     }).catch((error) => error.code);
   const outcomes = await Promise.all([rename(homeId, "House 2"), rename(second, "House 1")]);
-  // PostgreSQL stops one. The other then finds the name still taken.
-  expect(outcomes.sort()).toEqual(["changed", "duplicate_homes"]);
+  // At least one gives up waiting. The other then finds the name still taken, or gives up too.
+  expect(outcomes).toContain("busy");
+  for (const outcome of outcomes) expect(["busy", "duplicate_homes"]).toContain(outcome);
 });
 
 test("changing where an owner lives leaves no gap between the two links", async () => {

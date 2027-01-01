@@ -17,9 +17,9 @@ export const staffRoleNames: Record<StaffRole, string> = {
 };
 export const staffRoleHints: Record<StaffRole, string> = {
   admin: "Can do everything here, including settings and staff.",
-  operations: "Sets up estates, changes trials and electricity, and blocks numbers.",
-  support: "Can see estates and settings. Can't change anything.",
-  finance: "Can see estates and settings. Can't change anything.",
+  operations: "Sets up estates and companies, changes trials and electricity, and blocks numbers.",
+  support: "Can see estates, companies and settings. Can't change anything.",
+  finance: "Can see estates, companies and settings. Can't change anything.",
 };
 
 export const staffStatusNames: Record<StaffStatus, string> = {
@@ -60,7 +60,13 @@ function because(reason: ActivityEntry["details"]["reason"]): string {
 }
 
 /** One plain sentence for each entry. Who did it is shown beside it. */
-export function describeActivity({ action, estate, member, details }: ActivityEntry): string {
+export function describeActivity({
+  action,
+  estate,
+  company,
+  member,
+  details,
+}: ActivityEntry): string {
   const where = estate?.name ?? "an estate";
   const person = member?.fullName ?? "a member of staff";
   const role = details.role ? lower(staffRoleNames[details.role]) : "another role";
@@ -78,6 +84,8 @@ export function describeActivity({ action, estate, member, details }: ActivityEn
       return `Corrected the contact's name at ${where}`;
     case "person.rename_refused":
       return `Gave a wrong name for the contact at ${where}. Nothing was changed.`;
+    case "company.created":
+      return `Added the company ${company?.name ?? ""}`.trim();
     case "staff.invited":
       return `Invited ${person}. Role: ${role}`;
     case "staff.invited_by_command":

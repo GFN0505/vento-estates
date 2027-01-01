@@ -10,7 +10,8 @@ import {
   StackedList,
   StackedRow,
 } from "@vento-living/ui-web";
-import { useEstate, useHomes, usePaths, usePeople } from "../estate.ts";
+import { useAppointedCompany, useEstate, useHomes, usePaths, usePeople } from "../estate.ts";
+import { rolesOf } from "../parts.tsx";
 import { roleNames } from "../words.ts";
 
 export function Overview() {
@@ -36,6 +37,8 @@ function EstateOverview() {
   const { name, roles, trialEndsOn } = useEstate();
   const homes = useHomes();
   const people = usePeople();
+  const canAppoint = can(roles, "company.manage");
+  const company = useAppointedCompany(canAppoint);
   const paths = usePaths();
   return (
     <Page title={name} intro={`Your role: ${listNames(roles.map((role) => roleNames[role]))}`}>
@@ -57,27 +60,54 @@ function EstateOverview() {
       </Loaded>
       <Loaded query={people}>
         {(all) => {
-          const managed = all.some((person) => person.roles.some(({ role }) => role === "manager"));
+          const managed = all.some((person) => rolesOf(person).includes("manager"));
           if (!managed && canGiveRole(roles, "manager")) {
-            return (
-              <EmptyState
-                title="This estate has no manager"
-                action={<ButtonLink to={paths.addRole}>Add a manager</ButtonLink>}
-              >
-                A manager looks after the homes and who lives in them. You can give yourself this
-                role.
-              </EmptyState>
-            );
+            // Whether a company is appointed decides what to say. Its own part is loading below.
+            if (company.data === undefined) return null;
+            if (company.data === null) {
+              return (
+                <EmptyState
+                  title="This estate has no manager"
+                  action={<ButtonLink to={paths.addRole}>Add a manager</ButtonLink>}
+                >
+                  A manager looks after the homes and who lives in them. You can give yourself this
+                  role, or appoint a management company below.
+                </EmptyState>
+              );
+            }
           }
+          const hasChosen = all.some((person) => person.company);
           return (
-            <StackedList label="People">
-              <StackedRow to={paths.people} title={count(all.length, "person", "people")}>
-                With a role in this estate
-              </StackedRow>
-            </StackedList>
+            <>
+              {company.data && !hasChosen && (
+                <EmptyState title={`${company.data.name} hasn't chosen anyone yet`}>
+                  Ask the company's admin to choose who opens this estate.
+                  {!managed && " Until then, it has no manager."}
+                </EmptyState>
+              )}
+              <StackedList label="People">
+                <StackedRow to={paths.people} title={count(all.length, "person", "people")}>
+                  Helping to run this estate
+                </StackedRow>
+              </StackedList>
+            </>
           );
         }}
       </Loaded>
+      {canAppoint && (
+        <Loaded query={company}>
+          {(current) => (
+            <StackedList label="Management company and access">
+              <StackedRow to={paths.company} title="Management company">
+                {current ? current.name : "None appointed"}
+              </StackedRow>
+              <StackedRow to={paths.reviewAccess} title="Review access">
+                Check who still has a role here
+              </StackedRow>
+            </StackedList>
+          )}
+        </Loaded>
+      )}
       {trialEndsOn && (
         <StackedList label="Trial">
           <StackedRow title={describeTrialEnd(trialEndsOn)}>

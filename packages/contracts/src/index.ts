@@ -1,6 +1,16 @@
 import { estateRoles } from "@vento-living/domain";
 import { z } from "zod";
-import { date, idParam, name, phone, savedName, tidied, version, visibleText } from "./fields.ts";
+import {
+  companyCode,
+  date,
+  idParam,
+  name,
+  phone,
+  savedName,
+  tidied,
+  version,
+  visibleText,
+} from "./fields.ts";
 
 export { idParam } from "./fields.ts";
 export type * from "./responses.ts";
@@ -57,6 +67,33 @@ export const renamePersonBody = z.strictObject({
   previousName: savedName,
 });
 
+/**
+ * For the owner contact. A code that can't be a code is `invalid_input` and isn't counted. A
+ * wrong one is `company_not_found`. After 10 of those in an hour, the answer is `too_many_tries`.
+ */
+export const checkCompanyBody = z.strictObject({ code: companyCode });
+export const appointCompanyBody = z.strictObject({
+  code: companyCode,
+  /** The company the code was for, from /estate/company/check. */
+  companyId: idParam,
+  /**
+   * `current.id` from GET /estate/company, or null when it showed no company. If it has changed
+   * since, the answer is `changed`.
+   */
+  currentId: idParam.nullable(),
+});
+export const endCompanyBody = z.strictObject({ currentId: idParam });
+
+/** For a company admin. */
+export const addCompanyPersonBody = z.strictObject({
+  fullName: name,
+  phone,
+  /** Admins add and remove people, and choose their estates. They open none until chosen. */
+  isAdmin: z.boolean(),
+});
+/** `estateId` is the `id` of an estate from GET /companies/:id/estates. */
+export const giveCompanyAccessBody = z.strictObject({ estateId: idParam });
+
 // What each body looks like before checking, for the code that sends it.
 export type RequestCodeBody = z.input<typeof requestCodeBody>;
 export type VerifyCodeBody = z.input<typeof verifyCodeBody>;
@@ -70,3 +107,8 @@ export type CancelEndBody = z.input<typeof cancelEndBody>;
 export type LivesHereBody = z.input<typeof livesHereBody>;
 export type AddRoleBody = z.input<typeof addRoleBody>;
 export type RenamePersonBody = z.input<typeof renamePersonBody>;
+export type CheckCompanyBody = z.input<typeof checkCompanyBody>;
+export type AppointCompanyBody = z.input<typeof appointCompanyBody>;
+export type EndCompanyBody = z.input<typeof endCompanyBody>;
+export type AddCompanyPersonBody = z.input<typeof addCompanyPersonBody>;
+export type GiveCompanyAccessBody = z.input<typeof giveCompanyAccessBody>;

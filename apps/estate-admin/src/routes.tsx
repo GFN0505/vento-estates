@@ -3,15 +3,23 @@ import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from "react-
 import { AddHomes } from "./pages/add-homes.tsx";
 import { AddPerson } from "./pages/add-person.tsx";
 import { AddRole } from "./pages/add-role.tsx";
+import { ChangeCompany } from "./pages/change-company.tsx";
 import { ChooseEstate } from "./pages/choose-estate.tsx";
+import { AddCompanyPerson } from "./pages/company-add-person.tsx";
+import { CompanyHome } from "./pages/company-estates.tsx";
+import { CompanyLayout } from "./pages/company-layout.tsx";
+import { CompanyPeople } from "./pages/company-people.tsx";
+import { CompanyPersonPage } from "./pages/company-person.tsx";
 import { EstateLayout, Needs } from "./pages/estate-layout.tsx";
 import { History } from "./pages/history.tsx";
 import { HomePage } from "./pages/home.tsx";
 import { Homes } from "./pages/homes.tsx";
+import { ManagementCompany } from "./pages/management-company.tsx";
 import { MoveOut } from "./pages/move-out.tsx";
 import { NotFound, NotFoundHere } from "./pages/not-found.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { People } from "./pages/people.tsx";
+import { ReviewAccess } from "./pages/review-access.tsx";
 import { SignIn } from "./pages/sign-in.tsx";
 
 export const router = createBrowserRouter([
@@ -59,6 +67,25 @@ export const router = createBrowserRouter([
             element: <Needs permission="audit.view" />,
             children: [{ path: "history", element: <History /> }],
           },
+          {
+            element: <Needs permission="company.manage" />,
+            children: [
+              { path: "company", element: <ManagementCompany /> },
+              { path: "company/change", element: <ChangeCompany /> },
+              { path: "review-access", element: <ReviewAccess /> },
+            ],
+          },
+          { path: "*", element: <NotFoundHere /> },
+        ],
+      },
+      {
+        path: "c/:companyId",
+        element: <CompanyLayout />,
+        children: [
+          { index: true, element: <CompanyHome /> },
+          { path: "people", element: <CompanyPeople /> },
+          { path: "people/add", element: <AddCompanyPerson /> },
+          { path: "people/:memberId", element: <CompanyPersonPage /> },
           { path: "*", element: <NotFoundHere /> },
         ],
       },

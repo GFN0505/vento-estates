@@ -24,11 +24,20 @@ export const takeLock = (tx: Transaction, lock: StaffLock) =>
   tx.execute(sql`select pg_advisory_xact_lock(${lockNumbers[lock]}::bigint)`);
 
 /** For this transaction only. Everything recorded in it names this member of staff. */
-export async function setStaffScope(tx: Transaction, staffId: string, estateId = "") {
+export async function setStaffScope(
+  tx: Transaction,
+  staffId: string,
+  estateId = "",
+  companyId = "",
+) {
   await tx.execute(
     sql`select set_config('app.staff_id', ${staffId}, true),
                set_config('app.estate_id', ${estateId}, true),
-               set_config('app.user_id', '', true)`,
+               set_config('app.company_id', ${companyId}, true),
+               set_config('app.user_id', '', true),
+               set_config('app.member_id', '', true),
+               set_config('app.chosen_user_id', '', true),
+               set_config('app.company_code', '', true)`,
   );
 }
 
@@ -53,7 +62,7 @@ export async function withStaff<T, E extends string | undefined = undefined>(
   tokenHash: Buffer,
   permission: StaffPermission | null,
   work: (access: E extends string ? AccountAccess : StaffAccess) => Promise<T>,
-  options: { estateId?: E; lock?: StaffLock } = {},
+  options: { estateId?: E; companyId?: string; lock?: StaffLock } = {},
 ): Promise<T> {
   try {
     return await db.transaction(async (tx) => {
@@ -66,7 +75,7 @@ export async function withStaff<T, E extends string | undefined = undefined>(
       const member = rows[0];
       if (!member) throw new StaffSignedOut();
       if (permission && !staffCan(member.role, permission)) throw new StaffNotAllowed();
-      await setStaffScope(tx, member.staffId, options.estateId);
+      await setStaffScope(tx, member.staffId, options.estateId, options.companyId);
       const access = { tx, ...member, estateId: options.estateId };
       return work(access as Parameters<typeof work>[0]);
     });

@@ -84,7 +84,7 @@ export function ConfirmDialog({
           <Button type="submit" look={look} busy={busy}>
             {confirmLabel}
           </Button>
-          <Button ref={cancel} look="secondary" disabled={busy} onClick={onClose}>
+          <Button ref={cancel} look="secondary" disabled={busy} onClick={() => onClose()}>
             {cancelLabel}
           </Button>
         </div>

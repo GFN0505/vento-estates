@@ -19,7 +19,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 | ----------------------------------------- | ------------------------------------------------------------- |
 | `users`                                   | Sign-in identity: phone, status, sign-in round.               |
 | `sessions`, `login_codes`                 | Sign-in sessions and one-time codes, stored as hashes.        |
-| `management_companies`, `company_members` | Companies and their people.                                   |
+| `management_companies`, `company_members` | Companies with their codes, and their people with dates.      |
 | `platform_staff`                          | Our staff: name, role, and one live link or passkey.          |
 | `platform_sessions`, `platform_challenges` | Staff sign-in sessions, and unused passkey challenges.        |
 | `platform_activity`                       | Permanent record of what each member of staff did.            |
@@ -34,7 +34,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 - **Settings are never edited.** Each change is a new row with a start date. The value in force is the row with the latest start date that has come, and the newest if two share it. Use `platform_setting()`. No electricity row means off.
 - **Trials** keep the dates they were given, so a new default never moves them. `trial_ends_on` is the last day: 30 days from 1 January ends on 30 January.
 - **Sign-in round.** Blocking a number raises `users.sign_in_round`. Codes and sessions store the round they started in and work only while it matches.
-- **Platform staff's database role** can list estates and change two things on the one it has chosen: the trial's end and the electricity switch. It can't read `users`, `estate_people`, `estate_roles`, `homes`, `occupancies` or `audit_log`. Three `security definer` functions do the rest (decision 0017). Adding a fourth needs a decision, and a test fails until it is listed.
+- **Platform staff's database role** can list estates and management companies, and change two things on the one it has chosen: the trial's end and the electricity switch. It can't read `users`, `estate_people`, `estate_roles`, `homes`, `occupancies`, `audit_log`, `company_members`, `management_appointments` or `company_estate_access`. Four `security definer` functions do the rest (decisions 0017 and 0019). Adding a fifth needs a decision, and a test fails until it is listed.
 
 ## Estate structure and people
 
@@ -46,7 +46,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 | `occupancies`                        | Person, home, kind (owner, tenant, household), living there or not, dates.                  |
 | `estate_roles`                       | Person, role, permission sets, dates.                                                       |
 | `management_appointments`            | Company, dates. One current per estate.                                                     |
-| `company_estate_access`              | Which company people may open this estate, and as what.                                     |
+| `company_estate_access`              | Which company people may open this estate, as manager, with dates.                          |
 | `estate_settings`, `estate_features` | Choices by the estate, and what we allow it.                                                |
 | `subscriptions`, `fee_overrides`     | Trial, status and special terms.                                                            |
 | `audit_log`                          | Permanent record of sensitive actions.                                                      |
@@ -61,6 +61,19 @@ These have no `estate_id` and are reached only through narrow server functions.
 - A last day is stored as the next midnight in Lagos. Access stops then by itself, with no job.
 - An ended occupancy never changes. Changing whether an owner lives there ends one and starts another at the same instant.
 - Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
+
+### Management companies
+
+- **Access is worked out, never saved as a role.** A company person is a manager while their `company_members` row, their `company_estate_access` row and its `management_appointments` row are all current. Use `companyAccessNow` in `access.ts`.
+- **Access belongs to one appointment and one membership.** Triggers stop any of the three from being reopened, and set the times from the clock.
+- **The company scope.** `app.company_id` and `app.member_id` show a company itself, its people, its current appointments and its access rows. When `app.estate_id` is set too, it sees that estate's name, its own links there, and the one person in `app.chosen_user_id`. Restrictive policies hide homes, roles, history and everyone else. Only `withCompany` sets this scope. **A new estate table needs the same `not_for_companies` policy**, and a test fails without it.
+- **Policies read other tables through a function,** such as `my_estate_ids()` in `0007`. A policy that reads another table directly makes PostgreSQL plan that table's policies again for every query, which made each request four times slower. The functions run as the caller and are called once in a query. A test fails if a policy reads a table directly.
+- **Policies must not loop.** PostgreSQL can't check this through a function, so a query would never end. A policy may read only tables further along this line: `estates` and `management_companies`, then `management_appointments` and `company_members`, then `company_estate_access`, then `estate_people`.
+- **Locks, in this order:** company, estate (several in id order), then other rows. `withEstate` shares the estate's lock, and changing the company takes it alone. Use `share_estate`, `take_estate` and `take_company`, which give up after a few seconds with `busy`. A change waits at most half a second for a row, because it holds the estate's lock meanwhile (`limitRowWaits`). Check the person before taking a lock that others wait for, and again after it. Read anything that depends on the lock in a later statement, or it shows how things were before the wait.
+- **Lists of a whole estate** start from the short table, such as `company_estate_access`, not from everyone in `estate_people`. Checking each person in turn took two seconds in an estate of 5,000.
+- **Role times** come from the clock when the row is saved, so they compare correctly with an appointment's.
+- **No role column** on access, because company people act as manager only until staff sets exist.
+- **History:** a company's entry has `actor_kind` `company` and the admin's `company_members` id. The estate is shown the company's name.
 
 ## Gate
 

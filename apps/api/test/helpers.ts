@@ -6,8 +6,8 @@ import { afterAll, expect } from "vitest";
 import { createApp } from "../src/app.ts";
 
 const urls = testUrls("api");
-export const main = connect(urls.app);
-export const platform = connect(urls.platform);
+export const main = connect(urls.app, { max: 5 });
+export const platform = connect(urls.platform, { max: 2 });
 export const origin = "http://localhost:5173";
 
 export const sent = new Map<string, string>();

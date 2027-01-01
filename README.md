@@ -35,4 +35,4 @@ You need Docker, pnpm 12 and Node 24 or newer. Production targets Node 26.
 
 ## Progress
 
-Stage 1a is built: sign-in, estates, roles, isolation and the audit log. So are two parts of 1b: homes and people with the estate admin site, and our internal admin. Management companies come next. No SMS provider is connected yet, so the API refuses to start in production.
+Stage 1a is built: sign-in, estates, roles, isolation and the audit log. So is 1b: homes and people with the estate admin site, our internal admin, and management companies. No SMS provider is connected yet, so the API refuses to start in production.

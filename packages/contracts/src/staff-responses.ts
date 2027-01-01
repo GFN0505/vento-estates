@@ -63,6 +63,21 @@ export type EstateAccounts = { estates: EstateAccount[] };
 export type EstateAccountAnswer = { estate: EstateAccount };
 // PATCH /estates/:id/contact-name answers 204.
 
+// Companies -------------------------------------------------------------------
+
+/** What we hold about a management company. Never its people or which estates it runs. */
+export type CompanyAccount = {
+  id: string;
+  name: string;
+  /** Without the hyphen. Use `showCompanyCode` to show it. It never changes. */
+  code: string;
+  createdAt: string;
+};
+/** GET /companies, in name order. Two can have the same name. */
+export type CompanyAccounts = { companies: CompanyAccount[] };
+/** POST /companies (201, and the same for a repeat) */
+export type CompanyAccountAnswer = { company: CompanyAccount };
+
 // POST /phones/block and /phones/unblock always answer 204, whether or not the number has an
 // account.
 
@@ -120,6 +135,7 @@ export type ActivityAction =
   | "electricity.changed"
   | "person.renamed"
   // Ours only.
+  | "company.created"
   /** Gave a wrong name for the contact of `estate`, so nothing changed. */
   | "person.rename_refused"
   | "staff.invited"
@@ -143,6 +159,8 @@ export type ActivityEntry = {
   staffName: string;
   /** The estate it was about. */
   estate: { id: string; name: string } | null;
+  /** The management company it was about. */
+  company: { id: string; name: string } | null;
   /** The member of staff it was about. */
   member: { id: string; fullName: string } | null;
   details: {

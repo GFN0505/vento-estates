@@ -184,7 +184,7 @@ describe("renaming and archiving", () => {
       ["A", "B", "C"].flatMap((x) => [rename(`${x}1`, `${x}2`), rename(`${x}2`, `${x}1`)]),
     );
     for (const { body } of results)
-      expect(["changed", "duplicate_homes"]).toContain(body.error.code);
+      expect(["changed", "duplicate_homes", "busy"]).toContain(body.error.code);
   });
 
   test("an occupied home can't be archived, and an archived one keeps its history", async () => {
@@ -305,7 +305,10 @@ describe("people in a home", () => {
     for (const who of everyone) {
       const refused = await call("GET", "/estate", who);
       expect([refused.status, refused.body.error.code]).toEqual([404, "no_estate_access"]);
-      expect((await call("GET", "/me/estates", who)).body).toEqual({ estates: [] });
+      expect((await call("GET", "/me/estates", who)).body).toEqual({
+        estates: [],
+        companies: [],
+      });
     }
     expect(await history(manager, "occupancy.ended")).toMatchObject([
       {

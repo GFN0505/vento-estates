@@ -46,6 +46,7 @@ import {
   getHome,
   giveRole,
   listHomes,
+  listMyCompanies,
   listMyEstates,
   listPeople,
   NoEstateAccess,
@@ -73,6 +74,7 @@ import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import type { RequestIdVariables } from "hono/request-id";
 import type { z } from "zod";
+import { addCompanyRoutes } from "./company-routes.ts";
 import {
   notAllowed,
   notFound,
@@ -90,7 +92,15 @@ const sessionDays = 30;
 const cookieName = "vento_session";
 
 type Session = { sessionId: string; userId: string };
-type Env = { Variables: RequestIdVariables & { session: Session } };
+export type Env = { Variables: RequestIdVariables & { session: Session } };
+
+/** Opens the estate the client asked for, after checking the person's link and permission. */
+export type InEstate = <T>(
+  c: Context<Env>,
+  permission: Permission | null,
+  work: (access: EstateAccess) => Promise<T>,
+  options?: { exclusive?: boolean },
+) => Promise<T>;
 
 export type AppOptions = {
   db: Database;
@@ -119,22 +129,15 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     await next();
   });
 
-  /**
-   * Opens the estate the client asked for, after checking the person's link and permission.
-   * `null` means any current link will do, for the one page every resident and guard can open.
-   */
-  const inEstate = <T>(
-    c: Context<Env>,
-    permission: Permission | null,
-    work: (access: EstateAccess) => Promise<T>,
-  ): Promise<T> => {
+  /** `null` means any current link will do, for the one page every resident and guard can open. */
+  const inEstate: InEstate = (c, permission, work, options) => {
     const estateId = idParam.safeParse(c.req.header("x-estate-id"));
     if (!estateId.success) throw new NoEstateAccess();
     const claim = { userId: c.var.session.userId, estateId: estateId.data };
-    return withEstate(db, claim, async (access) => {
-      if (permission && !can(access.roles, permission)) throw notAllowed();
-      return work(access);
-    });
+    const check = ({ roles }: EstateAccess) => {
+      if (permission && !can(roles, permission)) throw notAllowed();
+    };
+    return withEstate(db, claim, work, { ...options, check });
   };
 
   const app = startApp<Env>();
@@ -228,10 +231,13 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
 
   app.get("/me/estates", signedIn, async (c) => {
     const estates = await listMyEstates(db, c.var.session.userId);
-    return c.json({ estates } satisfies MyEstates);
+    const companies = await listMyCompanies(db, c.var.session.userId);
+    return c.json({ estates, companies } satisfies MyEstates);
   });
 
   app.use("/estate/*", signedIn);
+  app.use("/companies/*", signedIn);
+  addCompanyRoutes(app, { db, hash, inEstate });
 
   app.get("/estate", async (c) =>
     c.json({ estate: await inEstate(c, null, getEstate) } satisfies EstateAnswer),

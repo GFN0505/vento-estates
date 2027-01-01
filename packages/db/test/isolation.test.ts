@@ -3,14 +3,23 @@ import { PgTable } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { setScope } from "../src/access.ts";
-import { assertSafeRole, connect, NoEstateAccess, withEstate } from "../src/index.ts";
+import {
+  appointCompany,
+  assertSafeRole,
+  connect,
+  giveCompanyAccess,
+  listCompanyPeople,
+  NoEstateAccess,
+  withCompany,
+  withEstate,
+} from "../src/index.ts";
 import * as platformSchema from "../src/platform-schema.ts";
 import * as schema from "../src/schema.ts";
-import { createEstate, testPhone, testUrls } from "../src/testing.ts";
+import { createCompany, createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
-const app = connect(urls.app);
-const platform = connect(urls.platform);
+const app = connect(urls.app, { max: 4 });
+const platform = connect(urls.platform, { max: 2 });
 const owner = new pg.Client({ connectionString: urls.owner });
 
 const newEstate = (phone = testPhone()) =>
@@ -49,10 +58,21 @@ const { rows: tables } = await owner.query<{ name: string; key: string }>(`
   order by 1`);
 
 /** Platform staff never see homes, people, roles or an estate's history. */
-const hiddenFromPlatform = ["audit_log", "estate_people", "estate_roles", "homes", "occupancies"];
+const hiddenFromPlatform = [
+  "audit_log",
+  "company_estate_access",
+  "estate_people",
+  "estate_roles",
+  "homes",
+  "management_appointments",
+  "occupancies",
+];
+
+const userWith = async (phone: string): Promise<string> =>
+  (await owner.query("select id from users where phone = $1", [phone])).rows[0].id;
 
 /** One row in every estate table, added as the API would. */
-async function seed(estateId: string) {
+async function seed(estateId: string, contactPhone: string) {
   const home = sql`insert into homes (estate_id, label) values (${estateId}, 'House 1')`;
   expect(await runIn(estateId, home)).toMatchObject({ count: 1, refused: null });
   const added = await runIn(
@@ -63,16 +83,41 @@ async function seed(estateId: string) {
         where h.estate_id = ${estateId}`,
   );
   expect(added).toMatchObject({ count: 1, refused: null });
+
+  const phone = testPhone();
+  const admin = { fullName: "Company Admin", phone };
+  const { companyId, code } = await createCompany(platform.db, { name: "Test Company", admin });
+  await withEstate(
+    app.db,
+    { userId: await userWith(contactPhone), estateId },
+    (access) =>
+      appointCompany(access, { code, companyId, currentId: null, triesKey: Buffer.alloc(32) }),
+    { exclusive: true },
+  );
+  const claim = { userId: await userWith(phone), companyId };
+  return withCompany(
+    app.db,
+    claim,
+    async (access) => {
+      await giveCompanyAccess(access, access.memberId, estateId);
+      return { companyId, memberId: access.memberId, code, userId: claim.userId };
+    },
+    { change: true },
+  );
 }
 
 const phoneA = testPhone();
 let a: string;
 let b: string;
+type Company = Awaited<ReturnType<typeof seed>>;
+let companyA: Company;
+let companyB: Company;
 beforeAll(async () => {
   a = (await newEstate(phoneA)).estateId;
-  b = (await newEstate()).estateId;
-  await seed(a);
-  await seed(b);
+  const phoneB = testPhone();
+  b = (await newEstate(phoneB)).estateId;
+  companyA = await seed(a, phoneA);
+  companyB = await seed(b, phoneB);
 });
 afterAll(async () => {
   await Promise.all([app.close(), platform.close(), owner.end()]);
@@ -82,10 +127,12 @@ test("the estate tables are found", () => {
   expect(tables.map((t) => t.name)).toEqual(
     expect.arrayContaining([
       "audit_log",
+      "company_estate_access",
       "estate_people",
       "estate_roles",
       "estates",
       "homes",
+      "management_appointments",
       "occupancies",
     ]),
   );
@@ -193,6 +240,66 @@ describe.each(tables)("$name", ({ name, key }) => {
         ? `new row violates row-level security policy for table "${name}"`
         : `permission denied for table ${name}`,
     );
+  });
+});
+
+describe("one company and another", () => {
+  const readAs = (scope: Parameters<typeof setScope>[1], name: string, column: string) =>
+    app.db.transaction(async (tx) => {
+      await setScope(tx, scope);
+      const { rows } = await tx.execute(
+        sql`select ${sql.identifier(column)} as value from ${sql.identifier(name)}`,
+      );
+      return rows.map((row) => row.value);
+    });
+  const scopeOf = ({ companyId, memberId }: Company, estateId?: string) => ({
+    companyId,
+    memberId,
+    ...(estateId && { estateId }),
+  });
+
+  test.each([
+    ["management_companies", "id"],
+    ["company_members", "company_id"],
+  ])("%s: a company sees itself only, even while in an estate", async (name, column) => {
+    for (const scope of [scopeOf(companyA), scopeOf(companyA, a), scopeOf(companyA, b)]) {
+      expect(await readAs(scope, name, column)).toEqual([companyA.companyId]);
+    }
+    // An estate sees only the company it appointed.
+    expect(await readAs({ estateId: a }, name, column)).toEqual([companyA.companyId]);
+    expect(await readAs({ userId: companyB.userId }, name, column)).toEqual([companyB.companyId]);
+  });
+
+  test.each(tables)("$name: a company sees its own estates at most", async ({ name, key }) => {
+    const mayList = ["estates", "management_appointments", "company_estate_access"];
+    expect(await readAs(scopeOf(companyA), name, key)).toEqual(mayList.includes(name) ? [a] : []);
+    // With an estate chosen: that estate's name, and only the company's own links to it. Never its
+    // homes, roles, people or history.
+    expect(await readAs(scopeOf(companyA, a), name, key)).toEqual(
+      mayList.includes(name) ? [a] : [],
+    );
+    expect(await readAs(scopeOf(companyA, b), name, key)).toEqual(name === "estates" ? [b] : []);
+  });
+
+  test.each(["management_companies", "company_members"])(
+    "%s has forced row-level security, and shows nothing with no scope",
+    async (name) => {
+      const { rows } = await owner.query(
+        "select relrowsecurity and relforcerowsecurity as forced from pg_class where oid = $1::regclass",
+        [name],
+      );
+      expect(rows).toEqual([{ forced: true }]);
+      const seen = await app.db.execute(sql`select 1 from ${sql.identifier(name)}`);
+      expect(seen.rows).toEqual([]);
+    },
+  );
+
+  test("the two companies really have people", async () => {
+    for (const { userId, companyId } of [companyA, companyB]) {
+      const people = await withCompany(app.db, { userId, companyId }, listCompanyPeople);
+      expect(people).toMatchObject([{ fullName: "Company Admin", isAdmin: true, isSelf: true }]);
+      expect(people[0]?.estates).toHaveLength(1);
+    }
   });
 });
 
@@ -348,6 +455,26 @@ test("the schema used in code matches the database", async () => {
   }
 });
 
+// If a policy reads another table directly, PostgreSQL plans that table's policies again for every
+// query, and every request becomes slower. Policies use the functions in 0007 instead.
+test("reading a table plans that table only", async () => {
+  const { rows: tables } = await owner.query<{ name: string }>(`
+    select relname as name from pg_class
+    where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity
+      and has_table_privilege('vento_app', oid, 'select') order by 1`);
+  expect(tables.length).toBeGreaterThan(8);
+  const { estateId } = await newEstate();
+  for (const { name } of tables) {
+    const { rows } = await runIn(
+      estateId,
+      sql`explain (format json) select * from ${sql.identifier(name)}`,
+    );
+    const plan = JSON.stringify(rows);
+    const read = [...plan.matchAll(/"Relation Name":"([^"]+)"/g)].map(([, table]) => table);
+    expect([...new Set(read)], name).toEqual([name]);
+  }
+});
+
 describe("what belongs to our staff", () => {
   test("the API's role can't do anything with it", async () => {
     const { rows } = await owner.query<{ name: string; any: boolean }>(`
@@ -363,7 +490,7 @@ describe("what belongs to our staff", () => {
     expect(rows.filter((row) => row.any)).toEqual([]);
   });
 
-  test("only three functions run as the owner, and only platform staff can call them", async () => {
+  test("only four functions run as the owner, and only platform staff can call them", async () => {
     const { rows } = await owner.query(`
       select p.proname as name, p.proconfig as settings, r.rolname as owner,
              has_function_privilege('vento_platform', p.oid, 'execute') as platform,
@@ -373,11 +500,13 @@ describe("what belongs to our staff", () => {
       where p.pronamespace = 'public'::regnamespace and p.prosecdef order by 1`);
     const expected = { owner: "vento_owner", platform: true, app: false, everyone: false };
     expect(rows).toEqual(
-      ["correct_contact_name", "set_phone_blocked", "set_up_estate"].map((name) => ({
-        name,
-        settings: ["search_path=pg_catalog, public, pg_temp"],
-        ...expected,
-      })),
+      ["correct_contact_name", "set_phone_blocked", "set_up_company", "set_up_estate"].map(
+        (name) => ({
+          name,
+          settings: ["search_path=pg_catalog, public, pg_temp"],
+          ...expected,
+        }),
+      ),
     );
   });
 });
