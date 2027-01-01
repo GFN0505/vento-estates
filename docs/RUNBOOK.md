@@ -32,7 +32,7 @@ None may be a superuser or bypass row-level security. Each server checks this wh
 - **First admin:** run `pnpm staff:invite --name "…"`. It prints a link that works once, for 24 hours. It refuses while any admin has a passkey.
 - **Settings it needs in production:** `NODE_ENV=production`, `PLATFORM_DATABASE_URL`, `STAFF_ORIGIN` and `TRUSTED_PROXY_COUNT`. It stops if `DATABASE_URL` or `MIGRATION_DATABASE_URL` is set too. If `NODE_ENV` is wrong, the link may point to `localhost`.
 - **Keep two admins.** If one loses their device, the other revokes the passkey and sends a new link.
-- **Removing an admin:** the unused links they made stop working. Also check in Activity who they invited, because anyone who already has a passkey keeps access.
+- **Removing an admin, or replacing the passkey of a lost or stolen device:** the unused links they made stop working. Then check in Activity who they invited, whose links they renewed and whose roles they raised. Anyone who already used one of those links keeps access until you remove them or send a new link.
 - **The only admin lost their device:** add `--lost-passkeys`. It cancels every admin's passkey and every unused link, then invites a new admin. It appears in Activity.
 - **A lost phone or recycled number:** block it under Blocked numbers. Its sessions end at once.
 
