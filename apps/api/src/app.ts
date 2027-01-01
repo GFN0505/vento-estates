@@ -86,6 +86,7 @@ import {
   sizeLimit,
   startApp,
 } from "./http.ts";
+import { addResidentRoutes } from "./resident-routes.ts";
 import { hashToken, keyedHasher, newLoginCode, newSessionToken } from "./secrets.ts";
 import type { SmsSender } from "./sms.ts";
 
@@ -240,6 +241,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.use("/companies/*", signedIn);
   addCompanyRoutes(app, { db, hash, inEstate });
   addHomeCheckRoutes(app, inEstate);
+  addResidentRoutes(app, { db, hash, signedIn, inEstate });
 
   app.get("/estate", async (c) =>
     c.json({ estate: await inEstate(c, null, getEstate) } satisfies EstateAnswer),

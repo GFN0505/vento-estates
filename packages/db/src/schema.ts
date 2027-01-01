@@ -101,12 +101,19 @@ export const occupancies = pgTable("occupancies", {
   /** When access really stops. */
   endsAt: time("ends_at"),
   createdAt: createdAt(),
-  /** The database fills in these four. Null for a link whose start isn't in the history. */
+  /**
+   * The database fills in these four. Null for a link whose start isn't in the history. For
+   * someone a resident added, `addedBy` is whoever stood behind the main person then.
+   */
   addedBy: uuid("added_by"),
   addedAt: time("added_at"),
   /** The latest check. History keeps them all. */
   checkedBy: uuid("checked_by"),
   checkedAt: time("checked_at"),
+  /** As a resident typed it. Set only for someone a resident added. Residents see this name. */
+  typedName: text("typed_name"),
+  /** "Can answer gate requests". Only for household. */
+  answersGate: boolean("answers_gate").notNull().default(false),
 });
 
 /** Shared across estates. Estates see only those they have appointed. */

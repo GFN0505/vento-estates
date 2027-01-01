@@ -60,6 +60,16 @@ export {
   rolesEverHeld,
 } from "./people.ts";
 export { Refused, type RefusedCode } from "./refused.ts";
+export {
+  addHouseholdMember,
+  changeGateAnswers,
+  type HomeAccess,
+  householdLimits,
+  listMyHomes,
+  readMyHome,
+  removeHouseholdMember,
+  withHome,
+} from "./residents.ts";
 export { changeTrialLength, getSettings, switchMasterElectricity } from "./settings.ts";
 export {
   endAllSessions,

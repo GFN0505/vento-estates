@@ -50,7 +50,9 @@ const standing = (estateId: string, homeIds?: string[]) => sql`
     from held
   ), links as (
     select o.id, o.home_id, o.person_id, o.kind, o.lives_here, o.under_id, o.ends_at,
-           o.checked_at, coalesce(o.added_by = o.person_id, false) as added_self,
+           o.checked_at, o.typed_name is not null as by_resident,
+           -- Not for someone a resident added: added_by is whoever stood behind the main person.
+           coalesce(o.added_by = o.person_id and o.typed_name is null, false) as added_self,
            p.lost_manager, p.lost_role, greatest(p.lost_manager, p.lost_role) as lost_at,
            coalesce(o.checked_by, o.added_by) as behind_id,
            coalesce(o.checked_at, o.added_at) as behind_at, b.managing
@@ -90,6 +92,7 @@ type Row = {
   wasManager: boolean;
   hadRole: boolean;
   addedSelf: boolean;
+  byResident: boolean;
   nobody: boolean;
   checked: boolean;
   behindId: string | null;
@@ -124,7 +127,7 @@ async function readLines(access: EstateAccess, homes: HomeRow[]) {
     select j.home_id as "homeId", j."group", j.id, j.person_id as "personId", j.kind,
       j.lives_here as "livesHere", j.under_id as "underId", j.ends_at as "endsAt",
       j.lost_manager is not null as "wasManager", j.lost_role is not null as "hadRole",
-      j.added_self as "addedSelf", j.nobody, j.checked_at is not null as checked,
+      j.added_self as "addedSelf", j.by_resident as "byResident", j.nobody, j.checked_at is not null as checked,
       j.behind_id as "behindId", j.behind_at as "behindAt", a.name as "companyThen",
       -- To the microsecond, which a date in JavaScript isn't.
       jsonb_build_array(j.id, j.nobody, j.lost_since, j.added_self, j.checked_at is not null,
@@ -178,10 +181,11 @@ function personLine(row: Row, names: Map<string, string>) {
     underId: row.underId,
     lastDay: row.endsAt && lastDayOf(new Date(row.endsAt)),
     reasons,
-    // Residents can't add anyone yet.
-    addedByResident: false,
+    addedByResident: row.byResident,
+    // Nobody has looked at someone a resident added until there is a check. Whoever stands behind
+    // them only added or checked the main person.
     standsBehind:
-      row.behindId && row.behindAt
+      row.behindId && row.behindAt && (row.checked || !row.byResident)
         ? {
             did: row.checked ? ("checked" as const) : ("added" as const),
             name: names.get(row.behindId) ?? "",

@@ -21,6 +21,12 @@ type Refusals = {
   already_in_company: undefined;
   already_has_access: undefined;
   not_yourself: undefined;
+  // For residents.
+  no_home_access: undefined;
+  not_allowed: undefined;
+  own_number: undefined;
+  household_full: undefined;
+  too_many_tries: undefined;
   // For our own staff.
   already_set_up: undefined;
   link_not_valid: undefined;
@@ -49,6 +55,7 @@ const byConstraint = {
   occupancies_under_who_lives_here: "changed",
   occupancies_under_same_home: "not_found",
   occupancies_not_own_check: "own_home",
+  occupancies_household_full: "household_full",
   homes_archived: "changed",
   homes_archive_when_empty: "home_occupied",
   // A role given and ended at the same moment by two people.
