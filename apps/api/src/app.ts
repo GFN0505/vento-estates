@@ -2,6 +2,7 @@ import type { ApiEnv } from "@vento-estates/config";
 import {
   type ApiError,
   addPersonBody,
+  type ErrorCode,
   editEstateBody,
   giveRoleBody,
   idParam,
@@ -50,8 +51,8 @@ type Env = { Variables: RequestIdVariables & { session: Session } };
 type Status = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500;
 class Refusal extends Error {
   status: Status;
-  code: string;
-  constructor(status: Status, code: string, message: string) {
+  code: ErrorCode;
+  constructor(status: Status, code: ErrorCode, message: string) {
     super(message);
     this.status = status;
     this.code = code;
@@ -152,9 +153,8 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     }),
   );
 
-  const errorBody = (c: Context<Env>, code: string, message: string): ApiError => ({
-    error: { code, message, requestId: c.var.requestId },
-  });
+  const errorBody = (c: Context<Env>, code: ErrorCode, message: string) =>
+    ({ error: { code, message, requestId: c.var.requestId } }) as ApiError;
   app.notFound((c) => c.json(errorBody(c, "not_found", "We couldn't find that."), 404));
   app.onError((error, c) => {
     const refusal = error instanceof NoEstateAccess ? notFound() : error;
@@ -268,12 +268,12 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
 
   app.post("/estate/people", async (c) => {
     const person = await readBody(c, addPersonBody);
-    const added = await inEstate(c, "people.add", async (access) => {
+    const added = await inEstate(c, "people.edit", async (access) => {
       if (!canGiveRole(access.roles, person.role)) throw notAllowed();
       return addPerson(access, person);
     });
     if (!added) {
-      throw new Refusal(409, "already_added", "Someone with that phone number is already here.");
+      throw new Refusal(409, "already_has_role", "Someone with that phone number is already here.");
     }
     return c.json(added, 201);
   });
@@ -281,7 +281,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.post("/estate/people/:personId/roles", async (c) => {
     const personId = readId(c.req.param("personId"));
     const { role } = await readBody(c, giveRoleBody);
-    const given = await inEstate(c, "people.add", async (access) => {
+    const given = await inEstate(c, "people.edit", async (access) => {
       // Otherwise a manager could keep a lesser role to fall back on after being replaced.
       if (personId === access.personId || !canGiveRole(access.roles, role)) throw notAllowed();
       return giveRole(access, personId, role);
@@ -295,7 +295,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
 
   app.delete("/estate/roles/:roleId", async (c) => {
     const roleId = readId(c.req.param("roleId"));
-    await inEstate(c, "people.add", async (access) => {
+    await inEstate(c, "people.edit", async (access) => {
       const current = await findCurrentRole(access, roleId);
       if (!current) throw notFound();
       if (!canEndRole(access.roles, current.role)) throw notAllowed();
@@ -307,7 +307,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   /** Ends every role someone holds here, in one go. */
   app.delete("/estate/people/:personId/roles", async (c) => {
     const personId = readId(c.req.param("personId"));
-    await inEstate(c, "people.add", async (access) => {
+    await inEstate(c, "people.edit", async (access) => {
       const current = await currentRolesOf(access, personId);
       if (current.length === 0) throw notFound();
       if (current.some(({ role }) => !canEndRole(access.roles, role))) throw notAllowed();

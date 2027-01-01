@@ -3,12 +3,26 @@ export const estateRoles = ["principal", "manager", "committee", "staff", "guard
 export type EstateRole = (typeof estateRoles)[number];
 
 export type Permission =
-  "estate.view" | "estate.edit" | "people.view" | "people.add" | "audit.view";
+  | "estate.view"
+  | "estate.edit"
+  | "homes.view"
+  | "homes.edit"
+  | "people.view"
+  | "people.edit"
+  | "audit.view";
 
 const grants: Record<EstateRole, readonly Permission[]> = {
-  principal: ["estate.view", "people.view", "people.add", "audit.view"],
-  manager: ["estate.view", "estate.edit", "people.view", "people.add", "audit.view"],
-  committee: ["estate.view", "people.view", "audit.view"],
+  principal: ["estate.view", "homes.view", "people.view", "people.edit", "audit.view"],
+  manager: [
+    "estate.view",
+    "estate.edit",
+    "homes.view",
+    "homes.edit",
+    "people.view",
+    "people.edit",
+    "audit.view",
+  ],
+  committee: ["estate.view", "homes.view", "people.view", "audit.view"],
   staff: ["estate.view"],
   guard: ["estate.view"],
 };
@@ -28,6 +42,14 @@ export function can(roles: readonly EstateRole[], permission: Permission): boole
 
 export function canGiveRole(roles: readonly EstateRole[], target: EstateRole): boolean {
   return roles.some((role) => canGive[role].includes(target));
+}
+
+/**
+ * The owner contact may also be the manager. Nobody else can give themselves a role. Otherwise a
+ * manager could keep a lesser role to fall back on after being replaced.
+ */
+export function canGiveSelf(roles: readonly EstateRole[], target: EstateRole): boolean {
+  return target === "manager" && roles.includes("principal");
 }
 
 /** The owner contact can end anyone's role but their own, so nobody can hide behind a lesser one. */
