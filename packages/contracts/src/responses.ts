@@ -202,7 +202,10 @@ export type ReviewedRole = {
   /** The company appointed when it was given, which may be the one here now. */
   givenUnder: { name: string } | null;
 };
-/** One home of someone who came here through a former company. View only. */
+/**
+ * One home of someone a company chose for this estate, who can't open it through a company now.
+ * View only.
+ */
 export type ReviewedHome = {
   /** The occupancy. */
   id: string;
@@ -214,14 +217,14 @@ export type ReviewedHome = {
   kind: OccupancyKind;
   /** The last day of access in Lagos, when one is set. */
   lastDay: LagosDate | null;
-  /** The former company. The latest one, if there were several. */
+  /** The company that chose them, which may be the one here now. The latest, if several did. */
   company: { name: string };
 };
 /** GET /estate/access-review. Both are in name order. */
 export type AccessReview = {
   /** Every current role but the contact's own `principal`. Not the company's own managers. */
   roles: ReviewedRole[];
-  /** Nobody from the company here now, because their company chooses them. */
+  /** Nobody who is a manager from the company now, because their company chooses them. */
   homes: ReviewedHome[];
 };
 
