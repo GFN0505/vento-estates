@@ -1,6 +1,6 @@
 # 2a. Online gate
 
-**Status:** Draft. Waiting for the owner's approval.
+**Status:** Approved by the owner on 1 January 2027. Nothing is built yet.
 
 Each **Choice** was made for the owner, who can change it. **Choice (changes …)** means it differs from a document already agreed.
 
@@ -171,7 +171,9 @@ Each **Choice** was made for the owner, who can change it. **Choice (changes …
 - **2c:** support access, replacing the owner contact, the pilot.
 - **Later or not planned:** number plates, estate logo on passes, exit notices to residents, counting people in a group, other staff sets.
 
-## For the owner to decide
+## Decided by the owner
+
+The owner agreed to all three recommendations on 1 January 2027.
 
 1. **Should homes on the list keep working until someone ends them?** **Recommended:** yes. Pausing them could lock out real families each time a manager changes.
 2. **May a guard's phone show a resident's number when they tap Call?** **Recommended:** yes, only after two minutes without an answer, and always recorded. Hiding it needs a paid calling service.
