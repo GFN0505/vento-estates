@@ -50,3 +50,18 @@ Plain English and short sentences. Money as ₦25,000. Every screen needs loadin
 - Money, token and offline changes include tests for repeats, races and lost connections.
 - Docs match the code. A change to an agreed decision needs a new decision record.
 - State plainly what was not tested.
+
+## Commands
+
+- `pnpm db:up` starts PostgreSQL. `pnpm db:migrate` applies new migrations.
+- `pnpm check` runs lint, types and tests. `pnpm format` fixes formatting.
+- `pnpm dev:api` runs the API.
+
+## Code map
+
+- `packages/domain`: rules with no database or network code.
+- `packages/db`: migrations, and every query. Estate data is reached only through `withEstate`.
+- `packages/contracts`: what the API accepts.
+- `apps/api`: routes, sign-in and permission checks.
+
+Migrations are plain SQL and are never edited once applied. A new estate table needs forced row-level security, a policy, narrow grants, a matching entry in `schema.ts`, and a row created by the isolation tests. Those tests find new tables by themselves and fail if any of this is missing.

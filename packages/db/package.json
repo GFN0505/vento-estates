@@ -1,0 +1,24 @@
+{
+  "name": "@vento-estates/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts",
+    "estate:create": "node --env-file-if-exists=../../.env src/estate-create-cli.ts"
+  },
+  "dependencies": {
+    "@vento-estates/config": "workspace:*",
+    "@vento-estates/domain": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}
