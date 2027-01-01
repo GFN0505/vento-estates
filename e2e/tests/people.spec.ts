@@ -24,7 +24,7 @@ test("the contact replaces the manager", async ({ page, browser, estate }) => {
   // The old manager is sent away at the next request, and nothing of the estate stays on screen.
   await oldManager.getByRole("link", { name: "People" }).click();
   await expect(oldManager.getByText("You can't open that estate any more.")).toBeVisible();
-  await expect(oldManager.getByText("No estates yet")).toBeVisible();
+  await expect(oldManager.getByText("No estate is open to you now")).toBeVisible();
   await oldManager.close();
 
   // The new one sees what happened before they came.

@@ -31,7 +31,7 @@ for (const width of [360, 1280]) {
       await expectControls(page, ["Add company"]);
       await follow(page, "Add company");
       await title(page, "Add company");
-      await expectControls(page, ["‹ Companies", "Check the details", "Cancel"]);
+      await expectControls(page, ["Companies", "Check the details", "Cancel"]);
       await press(page, "Check the details");
       await expect(page.getByRole("alert")).toHaveCount(3);
       await expect(page.getByLabel("Company name")).toBeFocused();
@@ -106,8 +106,6 @@ test("Go back closes the dialog for inviting staff", async ({ page, platform }) 
   await page.goto("/staff");
   await press(page, "Invite staff");
   await expect(page.getByRole("dialog")).toBeVisible();
-  // The page breaks: "Something went wrong on this page". Take `fail` away with the fix.
-  test.fail();
   await press(page, "Go back");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await title(page, "Platform staff");

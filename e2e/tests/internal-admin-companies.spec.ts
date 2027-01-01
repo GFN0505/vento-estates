@@ -69,7 +69,7 @@ test("a company is added, appointed, staffed and replaced", async ({
   // Its admin has a company and no estates.
   const ada = await newEstatePage(browser);
   await signIn(ada, adaPhone);
-  await expect(ada.getByText("No estates yet")).toHaveCount(0);
+  await expect(ada.getByText("No estate is open to you now")).toHaveCount(0);
   await ada.getByRole("link", { name: new RegExp(acme) }).click();
   await expect(ada.getByText("No estates yet")).toBeVisible();
   await expect(ada.getByText(code)).toBeVisible();
@@ -83,7 +83,7 @@ test("a company is added, appointed, staffed and replaced", async ({
   await contact.getByLabel("Company code").fill(` ${code.toLowerCase().replace("-", " ")} `);
   await press(contact, "Find company");
   await expect(contact.getByText(acme, { exact: true })).toBeVisible();
-  await expect(contact.getByText("Loses access at once")).toHaveCount(0);
+  await expect(contact.getByText("Loses access straight away")).toHaveCount(0);
   await press(contact, "Appoint company");
   await expect(contact.getByRole("heading", { level: 1, name: "Review access" })).toBeVisible();
   await expect(contact.getByText(`${acme} now manages this estate.`)).toBeVisible();
@@ -92,7 +92,7 @@ test("a company is added, appointed, staffed and replaced", async ({
   // The admin adds someone and picks the estate.
   await ada.reload();
   await expect(row(ada, "Palm Court")).toContainText("Nobody chosen");
-  await ada.getByRole("link", { name: "People" }).click();
+  await ada.getByRole("link", { name: "People", exact: true }).click();
   await ada.getByRole("link", { name: "Add person" }).click();
   await ada.getByLabel("Full name").fill("Bola Worker");
   await ada.getByLabel("Phone number", { exact: true }).fill(bolaPhone);
@@ -126,7 +126,9 @@ test("a company is added, appointed, staffed and replaced", async ({
   await contact.getByRole("link", { name: "Replace company" }).click();
   await contact.getByLabel("Company code").fill(bright.code);
   await press(contact, "Find company");
-  await expect(contact.getByText(`Everyone ${acme} chose: Bola Worker.`)).toBeVisible();
+  await expect(
+    contact.getByRole("region", { name: "Loses access straight away" }).getByText("Bola Worker"),
+  ).toBeVisible();
   await expect(contact.getByText("Stays until you end it")).toBeVisible();
   await press(contact, "Replace company");
   await expect(contact.getByText("Bright Journey now manages this estate.")).toBeVisible();
@@ -134,7 +136,7 @@ test("a company is added, appointed, staffed and replaced", async ({
   // The old company is out at once.
   await bola.getByRole("link", { name: "Homes", exact: true }).click();
   await expect(bola.getByText("You can't open that estate any more.")).toBeVisible();
-  await expect(bola.getByText("No estates yet")).toBeVisible();
+  await expect(bola.getByText("No estate is open to you now")).toBeVisible();
   await ada.getByRole("link", { name: "Estates", exact: true }).click();
   await ada.reload();
   await expect(ada.getByText("No estates yet")).toBeVisible();
@@ -143,7 +145,7 @@ test("a company is added, appointed, staffed and replaced", async ({
   const dayo = await newEstatePage(browser);
   await signIn(dayo, bright.admin.phone);
   await dayo.getByRole("link", { name: /Bright Journey/ }).click();
-  await dayo.getByRole("link", { name: "People" }).click();
+  await dayo.getByRole("link", { name: "People", exact: true }).click();
   await dayo.getByRole("link", { name: "Choose estates for Ada Admin" }).click();
   await press(dayo, "Give access to Palm Court");
   await expect(dayo.getByText("You can now open Palm Court.")).toBeVisible();

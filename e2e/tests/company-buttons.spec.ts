@@ -50,7 +50,7 @@ for (const width of [360, 1280]) {
       await title(page, "Review access");
       await follow(page, "Management company");
       await title(page, "Management company");
-      const controls = ["‹ Overview", "Replace company", "End appointment", /^Review access/];
+      const controls = ["Overview", "Replace company", "End appointment", /^Review access/];
       await expectControls(page, controls);
       await follow(page, "Overview");
       await title(page, "Palm Court");
@@ -58,15 +58,18 @@ for (const width of [360, 1280]) {
         .getByRole("link", { name: /^Management company/ })
         .click();
 
-      // Leaving the dialog changes nothing. "Go back" has its own test below.
+      // Leaving the dialog changes nothing.
       await press(page, "End appointment");
       await expect(dialog(page).getByRole("button")).toHaveText(["End appointment", "Go back"]);
       await page.keyboard.press("Escape");
       await expect(dialog(page)).toHaveCount(0);
+      await press(page, "End appointment");
+      await press(page, "Go back");
+      await expect(dialog(page)).toHaveCount(0);
 
       await follow(page, "Replace company");
       await title(page, "Replace Acme Homes");
-      await expectControls(page, ["‹ Management company", "Find company", "Cancel"]);
+      await expectControls(page, ["Management company", "Find company", "Cancel"]);
       await press(page, "Find company");
       await expect(page.getByRole("alert")).toContainText("Enter the 8-character code");
       await expect(page.getByLabel("Company code")).toBeFocused();
@@ -94,7 +97,7 @@ for (const width of [360, 1280]) {
       await press(page, "Replace company");
 
       await title(page, "Review access");
-      await expectControls(page, ["‹ Management company", /^End role for Mary Manager/]);
+      await expectControls(page, ["Management company", /^End role for Mary Manager/, "Done"]);
       await press(page, "End role for Mary Manager: Estate manager");
       await expect(dialog(page).getByRole("button")).toHaveText(["End role", "Go back"]);
       await press(page, "Go back");
@@ -102,6 +105,10 @@ for (const width of [360, 1280]) {
       await press(page, "End role for Mary Manager: Estate manager");
       await press(page, "End role");
       await expect(page.getByText("Nobody else has a role")).toBeVisible();
+      await follow(page, "Done");
+      await title(page, "Palm Court");
+      await page.goBack();
+      await title(page, "Review access");
 
       // Back doesn't lead to the finished form.
       await page.goBack();
@@ -120,7 +127,7 @@ for (const width of [360, 1280]) {
       await title(page, "Review access");
       await expect(page.getByText("Bright Estates no longer manages this estate.")).toBeVisible();
       await follow(page, "Management company");
-      await expectControls(page, ["‹ Overview", "Appoint a company", /^Review access/]);
+      await expectControls(page, ["Overview", "Appoint a company", /^Review access/]);
       await follow(page, "Appoint a company");
       await title(page, "Appoint a company");
       await page.goto(`/e/${estate.id}`);
@@ -133,22 +140,22 @@ for (const width of [360, 1280]) {
       const acme = await addCompany(platform, "Acme Homes");
       await signIn(page, acme.admin.phone);
       await page.getByRole("link", { name: /^Acme Homes/ }).click();
-      await title(page, "Company estates");
-      await expectControls(page, ["Go to Choose estate"]);
-      await follow(page, "Go to Choose estate");
+      await title(page, "Estates");
+      await expectControls(page, ["Choose another estate"]);
+      await follow(page, "Choose another estate");
       await title(page, "Choose estate");
       await page.getByRole("link", { name: /^Acme Homes/ }).click();
 
       const sections = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
       await expect(sections).toHaveText(["Estates", "People"]);
       await sections.last().click();
-      await title(page, "Company people");
+      await title(page, "People");
       await expectControls(page, ["Add person", "Choose estates for Ada Admin"]);
       await follow(page, "Choose estates for Ada Admin");
       await title(page, "Estates for Ada Admin");
-      await expectControls(page, ["‹ Company people", "See your company code"]);
+      await expectControls(page, ["People", "See your company code"]);
       await follow(page, "See your company code");
-      await title(page, "Company estates");
+      await title(page, "Estates");
 
       // With an estate. The add form first refuses an empty one.
       await acme.appointedBy(estate);
@@ -156,23 +163,23 @@ for (const width of [360, 1280]) {
       await sections.last().click();
       await follow(page, "Add person");
       await title(page, "Add person");
-      await expectControls(page, ["‹ Company people", "Add person", "Cancel"]);
+      await expectControls(page, ["People", "Add person", "Cancel"]);
       await press(page, "Add person");
       await expect(page.getByRole("alert")).toHaveCount(3);
       await expect(page.getByLabel("Full name")).toBeFocused();
       await follow(page, "Cancel");
       await follow(page, "Add person");
-      await follow(page, "Company people");
+      await follow(page, "People");
       await follow(page, "Add person");
       await page.getByLabel("Full name").fill("Bola Worker");
       await page.getByLabel("Phone number", { exact: true }).fill(testPhone());
       await page.getByLabel("Company admin").check();
       await press(page, "Add person");
       await title(page, "Estates for Bola Worker");
-      await expectControls(page, ["‹ Company people", "Give access to Palm Court", "Done"]);
+      await expectControls(page, ["People", "Give access to Palm Court", "Done"]);
       await press(page, "Give access to Palm Court");
       await expect(page.getByText("Bola Worker can now open Palm Court.")).toBeVisible();
-      await expectControls(page, ["‹ Company people", "End access to Palm Court", "Done"]);
+      await expectControls(page, ["People", "End access to Palm Court", "Done"]);
       await press(page, "End access to Palm Court");
       await expect(dialog(page).getByRole("button")).toHaveText(["End access", "Go back"]);
       await press(page, "Go back");
@@ -198,12 +205,12 @@ for (const width of [360, 1280]) {
 
       // An admin chooses themselves, then opens the estate.
       await sections.first().click();
-      await expectControls(page, ["Choose who opens them", "Go to Choose estate"]);
-      await follow(page, "Choose who opens them");
+      await expectControls(page, ["Choose people for these estates", "Choose another estate"]);
+      await follow(page, "Choose people for these estates");
       await follow(page, "Choose estates for Ada Admin");
       await press(page, "Give access to Palm Court");
       await expect(page.getByText("You can now open Palm Court.")).toBeVisible();
-      await follow(page, "Company people");
+      await follow(page, "People");
       await sections.first().click();
       await follow(page, "Open estate Palm Court");
       await title(page, "Palm Court");
@@ -243,7 +250,7 @@ test("a lost answer on each company form saves once, and trying again is harmles
   await isBack();
   await press(page, "Add person");
   await expect(page.getByRole("alert")).toContainText("Your first try worked");
-  await follow(page, "Company people");
+  await follow(page, "People");
   await expect(row(page, "Bola Worker")).toHaveCount(1);
 
   await follow(page, "Choose estates for Bola Worker");
@@ -328,8 +335,6 @@ test("Go back closes the dialog for ending the appointment", async ({ page, plat
   await open(page, estate.contact.phone, estate, "/company");
   await press(page, "End appointment");
   await expect(dialog(page)).toBeVisible();
-  // The page breaks: "Something went wrong on this page". Take `fail` away with the fix.
-  test.fail();
   await press(page, "Go back");
   await expect(dialog(page)).toHaveCount(0);
   await title(page, "Management company");
@@ -368,8 +373,5 @@ test("the same is said when it was the only estate", async ({ page, platform, es
   await bright.appointedBy(estate);
   await press(page, "Give access to Palm Court");
   await expect(page.getByText("Once an estate appoints Acme Homes")).toBeVisible();
-  // The list gives way to "No estates yet", and the message goes with it. Take `fail` away with
-  // the fix.
-  test.fail();
   await expect(page.getByText("Nothing was saved.")).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   addCompany,
   addEstate,
@@ -44,7 +44,7 @@ test("a company person opens only the estates chosen for them", async ({
 
   const worker = await browser.newPage();
   await signIn(worker, phone);
-  await expect(worker.getByText("No estates yet")).toBeVisible();
+  await expect(worker.getByText("ask its admin to choose an estate for you")).toBeVisible();
   await company.choose(bola.id, estate.id);
   await worker.reload();
   await expect(worker.getByRole("main").getByRole("listitem")).toHaveText([/^Palm Court/]);
@@ -80,7 +80,9 @@ test("a company person opens only the estates chosen for them", async ({
   await expect(worker.getByText("No homes yet")).toBeVisible();
   await page.getByRole("link", { name: "Done" }).click();
   await press(page, "Remove Bola Worker");
-  await expect(page.getByRole("dialog")).toContainText("They lose every estate at once: Orchid");
+  await expect(page.getByRole("dialog")).toContainText(
+    "They lose every estate straight away: Orchid",
+  );
   await press(page, "Remove");
   await expect(page.getByText("Bola Worker was removed.")).toBeVisible();
   await expect(row(page, "0")).toHaveCount(1);
@@ -104,7 +106,7 @@ test("an admin removed while adding someone goes back to Choose estate", async (
   await company.admin.send("POST", `/companies/${company.id}/people/${second.id}/remove`);
   await press(page, "Add person");
   await expect(page.getByText("You can't open that company any more.")).toBeVisible();
-  await expect(page.getByText("No estates yet")).toBeVisible();
+  await expect(page.getByText("No estate is open to you now")).toBeVisible();
 });
 
 test("a lost answer is checked before anything is offered again", async ({
@@ -185,10 +187,19 @@ test("the overview and people say who manages through a company", async ({
   await expect(page.getByText("Acme Homes hasn't chosen anyone yet")).toBeVisible();
   await expect(page.getByText("This estate has no manager")).toHaveCount(0);
 
+  await expect(page.getByText("Until then, it has no manager.")).toBeVisible();
+
+  // Another manager doesn't hide that the company has chosen nobody.
+  await contact.giveRole("manager", "Mary Manager", manager.phone);
+  await page.reload();
+  await expect(page.getByText("Acme Homes hasn't chosen anyone yet")).toBeVisible();
+  await expect(page.getByText("Until then, it has no manager.")).toHaveCount(0);
+
   const phone = testPhone();
   const bola = await acme.addPerson("Bola Worker", { phone });
   await acme.choose(bola.id, estate.id);
   await page.reload();
+  await expect(page.getByText("Helping to run this estate")).toBeVisible();
   await expect(page.getByText("hasn't chosen anyone yet")).toHaveCount(0);
 
   // Two roles of their own and the company's access: only the roles can end here.
@@ -228,7 +239,7 @@ test("the review lists a home kept by someone from a former company", async ({
   const kept = row(page, "Femi Former");
   await expect(kept).toContainText("Was a manager for Acme Homes");
   await expect(kept.getByRole("button")).toHaveCount(0);
-  await kept.getByRole("link", { name: "Flat 9" }).click();
+  await kept.getByRole("link", { name: "Open home Flat 9" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Flat 9" })).toBeVisible();
 });
 
@@ -240,4 +251,49 @@ test("only the contact reaches the company pages of an estate", async ({ page, e
     await page.goto(`/e/${estate.id}${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("You can't open this");
   }
+});
+
+test("replacing and ending say who really loses access", async ({ page, platform, estate }) => {
+  const { contact, manager } = estate;
+  const acme = await addCompany(platform, "Acme Homes");
+  const bright = await addCompany(platform, "Bright Estates");
+  await acme.appointedBy(estate);
+  const phone = testPhone();
+  const bola = await acme.addPerson("Bola Worker", { phone });
+  const femi = await acme.addPerson("Femi Former");
+  await acme.choose(bola.id, estate.id);
+  await acme.choose(femi.id, estate.id);
+  await contact.giveRole("committee", "Bola Worker", phone);
+  await open(page, contact.phone, estate, "/company");
+
+  const expectBoth = async (loses: Locator, stays: Locator) => {
+    await expect(loses).toContainText("Femi Former");
+    await expect(loses).not.toContainText("Bola Worker");
+    await expect(stays).toContainText(
+      "Bola Worker stops being a manager for Acme Homes, but stays as a committee member.",
+    );
+    await expect(stays).toContainText("Anyone with a home here can still open it as a resident.");
+  };
+  const loses = page.getByRole("region", { name: "Loses access straight away" });
+  const stays = page.getByRole("region", { name: "Stays until you end it" });
+  await press(page, "End appointment");
+  await expectBoth(loses, stays);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("The estate still has a manager: Mary Manager.");
+  await press(page, "Go back");
+
+  await contact.send("DELETE", `/estate/roles/${manager.roleId}`);
+  await page.reload();
+  await press(page, "End appointment");
+  await expect(dialog).toContainText("The estate will have no manager until you add one");
+  await press(page, "Go back");
+
+  await page.getByRole("link", { name: "Replace company" }).click();
+  await page.getByLabel("Company code").fill(bright.code);
+  await press(page, "Find company");
+  await expectBoth(loses, stays);
+  await press(page, "Replace company");
+  await expect(page.getByText("Ask Bright Estates to choose someone.")).toBeVisible();
+  await expect(row(page, "Bola Worker")).toContainText("Committee member");
+  await expect(row(page, "Femi Former")).toHaveCount(0);
 });
