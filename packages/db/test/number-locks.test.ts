@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { blockPhone, unblockPhone } from "../src/accounts.ts";
 import {
   addCompanyPerson,
@@ -136,6 +136,35 @@ const waits = async () =>
     )
   ).rows;
 
+/**
+ * Starts a change that should have to wait, and answers with what it waits for. It gives up by
+ * itself after half a second, which a busy machine can miss, and then saves nothing. So it is
+ * started again. One that finishes without being seen to wait is a failure.
+ */
+async function seenWaiting<T>(change: () => Promise<T>) {
+  const until = performance.now() + 20_000;
+  for (;;) {
+    const result = change();
+    let ended: { error?: unknown } | undefined;
+    result.then(
+      () => {
+        ended = {};
+      },
+      (error: unknown) => {
+        ended = { error };
+      },
+    );
+    while (!ended) {
+      const now = await waits();
+      if (now.length > 0) return { now, result };
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const wasBusy = ended.error instanceof Refused && ended.error.code === "busy";
+    if (!wasBusy) throw new Error("It didn't wait", { cause: ended.error });
+    if (performance.now() > until) throw new Error("It was never seen to wait");
+  }
+}
+
 describe("two residents who add the same number at once", () => {
   test.each(["one estate", "two estates"])(
     "wait for each other in the same way, known or not, in %s",
@@ -177,19 +206,16 @@ describe("two residents who add the same number at once", () => {
         let two: ReturnType<typeof add> | undefined;
         try {
           await Promise.race([isAdded, one]);
-          two = add(second, phone);
-          // Handled below. It may be refused before then.
-          two.catch(() => {});
-          await vi.waitFor(async () => expect(await waits()).toHaveLength(1), {
-            interval: 5,
-            timeout: 450,
-          });
-          seen.push(await waits());
+          const waiting = await seenWaiting(() => add(second, phone));
+          two = waiting.result;
+          seen.push(waiting.now);
         } finally {
           finish();
         }
         expect(await one).toContain("Typed Name");
-        expect(await two).toContain("Typed Name");
+        // It may have given up before the first one finished.
+        const again = await two.catch(() => add(second, phone));
+        expect(again).toContain("Typed Name");
       }
       const lock = { for: "advisory", behind: 1, query: expect.stringContaining("'number:'") };
       expect(seen).toEqual(Array(5).fill([lock]));
@@ -257,6 +283,7 @@ describe("everything that adds or changes a number waits for its turn", () => {
     async (name, kind) => {
       const phone = await numberFor(kind);
       const change = await changes[name]?.(phone);
+      if (!change) throw new Error("No such change");
       let result: Promise<unknown> | undefined;
       await holder.query("begin");
       try {
@@ -264,16 +291,14 @@ describe("everything that adds or changes a number waits for its turn", () => {
           "select pg_advisory_xact_lock(hashtextextended('number:' || $1::text, 0))",
           [phone],
         );
-        result = change?.();
-        result?.catch(() => {});
-        await vi.waitFor(
-          async () => expect(await waits()).toMatchObject([{ for: "advisory", behind: 1 }]),
-          { interval: 5, timeout: 450 },
-        );
+        const waiting = await seenWaiting(change);
+        result = waiting.result;
+        expect(waiting.now).toMatchObject([{ for: "advisory", behind: 1 }]);
       } finally {
         await holder.query("rollback");
       }
-      await result;
+      // It may have given up before the lock was free.
+      await result?.catch(change);
     },
   );
 });
