@@ -4,6 +4,7 @@ export { assertSafeRole, connect, type Database } from "./client.ts";
 export {
   addPerson,
   createEstate,
+  currentRolesOf,
   endRole,
   findCurrentRole,
   getEstate,
@@ -12,6 +13,7 @@ export {
   renameEstate,
 } from "./estates.ts";
 export {
+  endAllSessions,
   endSession,
   findSession,
   redeemLoginCode,

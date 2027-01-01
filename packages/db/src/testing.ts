@@ -15,7 +15,7 @@ export async function resetTestDatabase(suite: "db" | "api"): Promise<void> {
   const client = new pg.Client({ connectionString: owner });
   await client.connect();
   try {
-    await client.query("drop schema public cascade; create schema public");
+    await client.query("drop schema if exists public cascade; create schema public");
   } finally {
     await client.end();
   }

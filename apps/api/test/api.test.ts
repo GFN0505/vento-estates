@@ -2,7 +2,6 @@ import { loadApiEnv } from "@vento-estates/config";
 import { connect, createEstate } from "@vento-estates/db";
 import { testPhone, testUrls } from "@vento-estates/db/testing";
 import type { EstateRole } from "@vento-estates/domain";
-import pg from "pg";
 import { afterAll, describe, expect, test } from "vitest";
 import { createApp } from "../src/app.ts";
 
@@ -12,6 +11,12 @@ const platform = connect(urls.platform);
 const origin = "http://localhost:5173";
 
 const sent = new Map<string, string>();
+/** Asks for a code and returns what the person would then type in. */
+async function askForCode(phone: string, client = "mobile") {
+  const asked = await call("POST", "/auth/code", { body: { phone } });
+  expect(asked.status).toBe(200);
+  return { requestId: asked.body.requestId as string, phone, code: sent.get(phone), client };
+}
 let address = 0;
 const app = createApp({
   db: main.db,
@@ -47,10 +52,7 @@ async function call(method: string, path: string, options: CallOptions = {}) {
 }
 
 async function signIn(phone: string): Promise<string> {
-  await call("POST", "/auth/code", { body: { phone } });
-  const verified = await call("POST", "/auth/verify", {
-    body: { phone, code: sent.get(phone), client: "mobile" },
-  });
+  const verified = await call("POST", "/auth/verify", { body: await askForCode(phone) });
   expect(verified.status).toBe(200);
   return verified.body.token;
 }
@@ -82,63 +84,118 @@ async function addPerson(by: { estateId: string; token: string }, role: EstateRo
   };
 }
 
-/** Moves a phone's codes into the past, so a test needn't wait for the one-minute gap. */
-async function ageCodes(interval: string) {
-  const client = new pg.Client({ connectionString: urls.app });
-  await client.connect();
-  await client.query("update login_codes set created_at = created_at - $1::interval", [interval]);
-  await client.end();
-}
-
 describe("sign-in", () => {
   test("unknown numbers get the same answer and no message", async () => {
     const { phone } = await newEstate();
-    await ageCodes("2 minutes");
     const unknown = testPhone();
     const known = await call("POST", "/auth/code", { body: { phone } });
     const other = await call("POST", "/auth/code", { body: { phone: unknown } });
-    expect([other.status, other.body]).toEqual([known.status, known.body]);
+    expect(other.status).toBe(known.status);
+    expect(Object.keys(other.body)).toEqual(Object.keys(known.body));
+    expect(other.body.message).toBe(known.body.message);
     expect(sent.has(unknown)).toBe(false);
   });
 
   test("a code works once, even when used twice at the same moment", async () => {
     const { phone } = await newEstate();
-    await ageCodes("2 minutes");
-    await call("POST", "/auth/code", { body: { phone } });
-    const body = { phone, code: sent.get(phone), client: "mobile" };
+    const body = await askForCode(phone);
     const results = await Promise.all([1, 2, 3].map(() => call("POST", "/auth/verify", { body })));
     expect(results.map((r) => r.status).sort()).toEqual([200, 401, 401]);
   });
 
   test("five wrong guesses use up the code, even all at once", async () => {
     const { phone } = await newEstate();
-    await ageCodes("2 minutes");
-    await call("POST", "/auth/code", { body: { phone } });
-    const right = sent.get(phone);
-    const wrong = right === "000000" ? "000001" : "000000";
-    const guess = (code?: string) =>
-      call("POST", "/auth/verify", { body: { phone, code, client: "mobile" } });
-    await Promise.all([1, 2, 3, 4, 5].map(() => guess(wrong)));
-    expect((await guess(right)).status).toBe(401);
+    const right = await askForCode(phone);
+    const wrong = { ...right, code: right.code === "000000" ? "000001" : "000000" };
+    await Promise.all([1, 2, 3, 4, 5].map(() => call("POST", "/auth/verify", { body: wrong })));
+    expect((await call("POST", "/auth/verify", { body: right })).status).toBe(401);
   });
 
-  test("only one of many simultaneous requests sends a code", async () => {
+  test("a stranger can't use up someone else's code or chances", async () => {
+    const { phone } = await newEstate();
+    const mine = await askForCode(phone);
+    const headers = { "x-test-address": "198.51.100.7" };
+    for (let i = 0; i < 6; i++) await call("POST", "/auth/code", { body: { phone }, headers });
+    const guess = { ...mine, requestId: crypto.randomUUID(), code: "123456" };
+    for (let i = 0; i < 6; i++) await call("POST", "/auth/verify", { body: guess, headers });
+    expect((await call("POST", "/auth/verify", { body: mine })).status).toBe(200);
+    await askForCode(phone);
+  });
+
+  test("a code works only for the phone number it was sent to", async () => {
+    const [first, second] = [await newEstate(), await newEstate()];
+    const body = { ...(await askForCode(first.phone)), phone: second.phone };
+    expect((await call("POST", "/auth/verify", { body })).status).toBe(401);
+  });
+
+  test("only one of many simultaneous requests from one place sends a code", async () => {
     const phone = testPhone();
+    const headers = { "x-test-address": "192.0.2.9" };
     const results = await Promise.all(
-      [1, 2, 3, 4].map(() => call("POST", "/auth/code", { body: { phone } })),
+      [1, 2, 3, 4].map(() => call("POST", "/auth/code", { body: { phone }, headers })),
     );
     expect(results.map((r) => r.status).sort()).toEqual([200, 429, 429, 429]);
   });
 
-  test("one address can't ask for codes without limit", async () => {
-    const headers = { "x-test-address": "192.0.2.1" };
+  test("one phone number gets a limited number of codes a day, from anywhere", async () => {
+    const phone = testPhone();
     const statuses: number[] = [];
-    for (let i = 0; i < 31; i++) {
-      const result = await call("POST", "/auth/code", { body: { phone: testPhone() }, headers });
-      statuses.push(result.status);
+    for (let i = 0; i < 16; i++) {
+      statuses.push((await call("POST", "/auth/code", { body: { phone } })).status);
     }
-    expect(statuses.slice(0, 30).every((status) => status === 200)).toBe(true);
-    expect(statuses[30]).toBe(429);
+    expect(statuses).toEqual([...Array(15).fill(200), 429]);
+  });
+
+  test("one address can't ask for codes, or guess them, without limit", async () => {
+    const headers = { "x-test-address": "192.0.2.1" };
+    const code = () => call("POST", "/auth/code", { body: { phone: testPhone() }, headers });
+    const guess = () =>
+      call("POST", "/auth/verify", {
+        body: {
+          requestId: crypto.randomUUID(),
+          phone: testPhone(),
+          code: "123456",
+          client: "mobile",
+        },
+        headers,
+      });
+    for (const [go, allowed] of [
+      [code, 200],
+      [guess, 401],
+    ] as const) {
+      const statuses = (await Promise.all(Array.from({ length: 65 }, go))).map((r) => r.status);
+      expect(statuses.filter((status) => status === allowed)).toHaveLength(60);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(5);
+    }
+  });
+
+  test("other websites can't use a visitor's browser to ask for codes", async () => {
+    const phone = testPhone();
+    const evil = await call("POST", "/auth/code", {
+      body: { phone },
+      headers: { origin: "https://evil.example" },
+    });
+    expect(evil.status).toBe(403);
+    const plain = await app.request("/auth/code", {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ phone }),
+    });
+    expect(plain.status).toBe(400);
+  });
+
+  test("signing out everywhere ends every session, and only that person's", async () => {
+    const [mine, other] = [await newEstate(), await newEstate()];
+    const second = await signIn(mine.phone);
+    const path = "/auth/sign-out-everywhere";
+    expect((await call("POST", path, { token: second })).status).toBe(204);
+    for (const [token, status] of [
+      [mine.token, 401],
+      [second, 401],
+      [other.token, 200],
+    ] as const) {
+      expect((await call("GET", "/me/estates", { token })).status).toBe(status);
+    }
   });
 
   test("signing out ends the session at once", async () => {
@@ -150,9 +207,7 @@ describe("sign-in", () => {
 
   test("web sign-in uses a protected cookie and checks the page's address", async () => {
     const { phone, estateId } = await newEstate();
-    await ageCodes("2 minutes");
-    await call("POST", "/auth/code", { body: { phone } });
-    const body = { phone, code: sent.get(phone), client: "web" };
+    const body = await askForCode(phone, "web");
     expect((await call("POST", "/auth/verify", { body })).status).toBe(403);
     const verified = await call("POST", "/auth/verify", { body, headers: { origin } });
     expect(verified.body).toEqual({ token: null });
@@ -255,6 +310,44 @@ describe("roles", () => {
     }
   });
 
+  test("nobody can give themselves a spare role to keep after being replaced", async () => {
+    const principal = await newEstate();
+    const manager = await addPerson(principal, "manager");
+    const path = `/estate/people/${manager.personId}/roles`;
+    expect((await call("POST", path, { ...manager, body: { role: "guard" } })).status).toBe(403);
+  });
+
+  test("the owner contact can end every role someone holds, in one go", async () => {
+    const principal = await newEstate();
+    const [first, second] = [
+      await addPerson(principal, "manager"),
+      await addPerson(principal, "manager"),
+    ];
+    const path = `/estate/people/${second.personId}/roles`;
+    await call("POST", path, { ...first, body: { role: "guard" } });
+    expect((await call("DELETE", path, first)).status).toBe(403);
+    expect((await call("GET", "/estate", second)).status).toBe(200);
+    expect((await call("DELETE", path, principal)).status).toBe(204);
+    expect((await call("GET", "/estate", second)).status).toBe(404);
+    const people = (await call("GET", "/estate/people", principal)).body.people;
+    const own = people.find((p: { phone: string }) => p.phone === principal.phone);
+    expect((await call("DELETE", `/estate/people/${own.id}/roles`, principal)).status).toBe(403);
+  });
+
+  test("the audit log pages without gaps, repeats or an empty last page", async () => {
+    const principal = await newEstate();
+    const manager = await addPerson(principal, "manager");
+    // Five entries exist so far. Fill exactly two pages.
+    for (let i = 0; i < 95; i++) {
+      await call("PATCH", "/estate", { ...manager, body: { name: `Name ${i}` } });
+    }
+    const first = (await call("GET", "/estate/audit", principal)).body;
+    const second = (await call("GET", `/estate/audit?before=${first.next}`, principal)).body;
+    expect([first.entries.length, second.entries.length, second.next]).toEqual([50, 50, null]);
+    const ids = [...first.entries, ...second.entries].map((entry: { id: string }) => entry.id);
+    expect(new Set(ids).size).toBe(100);
+  });
+
   test("replacing a manager ends their access at once and keeps the history", async () => {
     const principal = await newEstate();
     const old = await addPerson(principal, "manager");
@@ -307,6 +400,12 @@ describe("bad input and settings", () => {
     expect((await call("POST", "/auth/code", {})).status).toBe(400);
   });
 
+  test("hidden control characters in a name are refused", async () => {
+    const principal = await newEstate();
+    const body = { fullName: "a\u0000b", phone: testPhone(), role: "manager" };
+    expect((await call("POST", "/estate/people", { ...principal, body })).status).toBe(400);
+  });
+
   test("production refuses the console message sender", () => {
     const settings = {
       NODE_ENV: "production",
@@ -316,6 +415,7 @@ describe("bad input and settings", () => {
       SMS_SENDER: "console",
     };
     expect(() => loadApiEnv(settings)).toThrow("SMS_SENDER");
+    expect(() => loadApiEnv(settings)).toThrow("TRUSTED_PROXY_COUNT");
     expect(() => loadApiEnv({ ...settings, NODE_ENV: "test" })).not.toThrow();
   });
 });

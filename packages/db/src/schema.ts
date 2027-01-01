@@ -27,6 +27,12 @@ export const loginCodes = pgTable("login_codes", {
   createdAt: createdAt(),
 });
 
+export const signInTries = pgTable("sign_in_tries", {
+  id: newId(),
+  ipHash: bytea("ip_hash").notNull(),
+  createdAt: createdAt(),
+});
+
 export const sessions = pgTable("sessions", {
   id: newId(),
   userId: uuid("user_id").notNull(),

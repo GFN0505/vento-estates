@@ -13,8 +13,8 @@ const grants: Record<EstateRole, readonly Permission[]> = {
   guard: ["estate.view"],
 };
 
-/** Nobody can give out or end "principal" in the app. Our handover process does that. */
-const manageable: Record<EstateRole, readonly EstateRole[]> = {
+/** Nobody can give out "principal" in the app. Our handover process does that. */
+const canGive: Record<EstateRole, readonly EstateRole[]> = {
   principal: ["manager", "committee"],
   manager: ["staff", "guard"],
   committee: [],
@@ -26,6 +26,12 @@ export function can(roles: readonly EstateRole[], permission: Permission): boole
   return roles.some((role) => grants[role].includes(permission));
 }
 
-export function canManageRole(roles: readonly EstateRole[], target: EstateRole): boolean {
-  return roles.some((role) => manageable[role].includes(target));
+export function canGiveRole(roles: readonly EstateRole[], target: EstateRole): boolean {
+  return roles.some((role) => canGive[role].includes(target));
+}
+
+/** The owner contact can end anyone's role but their own, so nobody can hide behind a lesser one. */
+export function canEndRole(roles: readonly EstateRole[], target: EstateRole): boolean {
+  if (roles.includes("principal")) return target !== "principal";
+  return canGiveRole(roles, target);
 }

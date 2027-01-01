@@ -1,13 +1,18 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "./client.ts";
-import { loginCodes, sessions, users } from "./schema.ts";
+import { loginCodes, sessions, signInTries, users } from "./schema.ts";
 
 export const signInLimits = {
+  // For one phone number asked for from one place.
   secondsBetweenCodes: 60,
-  codesPerPhonePerHour: 5,
-  codesPerAddressPerHour: 30,
-  attemptsPerCode: 5,
+  codesPerHour: 5,
+  // For one phone number from anywhere. Limits SMS cost and guessing.
+  codesPerPhonePerDay: 15,
+  // For one place. Mobile networks put many people behind one address, so this is generous.
+  codesPerAddressPerHour: 60,
+  triesPerAddressPerHour: 60,
+  triesPerCode: 5,
   codeMinutes: 5,
 } as const;
 
@@ -18,7 +23,7 @@ export const signInLimits = {
 export async function saveLoginCode(
   db: Database,
   input: { phone: string; phoneHash: Buffer; ipHash: Buffer; codeHash: Buffer },
-): Promise<{ saved: false } | { saved: true; known: boolean }> {
+): Promise<{ saved: false } | { saved: true; known: boolean; requestId: string }> {
   return db.transaction(async (tx) => {
     // Requests for the same phone or address wait their turn, so the limits can't be raced.
     // Locks are taken in number order so two requests can't block each other.
@@ -29,63 +34,93 @@ export async function saveLoginCode(
       await tx.execute(sql`select pg_advisory_xact_lock(${lock.toString()}::bigint)`);
     }
     const { rows } = await tx.execute<{ allowed: boolean }>(sql`
+      with phone as (
+        select ip_hash, created_at from login_codes
+        where phone_hash = ${input.phoneHash} and created_at > now() - interval '1 day'
+      ), same_place as (
+        select created_at from phone where ip_hash = ${input.ipHash}
+      )
       select (
-        (select count(*) from login_codes where phone_hash = ${input.phoneHash}
-           and created_at > now() - interval '1 hour') < ${signInLimits.codesPerPhonePerHour}
+        (select count(*) from phone) < ${signInLimits.codesPerPhonePerDay}
+        and (select count(*) from same_place where created_at > now() - interval '1 hour')
+          < ${signInLimits.codesPerHour}
+        and not exists (select 1 from same_place
+          where created_at > now() - make_interval(secs => ${signInLimits.secondsBetweenCodes}))
         and (select count(*) from login_codes where ip_hash = ${input.ipHash}
-           and created_at > now() - interval '1 hour') < ${signInLimits.codesPerAddressPerHour}
-        and not exists (select 1 from login_codes where phone_hash = ${input.phoneHash}
-           and created_at > now() - make_interval(secs => ${signInLimits.secondsBetweenCodes}))
+          and created_at > now() - interval '1 hour') < ${signInLimits.codesPerAddressPerHour}
       ) as allowed`);
     if (!rows[0]?.allowed) return { saved: false };
 
-    await tx.delete(loginCodes).where(lt(loginCodes.createdAt, sql`now() - interval '1 day'`));
-    await tx.insert(loginCodes).values({
-      phoneHash: input.phoneHash,
-      ipHash: input.ipHash,
-      codeHash: input.codeHash,
-      expiresAt: sql`now() + make_interval(mins => ${signInLimits.codeMinutes})` as never,
-    });
+    const old = sql`now() - interval '1 day'`;
+    await tx.delete(loginCodes).where(lt(loginCodes.createdAt, old));
+    await tx.delete(signInTries).where(lt(signInTries.createdAt, old));
+    const [code] = await tx
+      .insert(loginCodes)
+      .values({
+        phoneHash: input.phoneHash,
+        ipHash: input.ipHash,
+        codeHash: input.codeHash,
+        expiresAt: sql`now() + make_interval(mins => ${signInLimits.codeMinutes})` as never,
+      })
+      .returning({ id: loginCodes.id });
+    if (!code) throw new Error("Code was not saved");
     const [user] = await tx
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.phone, input.phone), eq(users.status, "active")));
-    return { saved: true, known: user !== undefined };
+    return { saved: true, known: user !== undefined, requestId: code.id };
   });
 }
 
-/** Swaps a correct code for a session. Only the newest code works, and only once. */
+/**
+ * Swaps a correct code for a session. A code works only with the request id given to whoever
+ * asked for it, so a stranger's wrong guesses can't use up someone else's code.
+ */
 export async function redeemLoginCode(
   db: Database,
   input: {
+    requestId: string;
     phone: string;
     phoneHash: Buffer;
+    ipHash: Buffer;
     codeHash: Buffer;
     tokenHash: Buffer;
     client: "web" | "mobile";
     sessionDays: number;
   },
-): Promise<boolean> {
-  // The attempt is counted and saved first, on its own, so a wrong guess always costs one.
-  const newest = db
-    .select({ id: loginCodes.id })
-    .from(loginCodes)
-    .where(eq(loginCodes.phoneHash, input.phoneHash))
-    .orderBy(desc(loginCodes.createdAt))
-    .limit(1);
+): Promise<"accepted" | "wrong" | "too-many"> {
+  // Counted and saved before we look at the code, so a try always costs one.
+  const allowed = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${input.ipHash.readBigInt64BE(0).toString()}::bigint)`,
+    );
+    const tries = await tx.$count(
+      signInTries,
+      and(
+        eq(signInTries.ipHash, input.ipHash),
+        gt(signInTries.createdAt, sql`now() - interval '1 hour'`),
+      ),
+    );
+    if (tries >= signInLimits.triesPerAddressPerHour) return false;
+    await tx.insert(signInTries).values({ ipHash: input.ipHash });
+    return true;
+  });
+  if (!allowed) return "too-many";
+
   const [attempt] = await db
     .update(loginCodes)
     .set({ attempts: sql`${loginCodes.attempts} + 1` })
     .where(
       and(
-        eq(loginCodes.id, sql`(${newest})`),
+        eq(loginCodes.id, input.requestId),
+        eq(loginCodes.phoneHash, input.phoneHash),
         isNull(loginCodes.consumedAt),
         gt(loginCodes.expiresAt, sql`now()`),
-        lt(loginCodes.attempts, signInLimits.attemptsPerCode),
+        lt(loginCodes.attempts, signInLimits.triesPerCode),
       ),
     )
     .returning({ id: loginCodes.id, codeHash: loginCodes.codeHash });
-  if (!attempt || !timingSafeEqual(attempt.codeHash, input.codeHash)) return false;
+  if (!attempt || !timingSafeEqual(attempt.codeHash, input.codeHash)) return "wrong";
 
   return db.transaction(async (tx) => {
     const [used] = await tx
@@ -97,14 +132,14 @@ export async function redeemLoginCode(
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.phone, input.phone), eq(users.status, "active")));
-    if (!used || !user) return false;
+    if (!used || !user) return "wrong";
     await tx.insert(sessions).values({
       userId: user.id,
       tokenHash: input.tokenHash,
       client: input.client,
       expiresAt: sql`now() + make_interval(days => ${input.sessionDays})` as never,
     });
-    return true;
+    return "accepted";
   });
 }
 
@@ -129,4 +164,11 @@ export async function endSession(db: Database, sessionId: string): Promise<void>
     .update(sessions)
     .set({ revokedAt: sql`now()` })
     .where(and(eq(sessions.id, sessionId), isNull(sessions.revokedAt)));
+}
+
+export async function endAllSessions(db: Database, userId: string): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }

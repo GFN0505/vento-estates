@@ -33,6 +33,11 @@ try {
     principal: { fullName: contact, phone },
   });
   console.log(`Created estate ${estateId}`);
+} catch (error) {
+  // The full error can hold the contact's name and phone number.
+  const { code } = ((error as Error).cause ?? error) as { code?: string };
+  console.error(`The estate was not created (${code ?? "unknown error"}).`);
+  process.exitCode = 1;
 } finally {
   await close();
 }

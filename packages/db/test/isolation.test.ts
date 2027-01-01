@@ -46,10 +46,11 @@ const { rows: tables } = await owner.query<{ name: string; key: string }>(`
       select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'estate_id'))
   order by 1`);
 
+const phoneA = testPhone();
 let a: string;
 let b: string;
 beforeAll(async () => {
-  a = (await newEstate()).estateId;
+  a = (await newEstate(phoneA)).estateId;
   b = (await newEstate()).estateId;
 });
 afterAll(async () => {
@@ -89,6 +90,23 @@ describe.each(tables)("$name", ({ name, key }) => {
     expect(other).toMatchObject({ count: 0, refused: null });
   });
 
+  test("shows a signed-in person only rows from their own estates", async () => {
+    const { rows: users } = await owner.query("select id from users where phone = $1", [phoneA]);
+    const rows = await app.db.transaction(async (tx) => {
+      await setScope(tx, { userId: users[0].id });
+      return (await tx.execute(sql`select ${column} as estate from ${table}`)).rows;
+    });
+    expect(rows.filter((row) => row.estate !== a)).toEqual([]);
+  });
+
+  test("shows platform tools only the estate they are working on", async () => {
+    const rows = await platform.db.transaction(async (tx) => {
+      await setScope(tx, { estateId: a });
+      return (await tx.execute(sql`select ${column} as estate from ${table}`)).rows;
+    });
+    expect(rows.filter((row) => row.estate !== a)).toEqual([]);
+  });
+
   test("shows nothing when no estate is set", async () => {
     const { rows } = await app.db.execute(sql`select 1 from ${table}`);
     expect(rows).toHaveLength(0);
@@ -104,9 +122,11 @@ describe.each(tables)("$name", ({ name, key }) => {
     for (const { column_name } of columns) {
       const col = sql.identifier(column_name);
       const query = sql`update ${table} set ${col} = ${col} where ${column} = ${b}`;
-      expect((await runIn(a, query)).count).toBe(0);
+      expect(await runIn(a, query)).toMatchObject({ count: 0, refused: null });
     }
-    expect((await runIn(a, sql`delete from ${table} where ${column} = ${b}`)).count).toBe(0);
+    const deleted = await runIn(a, sql`delete from ${table} where ${column} = ${b}`);
+    expect(deleted.count).toBe(0);
+    expect([null, refusedByPermission]).toContain(deleted.refused);
   });
 
   test("refuses moving a row to another estate", async () => {
@@ -175,6 +195,56 @@ describe("audit log", () => {
     }
     await expect(owner.query("truncate audit_log")).rejects.toThrow("append-only");
   });
+});
+
+describe("history can't be rewritten by the API's role", () => {
+  test.each([
+    [
+      "a role that starts in the past",
+      sql`insert into estate_roles
+      (estate_id, person_id, role, started_at)
+      select estate_id, id, 'guard', '2020-01-01' from estate_people limit 1`,
+    ],
+    [
+      "an owner contact",
+      sql`insert into estate_roles (estate_id, person_id, role)
+      select estate_id, id, 'principal' from estate_people limit 1`,
+    ],
+    [
+      "an audit entry with a chosen time",
+      sql`insert into audit_log
+      (estate_id, actor_kind, action, created_at)
+      values (current_estate_id(), 'platform', 'x', '2020-01-01')`,
+    ],
+    [
+      "an audit entry in our name",
+      sql`insert into audit_log (estate_id, actor_kind, action)
+      values (current_estate_id(), 'platform', 'x')`,
+    ],
+    ["a role ended in the past", sql`update estate_roles set ended_at = started_at`],
+  ])("refuses %s", async (_name, query) => {
+    expect((await runIn(a, query)).refused).toBe(refusedByPermission);
+  });
+
+  test("refuses bringing back an ended role", async () => {
+    const { estateId } = await newEstate();
+    expect(await runIn(estateId, sql`update estate_roles set ended_at = now()`)).toMatchObject({
+      count: 1,
+      refused: null,
+    });
+    const back = await runIn(estateId, sql`update estate_roles set ended_at = null`);
+    expect(back.refused).toBe(refusedByPermission);
+  });
+});
+
+test("losing a connection half way fails that request and nothing else", async () => {
+  const lost = app.db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    await app.db.execute(sql`select pg_terminate_backend(${rows[0]?.pid})`);
+    await tx.execute(sql`select 1`);
+  });
+  await expect(lost).rejects.toThrow();
+  await expect(app.db.execute(sql`select 1`)).resolves.toBeDefined();
 });
 
 describe("database roles", () => {

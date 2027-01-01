@@ -20,13 +20,19 @@ const apiEnvSchema = z
     DATABASE_URL: z.string().min(1),
     AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
     WEB_ORIGINS: list,
-    TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).default(0),
+    HOST: z.string().default("127.0.0.1"),
+    TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).optional(),
     SMS_SENDER: z.enum(["console"]),
   })
   .refine((env) => !(env.NODE_ENV === "production" && env.SMS_SENDER === "console"), {
     path: ["SMS_SENDER"],
     message: "console prints sign-in codes and is not allowed in production",
-  });
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.TRUSTED_PROXY_COUNT !== undefined, {
+    path: ["TRUSTED_PROXY_COUNT"],
+    message: "must be set in production, or sign-in limits would treat everyone as one person",
+  })
+  .transform((env) => ({ ...env, TRUSTED_PROXY_COUNT: env.TRUSTED_PROXY_COUNT ?? 0 }));
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 

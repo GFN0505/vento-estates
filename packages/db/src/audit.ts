@@ -1,5 +1,5 @@
 import type { EstateRole } from "@vento-estates/domain";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import type { Transaction } from "./client.ts";
 import { auditLog } from "./schema.ts";
@@ -24,18 +24,17 @@ export async function recordAudit(
   actor: Actor,
   event: AuditEvent,
 ): Promise<void> {
-  await tx.insert(auditLog).values({
-    estateId,
-    actorKind: actor.kind,
-    actorId: actor.kind === "person" ? actor.id : null,
-    action: event.action,
-    targetId: "targetId" in event ? event.targetId : null,
-    details: "details" in event ? event.details : {},
-  });
+  // Plain SQL, because Drizzle names every column and we aren't allowed to set the time.
+  await tx.execute(sql`
+    insert into audit_log (estate_id, actor_kind, actor_id, action, target_id, details)
+    values (${estateId}, ${actor.kind}, ${actor.kind === "person" ? actor.id : null},
+            ${event.action}, ${"targetId" in event ? event.targetId : null},
+            ${JSON.stringify("details" in event ? event.details : {})}::jsonb)`);
 }
 
+/** Newest first. `next` is set only when there is another page. */
 export async function readAudit({ tx, estateId }: EstateAccess, before?: string, limit = 50) {
-  return tx
+  const rows = await tx
     .select({
       id: auditLog.id,
       actorKind: auditLog.actorKind,
@@ -48,5 +47,7 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
     .from(auditLog)
     .where(and(eq(auditLog.estateId, estateId), before ? lt(auditLog.id, before) : undefined))
     .orderBy(desc(auditLog.id))
-    .limit(limit);
+    .limit(limit + 1);
+  const entries = rows.slice(0, limit);
+  return { entries, next: rows.length > limit ? (entries.at(-1)?.id ?? null) : null };
 }

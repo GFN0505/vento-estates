@@ -40,6 +40,7 @@
 - Estate set-up ends with a review of the contact's phone number, because a wrong one can't be corrected until 2c.
 - The default trial length has a start date (30 days at first) and never moves existing trials. One estate's end date can be changed with a reason. **Choice:** admins change the default; operations and admins change one estate, matching who sets up trials.
 - Electricity has a master switch (admin) and one per estate (operations, admin), both off at first. The screen says residents see no change yet.
+- Operations and admins can block a phone number, which also ends its sessions. This is for lost phones and recycled numbers, and it is logged.
 - Platform staff see account status, never homes, people or estate history. The 1a database rules allow the platform role to read people, roles and history. PR 2 must remove that.
 
 **Companies (PR 3)**
