@@ -238,7 +238,7 @@ function Confirm({
         <h2 id="next">What {found.name} can do</h2>
         <p>
           Its admin chooses who can open this estate as a manager. They'll see all its homes, people
-          and history. Nobody can open it until they're chosen.
+          and history. Nobody from {found.name} can open it until they're chosen.
         </p>
       </section>
       {isUnclear ? <Notice tone="danger">{unclearMessage}</Notice> : <FormProblem error={error} />}

@@ -52,7 +52,7 @@ export function KeepsAccess({ company, keeps }: { company: string } & Leaving) {
         Guards, staff and anyone else with their own role here stay too, even if {company} added
         them. You'll check them next.
       </p>
-      <p>Anyone with a home here can still open it as a resident.</p>
+      <p>Anyone with a home here can still open it as a resident. Only a manager can end that.</p>
     </>
   );
 }
