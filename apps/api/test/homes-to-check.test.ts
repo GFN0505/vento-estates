@@ -139,6 +139,62 @@ describe("which homes are listed", () => {
     expect(await line(contact, homeId)).toMatchObject({ people: [{ reasons: ["had_role"] }] });
   });
 
+  test("a household member or an owner living elsewhere who lost a role", async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    const guard = await addPerson(manager, "guard");
+    const staff = await addPerson(manager, "staff");
+    const family = await moveIn(manager, resident("Main Person"));
+    const underId = (await homeOf(manager, family)).current[0]?.id;
+    const member = {
+      kind: "household",
+      underId,
+      person: { fullName: "A guard", phone: guard.phone },
+    };
+    expect((await addPersonTo(manager, family, member)).status).toBe(201);
+    const away = await moveIn(manager, { fullName: "A staff", phone: staff.phone });
+    const { version, current } = await homeOf(manager, away);
+    const path = `/estate/homes/${away}/occupancies/${current[0]?.id}/lives-here`;
+    const body = { version, livesHere: false };
+    expect((await call("POST", path, { ...manager, body })).status).toBe(200);
+    expect((await read(contact)).total).toBe(0);
+    await endRoleOf(contact, guard);
+    await endRoleOf(contact, staff);
+    expect(await line(contact, family)).toMatchObject({
+      group: "one_by_one",
+      people: [
+        { fullName: "Main Person", reasons: [] },
+        { fullName: "A guard", kind: "household", reasons: ["had_role"] },
+      ],
+    });
+    expect(await line(contact, away)).toMatchObject({
+      group: "one_by_one",
+      people: [{ kind: "owner", livesHere: false, reasons: ["had_role"] }],
+    });
+  });
+
+  test.each([
+    ["without a gap", false],
+    ["with a gap", true],
+  ])("a company's manager made a manager by the contact, %s", async (_name, hasGap) => {
+    const { contact, colleague } = await runByCompany();
+    const homeId = await moveIn(colleague, resident());
+    const { rows } = await database.query(
+      "select id from estate_people where estate_id = $1 and phone = $2",
+      [contact.estateId, colleague.phone],
+    );
+    const give = async () =>
+      expect((await giveBack(contact, rows[0].id, "manager")).status).toBe(201);
+    if (!hasGap) await give();
+    await appoint(contact, await newCompany());
+    if (hasGap) await give();
+    expect(await opens(colleague)).toEqual(["manager"]);
+    const { homes } = await read(contact);
+    expect(homes.map((home) => [home.homeId, home.group])).toEqual(
+      hasGap ? [[homeId, "recent"]] : [],
+    );
+  });
+
   test("a colleague never chosen, when the company is replaced, without saying who they work for", async () => {
     const { contact, company, colleague } = await runByCompany();
     const hidden = await newColleague(company, { fullName: "Quiet Colleague" });

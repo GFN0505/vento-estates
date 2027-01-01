@@ -10,6 +10,7 @@ import {
   checkHomes,
   connect,
   type EstateAccess,
+  endAppointment,
   endCompanyAccess,
   endOccupancy,
   endRole,
@@ -341,6 +342,67 @@ describe("homes from before this existed", () => {
     ]);
   });
 
+  test("take it from what the app itself wrote too", async () => {
+    const estate = "Estate Before Checks, By The App";
+    const { rows } = await past.query(
+      `select h.label, o.kind, a.full_name as by, o.checked_by,
+              -- The start of the link that the latest entry for adding them is about.
+              o.added_at = (
+                select max(f.starts_at) from audit_log e join occupancies f on f.id = e.target_id
+                where e.action = 'occupancy.added' and f.home_id = o.home_id
+                  and f.person_id = o.person_id and f.kind = o.kind) as "from",
+              o.added_at = o.starts_at as "sameLink"
+       from occupancies o join homes h on h.id = o.home_id
+       join estates s on s.id = o.estate_id and s.name = $1
+       left join estate_people a on a.id = o.added_by
+       where o.ends_at is null order by h.label, o.id`,
+      [estate],
+    );
+    const link = (label: string, by: string, sameLink = true, kind = "owner") => ({
+      ...{ label, kind, by, checked_by: null, from: true, sameLink },
+    });
+    expect(rows).toEqual([
+      link("App 1 added", "App First"),
+      link("App 2 changed twice", "App First", false),
+      link("App 3 moved out and back, then changed", "App Second", false),
+      link("App 4 by the company", "App Company"),
+      link("App 5 household", "App Second", true, "tenant"),
+      link("App 5 household", "App First", true, "household"),
+      link("App 6 move-out cancelled", "App First"),
+      link("App 7 tenant, then owner", "App Second", false),
+    ]);
+
+    // Nobody has stopped managing, so nothing is listed until someone does.
+    const userId = await userIdOf("+2348099000010");
+    const estateId = (await past.query("select id from estates where name = $1", [estate])).rows[0]
+      .id;
+    const contact = { userId, estateId };
+    const labels = async () =>
+      (await withEstate(app.db, contact, (access) => listHomesToCheck(access, 100))).homes.map(
+        ({ label }) => label.slice(0, 5),
+      );
+    expect(await labels()).toEqual([]);
+    const roleOf = async (name: string) =>
+      (
+        await past.query(
+          `select r.id from estate_roles r join estate_people p on p.id = r.person_id
+           where r.estate_id = $1 and p.full_name = $2`,
+          [estateId, name],
+        )
+      ).rows[0].id;
+    const second = await roleOf("App Second");
+    await withEstate(app.db, contact, (access) => endRole(access, second));
+    expect(await labels()).toEqual(["App 3", "App 5", "App 7"]);
+    const { rows: current } = await past.query(
+      "select id from management_appointments where estate_id = $1",
+      [estateId],
+    );
+    await withEstate(app.db, contact, (access) => endAppointment(access, current[0].id), {
+      exclusive: true,
+    });
+    expect(await labels()).toEqual(["App 3", "App 4", "App 5", "App 7"]);
+  });
+
   test("row security and every trigger are back on", async () => {
     const { rows: tables } = await past.query(`
       select relname from pg_class where relname in ('occupancies', 'audit_log')
@@ -350,6 +412,60 @@ describe("homes from before this existed", () => {
       select tgname from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where c.relnamespace = 'public'::regnamespace and t.tgenabled <> 'O'`);
     expect(off).toEqual([]);
+  });
+});
+
+describe("a request that started before something else was saved", () => {
+  test("shows who was added since, by the clock and not by when it started", async () => {
+    const { contact, manager, give, homeId, moveIn } = await setUp();
+    const other = await give("manager");
+    await moveIn(manager, resident());
+    await as(contact, (access) => endRole(access, manager.roleId));
+    await as(contact, async (access) => {
+      const before = await listHomesToCheck(access, 100);
+      expect(before.homes[0]?.people).toHaveLength(1);
+      await as(other, async (access) => {
+        const { version, current } = await getHome(access, homeId);
+        const underId = current[0]?.id ?? "";
+        await addOccupancy(access, homeId, {
+          version,
+          ...{ kind: "household", underId, person: { ...resident(), fullName: "Just Added" } },
+        });
+      });
+      const after = await listHomesToCheck(access, 100);
+      expect(after.homes[0]?.people.map(({ fullName }) => fullName)).toEqual([
+        "A Resident",
+        "Just Added",
+      ]);
+      // What was shown before is refused, and what is shown now is checked whole.
+      const ask = ({ homes }: typeof after) =>
+        checkHomes(
+          access,
+          homes.map(({ homeId, seen }) => ({ homeId, seen })),
+        );
+      await expect(ask(before)).rejects.toMatchObject({ code: "changed" });
+      await ask(after);
+    });
+    const { rows } = await past.query(
+      "select checked_by from occupancies where home_id = $1 and ends_at is null",
+      [homeId],
+    );
+    expect(rows).toEqual([{ checked_by: contact.personId }, { checked_by: contact.personId }]);
+  });
+
+  test("leaves out someone who moved out since", async () => {
+    const { contact, manager, give, homeId, moveIn } = await setUp();
+    const other = await give("manager");
+    const link = await moveIn(manager, resident());
+    await as(contact, (access) => endRole(access, manager.roleId));
+    await as(contact, async (access) => {
+      expect((await listHomesToCheck(access, 100)).total).toBe(1);
+      await as(other, async (access) => {
+        const { version } = await getHome(access, homeId);
+        await endOccupancy(access, homeId, link, { version, lastDay: null });
+      });
+      expect(await listHomesToCheck(access, 100)).toEqual({ total: 0, homes: [] });
+    });
   });
 });
 
