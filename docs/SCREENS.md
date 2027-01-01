@@ -9,19 +9,29 @@ Inside an estate, every address starts with `/e/:estateId`. All screens have loa
 | Screen | Address | Who sees it | What it does | Status |
 |---|---|---|---|---|
 | Sign in | `/sign-in` | Anyone | Phone number, then a 6-digit code | Built |
-| Choose estate | `/estates` | Signed in | Every estate this person is linked to. People land here if they lose access | Built |
-| Overview | `/e/:estateId` | Contact, manager, committee | Number of homes and people, when the trial ends, and the first steps for a new estate | Built |
+| Choose estate | `/estates` | Signed in | Every estate this person is linked to, then any company they are an admin of. People land here if they lose access to an estate or company | Built |
+| Overview | `/e/:estateId` | Contact, manager, committee | Number of homes and people, when the trial ends, the management company (contact only), and the first steps for a new estate | Built |
 | Nothing for you here yet | `/e/:estateId` | Residents, staff, guards | Says so, and leads back to Choose estate | Built |
 | Homes | `/homes` | Contact, manager, committee | Find a home by its name, owner or tenant. Archived homes are at the end | Built |
 | Add homes | `/homes/add` | Manager | Paste one name on each line. Repeated names are listed and nothing is saved | Built |
 | Home | `/homes/:homeId` | Contact, manager, committee | People now and past people. The manager can cancel a move-out, change whether the owner lives there, rename and archive. The contact and manager can correct names | Built |
 | Add person | `/homes/:homeId/add-person` | Manager | Owner, main tenant or household member. Asks first if the number is saved under another name | Built |
 | Move out | `/homes/:homeId/move-out/:occupancyId` | Manager | End now, or at the end of a chosen day in Lagos. Says who else stops. Called "End ownership" for an owner who lives elsewhere | Built |
-| People and roles | `/people` | Contact, manager, committee | Who has a role. End roles and correct names | Built |
+| People and roles | `/people` | Contact, manager, committee | Who has a role, and who is a manager for the company. End roles and correct names. Only the company can end its own people's access | Built |
 | Add role | `/people/add-role` | Contact, manager | Only the roles this person may give | Built |
 | History | `/history` | Contact, manager, committee | Every change, newest first | Built |
+| Management company | `/company` | Contact | Who it is and whom it has chosen. Replace it or end it. Empty: appoint one | Built |
+| Appoint or replace a company | `/company/change` | Contact | Type the company's code, then check its name, who loses access at once and who stays. After a lost answer it looks at what was saved before offering anything again | Built |
+| Review access | `/review-access` | Contact | Everyone with a role and the company here when it was given. End roles. Former company people with a home are view only. Opens after appointing, replacing or ending | Built |
 
-Planned: Management company, Review access, Company estates and Company people (1b part 3).
+A company's own addresses start with `/c/:companyId` and are only for its admins. Its other people use Choose estate.
+
+| Screen | Address | Who sees it | What it does | Status |
+|---|---|---|---|---|
+| Company estates | `/c/:companyId` | Company admin | Estates that appointed the company, who can open each, and the code to give a contact | Built |
+| Company people | `/people` | Company admin | Everyone in the company and the estates they can open. Remove people. Advises a second admin | Built |
+| Add company person | `/people/add` | Company admin | Name, phone number, and whether they are an admin. Then leads to their estates | Built |
+| Estates for a person | `/people/:memberId` | Company admin | Give or end access to each estate | Built |
 
 ## Internal admin (`apps/internal-admin`)
 
@@ -34,9 +44,11 @@ For platform staff only, on its own server. Every screen that loads something ha
 | Estates | `/estates` | All staff | Find an estate by name or state. Shows when each trial ends | Checked |
 | Set up estate | `/estates/add` | Operations, admin | Details, then a review with the contact's phone number in large type. Back keeps what was typed. After a lost answer it says what was saved | Checked |
 | Estate | `/estates/:estateId` | All staff | Trial, electricity switch and contact's name. Operations and admin can change them. Never shows homes, people or history | Checked |
+| Companies | `/companies` | All staff | Find a management company by name or code. Never shows its people or estates | Built |
+| Add company | `/companies/add` | Operations, admin | Details, then a review with the first admin's phone number in large type. Back keeps what was typed. After a lost answer it says what was saved | Built |
 | Blocked numbers | `/blocked-numbers` | Operations, admin | Block or unblock a phone number. Never says whether it has an account | Checked |
 | Settings | `/settings` | All staff | Default trial length and the electricity master switch. Only an admin can change them | Checked |
 | Platform staff | `/staff` | Admin | Invite, change role, make a new link, replace a passkey, remove. A link is shown once, and leaving without copying it asks first. Nobody can change themselves | Checked |
 | Activity | `/activity` | Admin | What every member of staff did, newest first | Checked |
 
-Planned: Companies and Add company (1b part 3). See the [spec](specs/1b-people-and-admins.md).
+See the [spec](specs/1b-people-and-admins.md).
