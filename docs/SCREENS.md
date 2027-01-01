@@ -29,14 +29,14 @@ For platform staff only, on its own server. Every screen that loads something ha
 
 | Screen | Address | Who sees it | What it does | Status |
 |---|---|---|---|---|
-| Sign in | `/sign-in` | Anyone | Signs in with a passkey. Says so when the browser can't use one or the prompt was closed | Built |
-| Set up passkey | `/set-up-passkey#…` | Anyone with a link | Shows whose link it is, then saves a passkey. The link's secret leaves the address bar at once | Built |
-| Estates | `/estates` | All staff | Find an estate by name or state. Shows when each trial ends | Built |
-| Set up estate | `/estates/add` | Operations, admin | Details, then a review with the contact's phone number in large type. Back keeps what was typed. After a lost answer it says what was saved | Built |
-| Estate | `/estates/:estateId` | All staff | Trial, electricity switch and contact's name. Operations and admin can change them. Never shows homes, people or history | Built |
-| Blocked numbers | `/blocked-numbers` | Operations, admin | Block or unblock a phone number. Never says whether it has an account | Built |
-| Settings | `/settings` | All staff | Default trial length and the electricity master switch. Only an admin can change them | Built |
-| Platform staff | `/staff` | Admin | Invite, change role, make a new link, replace a passkey, remove. A link is shown once, and leaving without copying it asks first. Nobody can change themselves | Built |
-| Activity | `/activity` | Admin | What every member of staff did, newest first | Built |
+| Sign in | `/sign-in` | Anyone | Signs in with a passkey. Says so when the browser can't use one or the prompt was closed | Checked |
+| Set up passkey | `/set-up-passkey#…` | Anyone with a link | Shows whose link it is, then saves a passkey. The link's secret leaves the address bar at once | Checked |
+| Estates | `/estates` | All staff | Find an estate by name or state. Shows when each trial ends | Checked |
+| Set up estate | `/estates/add` | Operations, admin | Details, then a review with the contact's phone number in large type. Back keeps what was typed. After a lost answer it says what was saved | Checked |
+| Estate | `/estates/:estateId` | All staff | Trial, electricity switch and contact's name. Operations and admin can change them. Never shows homes, people or history | Checked |
+| Blocked numbers | `/blocked-numbers` | Operations, admin | Block or unblock a phone number. Never says whether it has an account | Checked |
+| Settings | `/settings` | All staff | Default trial length and the electricity master switch. Only an admin can change them | Checked |
+| Platform staff | `/staff` | Admin | Invite, change role, make a new link, replace a passkey, remove. A link is shown once, and leaving without copying it asks first. Nobody can change themselves | Checked |
+| Activity | `/activity` | Admin | What every member of staff did, newest first | Checked |
 
 Planned: Companies and Add company (1b part 3). See the [spec](specs/1b-people-and-admins.md).
