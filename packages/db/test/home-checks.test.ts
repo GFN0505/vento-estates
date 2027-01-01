@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, inject, test, vi } from "vitest";
 import { scopeSettings } from "../src/access.ts";
 import {
   addHomes,
@@ -18,6 +18,7 @@ import {
   giveCompanyAccess,
   giveRole,
   listHomesToCheck,
+  renamePerson,
   withCompany,
   withEstate,
 } from "../src/index.ts";
@@ -403,6 +404,11 @@ describe("homes from before this existed", () => {
     expect(await labels()).toEqual(["App 3", "App 4", "App 5", "App 7"]);
   });
 
+  // Without them it took half a minute for 27,500 links.
+  test("are counted before they are matched with the history", () => {
+    expect(inject("countedByMigration")).toEqual(["audit_log", "occupancies"]);
+  });
+
   test("row security and every trigger are back on", async () => {
     const { rows: tables } = await past.query(`
       select relname from pg_class where relname in ('occupancies', 'audit_log')
@@ -467,6 +473,158 @@ describe("a request that started before something else was saved", () => {
       expect(await listHomesToCheck(access, 100)).toEqual({ total: 0, homes: [] });
     });
   });
+});
+
+describe("what a check makes others wait for", () => {
+  const connection = async () => {
+    const client = new pg.Client({ connectionString: urls.app });
+    await client.connect();
+    return client;
+  };
+  const codeOf = (work: Promise<unknown>) =>
+    work.then(
+      () => "saved",
+      (error: { code?: string }) => error.code,
+    );
+
+  test("one that will be refused never waits for a person, so it can't hold up their role's end", async () => {
+    const { contact, manager, homeId, moveIn, list } = await setUp();
+    await moveIn(manager, { personId: manager.personId });
+    const ask = (who: Who, seen: string) =>
+      codeOf(as(who, (access) => checkHomes(access, [{ homeId, seen }])));
+    const holder = await connection();
+    try {
+      await holder.query("begin");
+      await holder.query("select take_person($1)", [manager.personId]);
+      // Not listed.
+      expect(await ask(contact, "x")).toBe("changed");
+      await past.query(
+        "update occupancies set added_by = null, added_at = null where home_id = $1",
+        [homeId],
+      );
+      const seen = (await list()).homes[0]?.seen ?? "";
+      expect(await ask(contact, "x")).toBe("changed");
+      expect(await ask(manager, seen)).toBe("own_home");
+      // One that is fine does wait for them.
+      expect(await ask(contact, seen)).toBe("busy");
+      await holder.query("rollback");
+      expect(await ask(contact, seen)).toBe("saved");
+    } finally {
+      await holder.end();
+    }
+  });
+
+  test.each([
+    ["homes", "select 1 from homes where id = $1 for update"],
+    [
+      "people",
+      "select take_person(person_id) from occupancies where home_id = $1 and ends_at is null",
+    ],
+  ])("gives up soon when many %s come free one after another", async (_name, lock) => {
+    const { contact, manager, list } = await setUp();
+    const added = await as(manager, (access) =>
+      addHomes(
+        access,
+        Array.from({ length: 8 }, (_, n) => `Slow ${n}`),
+      ),
+    );
+    for (const { id } of added) {
+      await as(manager, (access) =>
+        addOccupancy(access, id, {
+          version: 1,
+          ...{ kind: "owner", livesHere: true, person: resident() },
+        }),
+      );
+    }
+    await as(contact, (access) => endRole(access, manager.roleId));
+    const homes = (await list()).homes.map(({ homeId, seen }) => ({ homeId, seen }));
+    expect(homes).toHaveLength(8);
+    // In the order the check takes them, each free less than half a second after the one before.
+    const order = await past.query(
+      `select home_id as id from occupancies where home_id = any($1::uuid[])
+       order by ${lock.includes("take_person") ? "person_id" : "home_id"}`,
+      [homes.map(({ homeId }) => homeId)],
+    );
+    const holders = await Promise.all(order.rows.map(connection));
+    try {
+      for (const [n, { id }] of order.rows.entries()) {
+        await holders[n]?.query("begin");
+        await holders[n]?.query("select set_config('app.estate_id', $1, true)", [contact.estateId]);
+        expect((await holders[n]?.query(lock, [id]))?.rows).toHaveLength(1);
+      }
+      const freeing = holders.map(async (holder, n) => {
+        await new Promise((resolve) => setTimeout(resolve, 400 * (n + 1)));
+        await holder.query("rollback");
+      });
+      const started = performance.now();
+      const answer = await codeOf(as(contact, (access) => checkHomes(access, homes)));
+      const took = performance.now() - started;
+      expect(answer).toBe("busy");
+      // It did wait for more than one, and stopped well before a change of company would.
+      expect(took).toBeGreaterThan(550);
+      expect(took).toBeLessThan(1400);
+      await Promise.all(freeing);
+    } finally {
+      await Promise.all(holders.map((holder) => holder.end()));
+    }
+    // And the transaction's own limits are as they were.
+    await as(contact, async (access) => {
+      const limits = async () =>
+        (
+          await access.tx.execute(
+            sql`select current_setting('statement_timeout') as s, current_setting('lock_timeout') as l`,
+          )
+        ).rows;
+      const before = await limits();
+      expect(before).toEqual([{ s: "15s", l: "500ms" }]);
+      await checkHomes(access, homes);
+      expect(await limits()).toEqual(before);
+    });
+  });
+
+  test("a statement stopped half way is busy, and a slow one is logged without its values", async () => {
+    const { contact } = await setUp();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const slow = as(contact, async ({ tx }) => {
+        await tx.execute(sql`select set_config('statement_timeout', '50ms', true)`);
+        await tx.execute(sql`select pg_sleep(5), ${"Private Name"}::text`);
+      });
+      expect(await codeOf(slow)).toBe("busy");
+      expect(logged.mock.calls).toEqual([
+        ['{"error":"statement_timeout","code":"57014","query":"select pg_sleep(5), $1::text"}'],
+      ]);
+      logged.mockClear();
+      // What PostgreSQL says when a wait for a lock runs out just as the lock comes free.
+      const stopped = as(contact, ({ tx }) =>
+        tx.execute(sql`select pg_cancel_backend(pg_backend_pid()), pg_sleep(1)`),
+      );
+      expect(await codeOf(stopped)).toBe("busy");
+      expect(logged).not.toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
+
+test("a corrected name, of the person or of who stands behind them, is a change", async () => {
+  const { contact, manager, homeId, moveIn, list } = await setUp();
+  await moveIn(manager, resident());
+  await as(contact, (access) => endRole(access, manager.roleId));
+  const { rows } = await past.query("select person_id as id from occupancies where home_id = $1", [
+    homeId,
+  ]);
+  for (const [id, previousName] of [
+    [rows[0].id, "A Resident"],
+    [manager.personId, "A manager"],
+  ]) {
+    const seen = (await list()).homes[0]?.seen ?? "";
+    await as(contact, (access) =>
+      renamePerson(access, id, { fullName: `New ${previousName}`, previousName }),
+    );
+    const check = as(contact, (access) => checkHomes(access, [{ homeId, seen }]));
+    await expect(check).rejects.toMatchObject({ code: "changed" });
+  }
 });
 
 describe("gaps and dates", () => {

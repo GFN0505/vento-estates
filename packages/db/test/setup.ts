@@ -1,5 +1,6 @@
 import type { LagosDate } from "@vento-living/domain";
 import pg from "pg";
+import type { TestProject } from "vitest/node";
 import {
   addHomes,
   addOccupancy,
@@ -278,7 +279,7 @@ async function addHomesByTheApp() {
  * to real data. One session is for a number that was already blocked. `staff.test.ts` checks the
  * result.
  */
-export const setup = async () => {
+export const setup = async (project: TestProject) => {
   await resetTestDatabase("db", "0004_harden_homes.sql");
   const { owner, platform } = testUrls("db");
   const before = new pg.Client({ connectionString: platform });
@@ -321,5 +322,37 @@ export const setup = async () => {
   await migrate(owner, "0007_quick_policies.sql");
   await addHomesBeforeChecks(owner);
   await addHomesByTheApp();
-  await migrate(owner);
+  const superuser = new pg.Client({ connectionString: testUrls("db").superuser });
+  await superuser.connect();
+  try {
+    // So only the migration itself can count the rows.
+    const tables = ["occupancies", "audit_log"];
+    for (const table of tables) {
+      await superuser.query(`alter table ${table} set (autovacuum_enabled = false)`);
+    }
+    await superuser.query("delete from pg_statistic where starelid = any($1::regclass[])", [
+      tables,
+    ]);
+    await migrate(owner);
+    const { rows } = await superuser.query<{ name: string }>(
+      "select distinct tablename as name from pg_stats where tablename = any($1) order by 1",
+      [tables],
+    );
+    project.provide(
+      "countedByMigration",
+      rows.map(({ name }) => name),
+    );
+    for (const table of tables) {
+      await superuser.query(`alter table ${table} reset (autovacuum_enabled)`);
+    }
+  } finally {
+    await superuser.end();
+  }
 };
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    /** The tables that `0008` gathered statistics for. */
+    countedByMigration: string[];
+  }
+}

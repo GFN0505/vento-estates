@@ -182,8 +182,9 @@ export async function listPeople({ tx, estateId, roles }: EstateAccess) {
         and is_current(o.starts_at, o.ends_at)
       join homes h on h.estate_id = o.estate_id and h.id = o.home_id
       where r.estate_id = ${estateId} and r.ended_at is null`);
-    // Only for people with a role to end here. Beside someone who is here only for the company,
-    // it would say that a resident works there.
+    // Only for people with a role to end here. Someone who is here only for the company has none,
+    // so we don't say that a resident works there. Someone with both does show a company and a
+    // home, on purpose: whoever ends that role must see that the home still opens the estate.
     for (const person of people.values()) if (person.roles.length > 0) person.homes = [];
     for (const { personId, id, label } of inLabelOrder(rows)) {
       people.get(personId)?.homes?.push({ id, label });

@@ -119,7 +119,7 @@ export async function withEstate<T>(
     if (exclusive) {
       // Its own transaction, and no lock, so a stranger can't make anyone wait.
       await db.transaction(async (tx) => {
-        await tx.execute(sql`select ${scope}`);
+        await tx.execute(sql`select ${scope}, ${limitRowWaits}`);
         check(await readAccess(tx, claim));
       });
     }

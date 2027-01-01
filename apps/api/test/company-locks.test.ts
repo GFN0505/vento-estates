@@ -304,6 +304,14 @@ test("every request and company change waits only briefly for a row, before and 
       { lock_timeout: "500ms" },
     ]);
   }
+  // The first look at the person, before the estate's lock, waits no longer either.
+  const looks: ReturnType<typeof limit>[] = [];
+  const check = (access: EstateAccess) => void looks.push(limit(access));
+  await withEstate(pool.db, claim, async () => {}, { exclusive: true, check });
+  expect(await Promise.all(looks)).toEqual([
+    [{ lock_timeout: "500ms" }],
+    [{ lock_timeout: "500ms" }],
+  ]);
   const admin = { userId: await userIdOf(company.phone), companyId: company.id };
   expect(await withCompany(pool.db, admin, limit, { change: true })).toEqual([
     { lock_timeout: "500ms" },

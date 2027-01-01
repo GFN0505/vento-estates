@@ -5,7 +5,7 @@ import type { EstateAccess } from "./access.ts";
 import { actorOf, recordAudits } from "./audit.ts";
 import { inLabelOrder } from "./homes.ts";
 import { kindOrder, lastDayOf } from "./occupancies.ts";
-import { Refused } from "./refused.ts";
+import { codeOf, Refused } from "./refused.ts";
 
 // Homes that someone should look at again, because whoever stood behind a person there has stopped
 // managing the estate, or the person has lost a role. See decision 0020.
@@ -100,10 +100,14 @@ type Row = {
 type HomeRow = { id: string; label: string; version: number };
 
 /** Changes whenever the line would say something else, or the person has lost something again. */
-const fingerprint = ({ id, version }: HomeRow, here: Row[]) =>
-  createHash("sha256")
-    .update(JSON.stringify([id, version, ...here.map(({ facts }) => facts).sort()]))
+const fingerprint = ({ id, version }: HomeRow, here: Row[], names: Map<string, string>) => {
+  const shown = here.map(({ facts, personId, behindId }) =>
+    JSON.stringify([facts, names.get(personId), behindId && names.get(behindId)]),
+  );
+  return createHash("sha256")
+    .update(JSON.stringify([id, version, ...shown.sort()]))
     .digest("hex");
+};
 
 /**
  * What to show for each of these homes that is on the list now. The homes are read before this,
@@ -148,7 +152,7 @@ async function readLines(access: EstateAccess, homes: HomeRow[]) {
     return {
       homeId: home.id,
       label: home.label,
-      seen: fingerprint(home, here),
+      seen: fingerprint(home, here, names),
       group: here[0].group,
       mayCheck: mayCheckOwn || here.every((row) => row.personId !== personId),
       people: here
@@ -203,33 +207,70 @@ export async function listHomesToCheck(access: EstateAccess, limit: number) {
   return { total, homes: shown.length === 0 ? [] : await readLines(access, shown) };
 }
 
-/** Checks all of them or none. `seen` is what the person was shown for that home. */
-export async function checkHomes(
-  access: EstateAccess,
-  wanted: { homeId: string; seen: string }[],
-): Promise<void> {
-  const { tx, estateId } = access;
-  const homeIds = sql`any(${sql.param(wanted.map(({ homeId }) => homeId))}::uuid[])`;
-  // Homes, then people, each in id order, so two checks can't block each other. Each is its own
-  // statement, so it sees what whoever held the lock has saved.
-  const { rows: homes } = await tx.execute<HomeRow>(sql`
-    select id, label, version from homes where estate_id = ${estateId} and id = ${homeIds}
-    order by id for no key update`);
-  if (homes.length < wanted.length) throw new Refused("not_found");
-  await tx.execute(sql`
-    select take_person(person_id) from (
-      select distinct person_id from occupancies
-      where estate_id = ${estateId} and home_id = ${homeIds}
-        and is_current(starts_at, ends_at, clock_timestamp())
-      order by person_id) here`);
+type Wanted = { homeId: string; seen: string }[];
 
-  const lines = await readLines(access, homes);
+/** Refuses unless every home is listed, is as it was shown, and may be checked with the others. */
+function assertAsShown(lines: Awaited<ReturnType<typeof readLines>>, wanted: Wanted) {
   if (lines.some(({ mayCheck }) => !mayCheck)) throw new Refused("own_home");
   const seenNow = new Map(lines.map(({ homeId, seen }) => [homeId, seen]));
   if (wanted.some(({ homeId, seen }) => seenNow.get(homeId) !== seen)) throw new Refused("changed");
   if (lines.length > 1 && lines.some(({ group }) => group === "one_by_one")) {
     throw new Refused("check_one_by_one");
   }
+}
+
+/**
+ * How long a check may spend getting all its locks. Each wait has its own limit, but 50 homes that
+ * come free one after another would add up, and the estate's lock is held meanwhile.
+ */
+const lockBudget = 700;
+
+/** Runs one statement that waits for several locks. Later statements have the limit they had. */
+async function takeLocks<T extends Record<string, unknown>>(
+  tx: EstateAccess["tx"],
+  milliseconds: number,
+  query: SQL,
+): Promise<T[]> {
+  const { rows: limits } = await tx.execute<{ before: string }>(sql`
+    with now as materialized (select current_setting('statement_timeout') as before)
+    select before, set_config('statement_timeout', ${`${milliseconds}ms`}, true) from now`);
+  // Our own limit, so it isn't reported as a slow query.
+  const { rows } = await tx.execute<T>(query).catch((error: unknown) => {
+    throw codeOf(error) === "57014" ? new Refused("busy") : error;
+  });
+  await tx.execute(sql`select set_config('statement_timeout', ${limits[0]?.before}, true)`);
+  return rows as T[];
+}
+
+/** Checks all of them or none. `seen` is what the person was shown for that home. */
+export async function checkHomes(access: EstateAccess, wanted: Wanted): Promise<void> {
+  const { tx, estateId } = access;
+  const homeIds = sql`any(${sql.param(wanted.map(({ homeId }) => homeId))}::uuid[])`;
+  const started = performance.now();
+  // Homes, then people, each in id order, so two checks can't block each other. Each is its own
+  // statement, so what we read after it has whatever the one who held the lock saved.
+  const homes = await takeLocks<HomeRow>(
+    tx,
+    lockBudget,
+    sql`select id, label, version from homes where estate_id = ${estateId} and id = ${homeIds}
+        order by id for no key update`,
+  );
+  if (homes.length < wanted.length) throw new Refused("not_found");
+  // Before we lock any people. Otherwise a manager could hold up the end of their own role with
+  // checks that are refused anyway.
+  assertAsShown(await readLines(access, homes), wanted);
+  await takeLocks(
+    tx,
+    Math.max(100, Math.round(lockBudget - (performance.now() - started))),
+    sql`select take_person(person_id) from (
+          select distinct person_id from occupancies
+          where estate_id = ${estateId} and home_id = ${homeIds}
+            and is_current(starts_at, ends_at, clock_timestamp())
+          order by person_id) here`,
+  );
+  // Again, because someone may have lost a role while we waited.
+  const lines = await readLines(access, homes);
+  assertAsShown(lines, wanted);
 
   const links = lines.flatMap(({ people }) => people.map(({ id }) => id));
   // Any change asks for a check. The database fills in who and when.

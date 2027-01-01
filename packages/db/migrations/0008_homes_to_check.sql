@@ -35,6 +35,10 @@ alter table occupancies no force row level security;
 alter table audit_log   no force row level security;
 alter table occupancies disable trigger user;
 
+-- Without up-to-date statistics PostgreSQL compares every link with every entry, which took half a
+-- minute for 27,500 links.
+analyze occupancies, audit_log;
+
 update occupancies o set added_by = first.actor_id, added_at = first.starts_at
 from (
   select distinct on (l.id) l.id, e.actor_id, f.starts_at
