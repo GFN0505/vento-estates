@@ -130,5 +130,6 @@ We track failed jobs, webhook delays, pending payments, unmatched settlements, g
 | Vitest, rules                 | Money, permissions, pricing, pass checks      |
 | Vitest with a real PostgreSQL | Isolation, ledger, audit log, races           |
 | Playwright                    | Both admins and the visitor page              |
+| Jest with `jest-expo`         | Phone screens, without a phone                |
 | Maestro                       | Resident and guard apps                       |
 | By hand on real phones        | Low-cost Android, sunlight, night, no network |

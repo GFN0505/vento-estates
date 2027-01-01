@@ -4,6 +4,15 @@
 
 See the main [README](../README.md#run-it-locally). `docker-compose.yml` holds throwaway passwords that are safe only on your own computer.
 
+## Resident app
+
+It is a bare app so far: one screen that proves our shared packages work in it. It hasn't run on a phone or an emulator yet.
+
+- `pnpm --filter @vento-living/resident start` serves it to this computer only, on port 8091. `pnpm build` bundles it for Android and iPhone.
+- **Versions:** Expo decides them. Use the list for the installed SDK in `expo/bundledNativeModules.json`, never the newest from npm. React must be exactly the version React Native was built with, so it can differ from the web sites.
+- **Large downloads:** `expo start --android` can install Expo Go, and `expo run:android` starts Gradle downloads. Ask first.
+- Expo makes the `android` and `ios` folders. They are never committed.
+
 ## Database roles
 
 | Role | Used by | Power |
