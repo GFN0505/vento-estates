@@ -522,12 +522,31 @@ test.describe("with made-up homes", () => {
     await expect(dialog.getByRole("button", { name: "End role" })).toBeInViewport({ ratio: 1 });
   });
 
-  test("your own home says who to ask", async ({ page, estate }) => {
+  test("ticked homes you turn out to be linked to are named", async ({ page, estate }) => {
+    const data = await openMocked(page, estate.id, recents(3));
+    for (const home of ["House 1", "House 2", "House 3"]) await tick(page, home).check();
+    await page.route(checkUrl, (route) => {
+      const homes = recents(3).map((home, index) => ({ ...home, mayCheck: index === 2 }));
+      data["/estate/homes-to-check"] = { total: 3, homes };
+      return refuse(route, 409, "own_home", "You're linked to this home.");
+    });
+    await press(page, "Mark 3 homes as checked");
+    await expect(page.getByRole("alert")).toContainText(
+      "Nothing was saved this time. You're linked to House 1 and House 2, so you can't check them.",
+    );
+    await expect(row(page, "House 1")).toContainText("You're linked to this home");
+    await expect(row(page, "House 3")).not.toContainText("You're linked");
+    await expect(page.getByRole("checkbox")).toHaveCount(1);
+    await expect(tick(page, "House 3")).toBeChecked();
+    await expect(page.getByRole("button", { name: "Mark 1 home as checked" })).toBeVisible();
+  });
+
+  test("a home you are linked to says who can check it", async ({ page, estate }) => {
     const own = { ...homeToCheck, mayCheck: false };
     await openMocked(page, estate.id, [own, { ...recent(1), mayCheck: false }]);
     for (const home of ["Flat 9", "House 1"]) {
       await expect(row(page, home)).toContainText(
-        "Ask the estate owner contact or another manager to check it.",
+        "You're linked to this home, so you can't check it. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.",
       );
       await expect(row(page, home).getByRole("button")).toHaveCount(0);
     }
@@ -676,7 +695,7 @@ test("what a tenant does to their household reads well, by the estate's own name
     .getByRole("listitem")
     .filter({ hasText: "Tola Tenant, " });
   await expect(byTola).toContainText([
-    /^Ended Bola Brother's access to Flat 2 on \d+ \w+ \d{4} Tola Tenant, /,
+    /^Ended Bola Brother's access to Flat 2 Tola Tenant, /,
     /^Stopped Gabriel Guard from answering gate requests at Flat 2 Tola Tenant, /,
     /^Allowed Gabriel Guard to answer gate requests at Flat 2 Tola Tenant, /,
     /^Added Bola Brother to Flat 2 as a household member Tola Tenant, /,
@@ -684,6 +703,49 @@ test("what a tenant does to their household reads well, by the estate's own name
   ]);
   await expect(byTola).toHaveCount(5);
   await expectNoSidewaysScroll(page);
+});
+
+test("a manager a tenant adds can't check that home, and is told why", async ({ page, estate }) => {
+  const { contact, manager } = estate;
+  const otherPhone = testPhone();
+  const { roleId } = await contact.giveRole("manager", "Olu Other", otherPhone);
+  const other = await actAs(otherPhone, estate.id);
+  // A former guard, so the home is checked alone and asks first.
+  const tenantPhone = testPhone();
+  const guard = await manager.giveRole("guard", "Tola Tenant", tenantPhone);
+  const homeId = await moveIn(other, "Flat 2", "Tola Tenant", tenantPhone);
+  await contact.send("DELETE", `/estate/roles/${guard.roleId}`);
+  await contact.send("DELETE", `/estate/roles/${roleId}`);
+
+  await open(page, manager.phone, estate, "/homes-to-check");
+  await press(page, "Mark as checked Flat 2");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Tola Tenant, main tenant");
+  // The tenant adds her while the question is open.
+  const tenant = await actAs(tenantPhone, estate.id);
+  await tenant.send("POST", `/estate/my-homes/${homeId}/household`, {
+    fullName: "Aunty M",
+    phone: manager.phone,
+  });
+  await dialog.getByRole("button", { name: "Mark as checked", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "You're linked to Flat 2, so you can't check it. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.",
+  );
+  await expect(dialog.getByRole("alert")).toBeInViewport();
+  await dialog.getByRole("button", { name: "Go back" }).click();
+  const flat = row(page, "Flat 2");
+  await expect(flat).toContainText("You're linked to this home, so you can't check it.");
+  await expect(flat).toContainText("Mary Manager");
+  await expect(flat.getByText("Added by the owner or tenant", { exact: true })).toHaveCount(1);
+  await expect(flat).not.toContainText(/aunty|your home/i);
+  await expect(flat.getByRole("button")).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Phone number")).toBeVisible();
+
+  await open(page, contact.phone, estate, "/homes-to-check");
+  await checkAlone(page, "Flat 2");
+  await expect(page.getByText("Flat 2 is checked. No homes left to check.")).toBeVisible();
 });
 
 test("ending a role names their home, which is then listed", async ({ page, estate }) => {
@@ -801,7 +863,7 @@ test("a manager checks other homes but not their own, and committee can't look",
   await expect(link).toContainText("1 home needs checking");
   await link.click();
   await expect(row(page, "House 1")).toContainText("Added by Olu Other");
-  await expect(row(page, "House 1")).toContainText("This is your home.");
+  await expect(row(page, "House 1")).toContainText("You're linked to this home");
   await expect(page.getByRole("button", { name: /^Mark/ })).toHaveCount(0);
   await expect(page.getByText("open the home and move them out")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();

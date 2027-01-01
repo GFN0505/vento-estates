@@ -1,5 +1,5 @@
 import type { HistoryEntry, HomePerson, PersonToCheck } from "@vento-living/contracts";
-import { type EstateRole, lagosDate } from "@vento-living/domain";
+import type { EstateRole } from "@vento-living/domain";
 import { count, listNames, lower, showDate, showDay, trialReasonNames } from "@vento-living/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
@@ -81,6 +81,10 @@ export function describeStandsBehind(person: PersonToCheck): string | undefined 
   return line ? line.charAt(0).toUpperCase() + line.slice(1) : "We don't know who added them";
 }
 
+/** Why a manager can't check these homes. They may be there only because a resident added them. */
+export const linkedToHomes = (homes: string[]) =>
+  `You're linked to ${listNames(homes)}, so you can't check ${homes.length > 1 ? "them" : "it"}. The estate owner contact can. If you shouldn't be linked, a manager can end your link, or move out the main person.`;
+
 /** Up to three names, or how many there are: "40 estates". */
 export const nameOrCount = (names: string[], many: string) =>
   names.length > 3 ? `${names.length.toLocaleString("en-NG")} ${many}` : listNames(names);
@@ -91,7 +95,6 @@ const withHousehold = (size: number | undefined) => (size ? `, with ${householdO
 /** One plain sentence for each entry. Who did it is shown beside it. */
 export function describeEntry({
   action,
-  createdAt,
   personName,
   homeLabel,
   companyName,
@@ -127,12 +130,8 @@ export function describeEntry({
       if (details.kind === "household") return `Added ${person} to ${home} as a household member`;
       return `Added ${person} to ${home}${details.kind ? ` as ${lower(kindNames[details.kind])}` : ""}`;
     case "occupancy.ended":
-      // A resident removes someone straight away, and never chooses a last day. The entry doesn't
-      // say which it was, and this is true of a manager choosing today as well.
-      if (details.kind === "household" && details.lastDay === lagosDate(new Date(createdAt))) {
-        return `Ended ${person}'s access to ${home} on ${showDay(details.lastDay)}`;
-      }
-      return details.lastDay
+      // Without `now`, access may have lasted until the end of that day.
+      return details.lastDay && !details.now
         ? `Set ${person}'s last day at ${home} to ${showDay(details.lastDay)}${withHousehold(details.household)}`
         : `Ended ${person}'s access to ${home}${withHousehold(details.household)}`;
     case "occupancy.end_cancelled":

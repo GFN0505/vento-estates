@@ -171,6 +171,15 @@ test("sets and cancels a last day, then ends access for the whole household", as
   await page.getByRole("dialog").getByRole("button", { name: "Archive home" }).click();
   await expect(page.getByText(/This home was archived on/)).toBeVisible();
   await expect(past.getByRole("listitem")).toHaveCount(2);
+
+  await page.getByRole("link", { name: "History" }).click();
+  const history = page.getByRole("list", { name: "Changes, newest first" });
+  await expect(
+    history.getByText(`Ended Tola Tenant's access to ${home.label}, with 1 household member`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(history.getByText(/^Set Tola Tenant's last day at /)).toHaveCount(1);
 });
 
 test("says so when someone else changed the home first, and keeps what was typed", async ({

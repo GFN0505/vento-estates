@@ -1,4 +1,5 @@
 import type { HistoryEntry, HomeAnswer, HomeList } from "@vento-living/contracts";
+import type { LagosDate } from "@vento-living/domain";
 import {
   codeFor,
   expect,
@@ -119,6 +120,46 @@ test("older changes take focus to the first of them, even when there are more", 
     await page.getByRole("button", { name: "Show older changes" }).click();
     await expect(page.getByRole("listitem").filter({ hasText: first })).toBeFocused();
   }
+});
+
+test("History says access ended only when it stopped at once", async ({ page, estate }) => {
+  await signIn(page, estate.manager.phone);
+  const ended = (id: string, details: HistoryEntry["details"]): HistoryEntry => ({
+    id,
+    createdAt: "2027-01-04T09:00:00.000Z",
+    action: "occupancy.ended",
+    actorId: "mary",
+    actorName: "Mary Manager",
+    personName: "Bola Brother",
+    homeLabel: "Flat 2",
+    companyName: null,
+    previousCompanyName: null,
+    details,
+  });
+  const today = "2027-01-04" as LagosDate;
+  const later = "2027-01-20" as LagosDate;
+  const entries = [
+    ended("now", { kind: "household", lastDay: today, now: true, household: 0 }),
+    ended("now-main", { kind: "tenant", lastDay: today, now: true, household: 2 }),
+    ended("today", { kind: "household", lastDay: today, household: 0 }),
+    ended("later", { kind: "tenant", lastDay: later, household: 1 }),
+    // From before `now` was recorded, when we can't tell. Nothing may say it ended at once.
+    ended("old", { kind: "owner", lastDay: today, household: 0 }),
+  ];
+  await page.route("**/api/estate/audit*", (route) =>
+    route.fulfill({ json: { entries, next: null } }),
+  );
+  await page.goto(`/e/${estate.id}/history`);
+  const who = " Mary Manager, 4 Jan 2027 at 10:00";
+  await expect(
+    page.getByRole("list", { name: "Changes, newest first" }).getByRole("listitem"),
+  ).toHaveText([
+    `Ended Bola Brother's access to Flat 2${who}`,
+    `Ended Bola Brother's access to Flat 2, with 2 household members${who}`,
+    `Set Bola Brother's last day at Flat 2 to 4 Jan 2027${who}`,
+    `Set Bola Brother's last day at Flat 2 to 20 Jan 2027, with 1 household member${who}`,
+    `Set Bola Brother's last day at Flat 2 to 4 Jan 2027${who}`,
+  ]);
 });
 
 test("a session ended elsewhere leads to Sign in", async ({ page, estate }) => {
