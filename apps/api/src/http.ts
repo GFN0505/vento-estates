@@ -1,5 +1,6 @@
 import { type ApiError, type ErrorCode, idParam } from "@vento-living/contracts";
 import {
+  householdLimits,
   NoCompanyAccess,
   NoEstateAccess,
   Refused,
@@ -43,7 +44,10 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   move_out_pending: [409, "Cancel their move-out first."],
   only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
   check_one_by_one: [409, "Check this home by itself."],
-  own_home: [409, "You can't check your own home. Ask the owner contact or another manager."],
+  own_home: [
+    409,
+    "You're linked to this home, so you can't check it. The owner contact can. If you don't live there, a manager can end your link, or move out the main person.",
+  ],
   already_has_role: [409, "This person already has that role."],
   already_appointed: [409, "This company already manages this estate."],
   already_in_company: [409, "Someone in this company already uses this phone number."],
@@ -53,9 +57,16 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   own_number: [409, "That is your own phone number."],
   household_full: [
     409,
-    "Residents have added 10 people to this home, which is the most allowed. Remove someone first.",
+    `Residents have added ${householdLimits.addedByResidents} people to this home, which is the most allowed. Remove someone first.`,
   ],
-  too_many_tries: [429, "That is 10 tries in an hour. Please wait an hour, then try again."],
+  too_many_tries: [
+    429,
+    `That is ${householdLimits.triesPerHour} tries in an hour. Please wait an hour, then try again.`,
+  ],
+  too_many_switches: [
+    429,
+    `That is ${householdLimits.switchesPerHour} changes in an hour. Please wait an hour, then try again.`,
+  ],
   already_set_up: [409, "This is already set up, with different details."],
   not_yourself: [403, "You can't change your own access. Ask another admin."],
   link_not_valid: [410, "This link no longer works. Ask an admin for a new one."],
@@ -111,6 +122,12 @@ function asRefusal(error: Error): Error {
   return error;
 }
 
+/** Some refusals share a code, and differ only in the message. */
+function codeFor(reason: RefusedCode): ErrorCode {
+  if (reason === "only_owners_live_elsewhere") return "invalid_input";
+  return reason === "too_many_switches" ? "too_many_tries" : reason;
+}
+
 const errorBody = (requestId: string, code: ErrorCode, message: string, details?: object) =>
   ({ error: { code, message, requestId, ...(details && { details }) } }) as ApiError;
 
@@ -131,7 +148,7 @@ export function startApp<E extends Env & { Variables: RequestIdVariables }>() {
     if (error instanceof Refused) {
       const reason: RefusedCode = error.code;
       const [status, message] = refusals[reason];
-      const code = reason === "only_owners_live_elsewhere" ? "invalid_input" : reason;
+      const code = codeFor(reason);
       return c.json(errorBody(c.var.requestId, code, message, error.details), status);
     }
     const refusal = asRefusal(error);

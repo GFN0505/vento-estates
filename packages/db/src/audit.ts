@@ -26,7 +26,8 @@ export type AuditEvent =
   | {
       action: "occupancy.ended";
       targetId: string;
-      details: OccupancyDetails & { lastDay: LagosDate; household: number };
+      /** `now`: access stopped at once, and not at the end of the last day. */
+      details: OccupancyDetails & { lastDay: LagosDate; household: number; now?: true };
     }
   | { action: "occupancy.end_cancelled"; targetId: string; details: OccupancyDetails }
   | {
@@ -73,6 +74,7 @@ export type AuditDetails = Partial<
       household: number;
       livesHere: boolean;
       on: boolean;
+      now: true;
     }
 >;
 

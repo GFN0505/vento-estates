@@ -16,6 +16,7 @@ import {
   giveRole,
   listHomesToCheck,
   Refused,
+  removeHouseholdMember,
   withEstate,
   withHome,
 } from "../src/index.ts";
@@ -96,11 +97,15 @@ async function setUp() {
 }
 type Resident = Who & { linkId: string; homeId: string };
 
+const keysOf = ({ userId }: Who) => ({
+  tries: Buffer.from(userId.replaceAll("-", ""), "hex"),
+  switches: Buffer.from(`switches ${userId}`),
+});
 /** As the app does. */
 async function add(by: Resident, person: Person = someone("Typed Name")) {
   const result = await as(by, (access) =>
     withHome(access, by.homeId, "household.manage", (home) =>
-      addHouseholdMember(home, person, Buffer.from(by.userId.replaceAll("-", ""), "hex")),
+      addHouseholdMember(home, person, keysOf(by)),
     ),
   );
   if (result instanceof Refused) throw result;
@@ -162,7 +167,7 @@ describe("households from before residents could add anyone", () => {
       const memberId = member?.id as string;
       const { people } = await as(tenant, (access) =>
         withHome(access, tenant.homeId, "household.manage", (home) =>
-          changeGateAnswers(home, memberId, true),
+          changeGateAnswers(home, memberId, true, keysOf(tenant)),
         ),
       );
       expect(people).toMatchObject([
@@ -456,6 +461,124 @@ describe("ten people added by residents in one home", () => {
       [tenant.homeId],
     );
     expect(await direct(estateId, tenant.personId, typed(tenant, manager.personId))).toBe("saved");
+  });
+});
+
+describe("how long one request waits for locks", () => {
+  type Lock = [after: number, query: string, values: unknown[]];
+  /** Holds each lock for that many milliseconds, then lets it go, while `work` runs. */
+  async function whileHeld<T>(locks: Lock[], work: () => Promise<T>) {
+    const holders = await Promise.all(
+      locks.map(async ([, query, values]) => {
+        const client = new pg.Client({ connectionString: urls.superuser });
+        await client.connect();
+        await client.query("begin");
+        await client.query(query, values);
+        return client;
+      }),
+    );
+    try {
+      const freeing = holders.map(async (holder, n) => {
+        await new Promise((resolve) => setTimeout(resolve, locks[n]?.[0]));
+        await holder.query("rollback");
+      });
+      const started = performance.now();
+      const answer = await work().then(
+        () => "saved",
+        (error: { code?: string }) => error.code,
+      );
+      const took = performance.now() - started;
+      await Promise.all(freeing);
+      return { answer, took };
+    } finally {
+      await Promise.all(holders.map((holder) => holder.end()));
+    }
+  }
+  const turnOf = (who: Who, after: number): Lock => [
+    after,
+    "select pg_advisory_xact_lock($1::bigint)",
+    [keysOf(who).tries.readBigInt64BE(0).toString()],
+  ];
+  const homeLock = ({ homeId }: Resident, after: number): Lock => [
+    after,
+    "select 1 from homes where id = $1 for update",
+    [homeId],
+  ];
+  const change = (by: Resident, id: string, what: "remove" | "switch") =>
+    as(by, (access) =>
+      withHome(access, by.homeId, "household.manage", (home) =>
+        what === "remove"
+          ? removeHouseholdMember(home, id, keysOf(by))
+          : changeGateAnswers(home, id, true, keysOf(by)),
+      ),
+    );
+
+  // Each lock comes free less than half a second after the one before, so no single wait is too long.
+  test.each(["a new number", "a known number"])(
+    "adding %s gives up when the waits add up, and saves nothing",
+    async (kind) => {
+      const { tenant, whoIs, moveIn, manager, nextHomeId } = await setUp();
+      const person = someone();
+      let number: Lock = [1100, "insert into users (phone) values ($1)", [person.phone]];
+      if (kind === "a known number") {
+        const { personId } = await moveIn(manager, { kind: "tenant" }, person, nextHomeId);
+        // As when someone is correcting their name.
+        number = [1100, "select 1 from estate_people where id = $1 for update", [personId]];
+      }
+      const { answer, took } = await whileHeld(
+        [turnOf(tenant, 300), homeLock(tenant, 650), number],
+        () => add(tenant, person),
+      );
+      expect(answer).toBe("busy");
+      expect(took).toBeGreaterThan(600);
+      // A change of company waits two seconds.
+      expect(took).toBeLessThan(1500);
+      if (kind === "a new number") expect(await whoIs(person)).toBeUndefined();
+      const { rows } = await past.query("select 1 from sign_in_tries where ip_hash = $1", [
+        keysOf(tenant).tries,
+      ]);
+      expect(rows).toEqual([]);
+      expect(await add(tenant, person)).toMatchObject({ typed_name: "A Resident" });
+    },
+  );
+
+  test.each(["remove", "switch"] as const)("a %s gives up too", async (what) => {
+    const { tenant } = await setUp();
+    const { id } = await add(tenant);
+    const { answer, took } = await whileHeld([turnOf(tenant, 450), homeLock(tenant, 900)], () =>
+      change(tenant, id, what),
+    );
+    expect(answer).toBe("busy");
+    expect(took).toBeGreaterThan(600);
+    expect(took).toBeLessThan(1500);
+    expect(await linkOf(id)).toMatchObject({ ends_at: null, answers_gate: false });
+    await change(tenant, id, what);
+  });
+
+  test("short waits are fine, and the limits afterwards are as they were", async () => {
+    const { tenant } = await setUp();
+    const limits = async ({ tx }: Pick<EstateAccess, "tx">) =>
+      (
+        await tx.execute(
+          sql`select current_setting('statement_timeout') as s, current_setting('lock_timeout') as l`,
+        )
+      ).rows;
+    const { answer } = await whileHeld([turnOf(tenant, 100), homeLock(tenant, 200)], () =>
+      as(tenant, (access) =>
+        withHome(access, tenant.homeId, "household.manage", async (home) => {
+          const before = await limits(home);
+          expect(before).toEqual([{ s: "15s", l: "500ms" }]);
+          const added = await addHouseholdMember(home, someone(), keysOf(tenant));
+          if (added instanceof Refused) throw added;
+          expect(await limits(home)).toEqual(before);
+          const id = added.people[0]?.id ?? "";
+          await changeGateAnswers(home, id, true, keysOf(tenant));
+          await removeHouseholdMember(home, id, keysOf(tenant));
+          expect(await limits(home)).toEqual(before);
+        }),
+      ),
+    );
+    expect(answer).toBe("saved");
   });
 });
 

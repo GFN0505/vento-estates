@@ -21,7 +21,16 @@ export async function userIdForPhone(tx: Transaction, phone: string): Promise<st
 
 /** Returns null if that phone number is already in this estate. */
 export async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
-  const userId = await userIdForPhone(tx, person.phone);
+  return insertUserAsPerson(tx, estateId, await userIdForPhone(tx, person.phone), person);
+}
+
+/** The second half of `insertPerson`, for a caller that limits each wait. */
+export async function insertUserAsPerson(
+  tx: Transaction,
+  estateId: string,
+  userId: string,
+  person: NewPerson,
+) {
   const [row] = await tx
     .insert(estatePeople)
     .values({ estateId, userId, fullName: person.fullName, phone: person.phone })
@@ -69,7 +78,7 @@ const nameOrder = new Intl.Collator("en");
 const byName = (a: { fullName: string; id: string }, b: { fullName: string; id: string }) =>
   nameOrder.compare(a.fullName, b.fullName) || (a.id < b.id ? -1 : 1);
 
-const sameName = (a: string, b: string) => {
+export const sameName = (a: string, b: string) => {
   const plain = (name: string) => tidyText(name).toLowerCase();
   return plain(a) === plain(b);
 };

@@ -2,6 +2,7 @@ import type { Home, MyHome, MyHomes } from "@vento-living/contracts";
 import { testPhone, testUrls } from "@vento-living/db/testing";
 import pg from "pg";
 import { afterAll, beforeAll, expect } from "vitest";
+import { keyedHasher } from "../src/secrets.ts";
 import { addPerson, call, newEstate, signIn } from "./helpers.ts";
 
 /** Sees every row, for looking behind the scenes and holding locks. */
@@ -81,6 +82,16 @@ export async function addMember(who: Resident, person = someone("Typed Name")): 
   const member = (body.home as MyHome).people.find(({ mine }) => mine?.phone === person.phone);
   const { estateId, homeId } = who;
   return { estateId, homeId, person, linkId: member?.id ?? "", token: await signIn(person.phone) };
+}
+
+/** As if they had changed who answers gate requests this often just now. */
+export async function useSwitches({ person }: Resident, times: number) {
+  const { rows } = await database.query("select id from users where phone = $1", [person.phone]);
+  const key = keyedHasher("test-secret-that-is-long-enough-to-use").householdSwitches(rows[0].id);
+  await database.query(
+    "insert into sign_in_tries (ip_hash) select $1 from generate_series(1, $2)",
+    [key, times],
+  );
 }
 
 export const errorOf = (answer: { status: number; body: { error?: { code: string } } | null }) =>

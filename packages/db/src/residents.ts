@@ -4,8 +4,9 @@ import { type EstateAccess, NoEstateAccess, setScope, withEstate } from "./acces
 import { type AuditEvent, actorOf, recordAudit } from "./audit.ts";
 import type { Database } from "./client.ts";
 import { inLabelOrder } from "./homes.ts";
+import { shareLockBudget, type Wait } from "./lock-time.ts";
 import { kindOrder, lastDayOf } from "./occupancies.ts";
-import { insertPerson } from "./people.ts";
+import { insertUserAsPerson, sameName, userIdForPhone } from "./people.ts";
 import { Refused } from "./refused.ts";
 import { signInTries } from "./schema.ts";
 
@@ -15,6 +16,8 @@ export const householdLimits = {
   triesPerHour: 10,
   /** Current people that residents added to one home. The database has the same limit. */
   addedByResidents: 10,
+  /** Changes to "Can answer gate requests". Each one is in the history for good. */
+  switchesPerHour: 30,
 } as const;
 
 type Link = {
@@ -64,15 +67,39 @@ export async function withHome<T>(
   return work({ ...person, homeId, link: await readLink(person, homeId, permission) });
 }
 
+/** Keyed hashes that stand for the person asking, in every home. */
+export type HouseholdKeys = { tries: Buffer; switches: Buffer };
+
 /**
- * Every change to a household starts here. `withHome` has checked the person already, so a
- * stranger can't make anyone wait. They may have lost the home while we waited, so we read their
- * link again, in a later statement that sees what the one who held the lock saved.
+ * Every change to a household starts here, before it waits for the home. One at a time for each
+ * person, so no limit or double tap can be raced, and one person can't fill a home's queue.
  */
-async function lockMyHome(access: HomeAccess): Promise<HomeAccess> {
+async function takeTurn({ tx }: HomeAccess, { tries }: HouseholdKeys): Promise<Wait> {
+  const wait = shareLockBudget(tx);
+  await wait(() =>
+    tx.execute(sql`select pg_advisory_xact_lock(${tries.readBigInt64BE(0).toString()}::bigint)`),
+  );
+  return wait;
+}
+
+/** How often this was done in the last hour. Call after `takeTurn`. */
+const countRecent = ({ tx }: HomeAccess, key: Buffer) =>
+  tx.$count(
+    signInTries,
+    and(eq(signInTries.ipHash, key), gt(signInTries.createdAt, sql`now() - interval '1 hour'`)),
+  );
+
+/**
+ * Comes after `takeTurn`. `withHome` has checked the person already, so a stranger can't make
+ * anyone wait. They may have lost the home while we waited, so we read their link again, in a
+ * later statement that sees what the one who held the lock saved.
+ */
+async function lockMyHome(access: HomeAccess, wait: Wait): Promise<HomeAccess> {
   const { tx, estateId, homeId } = access;
-  await tx.execute(sql`
-    select 1 from homes where estate_id = ${estateId} and id = ${homeId} for no key update`);
+  await wait(() =>
+    tx.execute(sql`
+      select 1 from homes where estate_id = ${estateId} and id = ${homeId} for no key update`),
+  );
   return { ...access, link: await readLink(access, homeId, "household.manage") };
 }
 
@@ -141,7 +168,13 @@ async function readHousemates({ tx, estateId, homeId, link }: HomeAccess) {
     .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]);
 }
 
-/** Opens each estate by itself, so no query ever reads two estates' records together. */
+/** How long the list waits for one estate whose company is being changed, in milliseconds. */
+const listPatience = 500;
+
+/**
+ * Opens each estate by itself, so no query ever reads two estates' records together. An estate
+ * that is busy is left out, and the answer says so.
+ */
 export async function listMyHomes(db: Database, userId: string) {
   const estateIds = await db.transaction(async (tx) => {
     await setScope(tx, { userId });
@@ -151,7 +184,8 @@ export async function listMyHomes(db: Database, userId: string) {
       where p.user_id = ${userId}`);
     return rows.map(({ id }) => id);
   });
-  const estates = [];
+  const homes = [];
+  let incomplete = false;
   for (const estateId of estateIds) {
     const work = async ({ tx, personId }: EstateAccess) => {
       const { rows } = await tx.execute<{
@@ -170,26 +204,30 @@ export async function listMyHomes(db: Database, userId: string) {
         where o.estate_id = ${estateId} and o.person_id = ${personId} and ${currentNow}`);
       return inLabelOrder(rows);
     };
-    const homes = await withEstate(db, { userId, estateId }, work).catch((error: unknown) => {
-      // They lost their last link there since we looked.
-      if (error instanceof NoEstateAccess) return [];
-      throw error;
-    });
-    estates.push(homes);
+    try {
+      const claim = { userId, estateId };
+      homes.push(...(await withEstate(db, claim, work, { patience: listPatience })));
+    } catch (error) {
+      if (error instanceof Refused && error.code === "busy") incomplete = true;
+      // Otherwise they lost their last link there since we looked.
+      else if (!(error instanceof NoEstateAccess)) throw error;
+    }
   }
+  // An empty list would say that they have no home.
+  if (incomplete && homes.length === 0) throw new Refused("busy");
   const names = new Intl.Collator("en");
-  return estates
-    .sort(([a], [b]) => {
-      if (!a || !b) return 0;
-      return names.compare(a.estateName, b.estateName) || (a.estateId < b.estateId ? -1 : 1);
-    })
-    .flat();
+  // Each estate's homes keep their order.
+  homes.sort(
+    (a, b) =>
+      names.compare(a.estateName, b.estateName) || a.estateId.localeCompare(b.estateId, "en"),
+  );
+  return { homes, incomplete };
 }
 
 type NewMember = { fullName: string; phone: string };
 
 /**
- * Adds someone under the person asking. `triesKey` stands for that person, in every home.
+ * Adds someone under the person asking.
  *
  * Nothing here may tell them whether the estate knew the number, or under what name. So the same
  * statements run for every number that can be added, and the answer has only what they typed.
@@ -200,42 +238,34 @@ type NewMember = { fullName: string; phone: string };
 export async function addHouseholdMember(
   access: HomeAccess,
   person: NewMember,
-  triesKey: Buffer,
+  keys: HouseholdKeys,
 ): Promise<Awaited<ReturnType<typeof readMyHome>> | Refused> {
-  const { tx } = access;
-  // One at a time for each person, so neither the limit nor a double tap can be raced.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(${triesKey.readBigInt64BE(0).toString()}::bigint)`,
-  );
+  const wait = await takeTurn(access, keys);
   if (await alreadyAdded(access, person)) return readMyHome(access);
-  const tries = await tx.$count(
-    signInTries,
-    and(
-      eq(signInTries.ipHash, triesKey),
-      gt(signInTries.createdAt, sql`now() - interval '1 hour'`),
-    ),
-  );
-  if (tries >= householdLimits.triesPerHour) return new Refused("too_many_tries");
-  await tx.insert(signInTries).values({ ipHash: triesKey });
-  return addNow(access, person).catch((error: unknown) => {
-    // Only our own refusals, which all come before anything is saved. Not the database's.
-    if (error instanceof Refused) return error;
+  if ((await countRecent(access, keys.tries)) >= householdLimits.triesPerHour) {
+    return new Refused("too_many_tries");
+  }
+  await access.tx.insert(signInTries).values({ ipHash: keys.tries });
+  return addNow(access, person, wait).catch((error: unknown) => {
+    // Only our own refusals, which all come before anything is saved. Not the database's, and not
+    // `busy`, which ends the transaction.
+    if (error instanceof Refused && error.code !== "busy") return error;
     throw error;
   });
 }
 
-/** The answer to an earlier try was lost, or they tapped twice. */
+/** The answer to an earlier try was lost, or they tapped twice. The name typed first stays. */
 async function alreadyAdded({ tx, estateId, homeId, link }: HomeAccess, person: NewMember) {
-  const { rows } = await tx.execute(sql`
-    select 1 from occupancies o
+  const { rows } = await tx.execute<{ name: string }>(sql`
+    select o.typed_name as name from occupancies o
     join estate_people p on p.estate_id = o.estate_id and p.id = o.person_id
     where o.estate_id = ${estateId} and o.home_id = ${homeId} and o.under_id = ${link.id}
-      and o.typed_name = ${person.fullName} and p.phone = ${person.phone} and ${currentNow}`);
-  return rows.length > 0;
+      and o.typed_name is not null and p.phone = ${person.phone} and ${currentNow}`);
+  return rows.some(({ name }) => sameName(name, person.fullName));
 }
 
-async function addNow(before: HomeAccess, { fullName, phone }: NewMember) {
-  const access = await lockMyHome(before);
+async function addNow(before: HomeAccess, { fullName, phone }: NewMember, wait: Wait) {
+  const access = await lockMyHome(before, wait);
   const { tx, estateId, homeId, link } = access;
   // Before we look at the number, or a full home would be a way to ask about numbers.
   const { rows: added } = await tx.execute<{ count: number }>(sql`
@@ -248,7 +278,8 @@ async function addNow(before: HomeAccess, { fullName, phone }: NewMember) {
 
   // Does nothing for a number the estate has, which keeps the estate's own name. Which of the two
   // happened must not change anything below.
-  await insertPerson(tx, estateId, { fullName, phone });
+  const userId = await wait(() => userIdForPhone(tx, phone));
+  await wait(() => insertUserAsPerson(tx, estateId, userId, { fullName, phone }));
   const { rows } = await tx.execute<{ id: string; isHere: boolean }>(sql`
     select p.id, exists (
       select 1 from occupancies o
@@ -260,10 +291,14 @@ async function addNow(before: HomeAccess, { fullName, phone }: NewMember) {
   if (person.id === access.personId) throw new Refused("own_number");
   if (person.isHere) throw new Refused("already_in_home");
 
-  const { rows: links } = await tx.execute<{ id: string }>(sql`
-    insert into occupancies (estate_id, home_id, person_id, kind, lives_here, under_id, typed_name)
-    values (${estateId}, ${homeId}, ${person.id}, 'household', true, ${link.id}, ${fullName})
-    returning id`);
+  // This waits for anyone who is correcting the name of the person it points to.
+  const { rows: links } = await wait(() =>
+    tx.execute<{ id: string }>(sql`
+      insert into occupancies
+        (estate_id, home_id, person_id, kind, lives_here, under_id, typed_name)
+      values (${estateId}, ${homeId}, ${person.id}, 'household', true, ${link.id}, ${fullName})
+      returning id`),
+  );
   const targetId = links[0]?.id;
   if (!targetId) throw new Error("Occupancy was not created");
   await raiseVersion(access);
@@ -295,8 +330,8 @@ async function findMine({ tx, estateId, homeId, link }: HomeAccess, id: string) 
 }
 
 /** Ends someone's link now. Someone who has already gone is not an error. */
-export async function removeHouseholdMember(before: HomeAccess, id: string) {
-  const access = await lockMyHome(before);
+export async function removeHouseholdMember(before: HomeAccess, id: string, keys: HouseholdKeys) {
+  const access = await lockMyHome(before, await takeTurn(before, keys));
   const { tx, estateId, homeId } = access;
   const { personId, isCurrent } = await findMine(access, id);
   if (isCurrent) {
@@ -310,8 +345,12 @@ export async function removeHouseholdMember(before: HomeAccess, id: string) {
       action: "occupancy.ended",
       targetId: id,
       details: {
-        ...{ homeId, personId, kind: "household" },
-        ...{ lastDay: lastDayOf(new Date(endsAt)), household: 0 },
+        homeId,
+        personId,
+        kind: "household",
+        lastDay: lastDayOf(new Date(endsAt)),
+        household: 0,
+        now: true,
       },
     });
   }
@@ -320,14 +359,23 @@ export async function removeHouseholdMember(before: HomeAccess, id: string) {
 
 /**
  * "Can answer gate requests". It doesn't raise the home's version, or a resident could keep a
- * manager's move-out failing with `changed`.
+ * manager's move-out failing with `changed`. Only real changes count towards the limit.
  */
-export async function changeGateAnswers(before: HomeAccess, id: string, on: boolean) {
-  const access = await lockMyHome(before);
+export async function changeGateAnswers(
+  before: HomeAccess,
+  id: string,
+  on: boolean,
+  keys: HouseholdKeys,
+) {
+  const access = await lockMyHome(before, await takeTurn(before, keys));
   const { tx, estateId, homeId } = access;
   const { personId, isCurrent, answersGate } = await findMine(access, id);
   if (!isCurrent) throw new Refused("changed");
   if (answersGate !== on) {
+    if ((await countRecent(access, keys.switches)) >= householdLimits.switchesPerHour) {
+      throw new Refused("too_many_switches");
+    }
+    await tx.insert(signInTries).values({ ipHash: keys.switches });
     await tx.execute(sql`
       update occupancies set answers_gate = ${on} where estate_id = ${estateId} and id = ${id}`);
     await record(access, {

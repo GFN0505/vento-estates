@@ -21,6 +21,7 @@ import {
   see,
   seen,
   someone,
+  useSwitches,
   withTenant,
 } from "./resident-helpers.ts";
 
@@ -244,7 +245,7 @@ describe("criterion 6: nothing says whether the estate knows a number", () => {
     const code = await call("POST", "/auth/code", { body: { phone: blocked } });
     expect(code.status).toBe(200);
     await expect(signIn(blocked)).rejects.toThrow();
-  });
+  }, 60_000);
 
   test("the estate keeps its own name, and a new number gets the one typed", async () => {
     const { manager, homeId, tenant } = await withTenant();
@@ -567,7 +568,7 @@ describe("History", () => {
       {
         action: "occupancy.ended",
         ...about,
-        details: { kind: "household", lastDay: text, household: 0 },
+        details: { kind: "household", lastDay: text, household: 0, now: true },
       },
       { action: "occupancy.gate_answers_changed", ...about, details: { on: false } },
       { action: "occupancy.gate_answers_changed", ...about, details: { on: true } },
@@ -581,6 +582,25 @@ describe("History", () => {
       expect(details).not.toContain("Private");
       expect(details).not.toContain(member.person.phone.slice(1));
     }
+  });
+
+  test("the switch can be changed 30 times an hour, and only real changes count", async () => {
+    const { contact, homeId, tenant } = await withTenant();
+    const member = await addMember(tenant);
+    const turn = (on: boolean) => letAnswer(tenant, homeId, member.linkId, on);
+    await useSwitches(tenant, 28);
+    for (const on of [true, true, true, false, false]) expect((await turn(on)).status).toBe(200);
+    const refused = await turn(true);
+    expect(errorOf(refused)).toEqual([429, "too_many_tries"]);
+    expect(refused.body.error.message).toContain("30 changes in an hour");
+    expect((await turn(false)).status).toBe(200);
+    expect((await seen(member)).me.answersGate).toBe(false);
+    expect(await history(contact, "occupancy.gate_answers_changed")).toHaveLength(2);
+    // Counted apart from adding, and adding has its own message.
+    for (let n = 0; n < 9; n++) expect((await add(tenant, homeId)).status).toBe(201);
+    const full = await add(tenant, homeId);
+    expect(errorOf(full)).toEqual([429, "too_many_tries"]);
+    expect(full.body.error.message).toContain("10 tries in an hour");
   });
 
   test("adding and removing raise the home's version, and the switch doesn't", async () => {

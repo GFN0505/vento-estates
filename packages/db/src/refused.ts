@@ -27,6 +27,8 @@ type Refusals = {
   own_number: undefined;
   household_full: undefined;
   too_many_tries: undefined;
+  /** Answered as `too_many_tries`, with its own message. */
+  too_many_switches: undefined;
   // For our own staff.
   already_set_up: undefined;
   link_not_valid: undefined;

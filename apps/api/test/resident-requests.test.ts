@@ -181,6 +181,17 @@ describe("after a lost answer", () => {
     expect(added).toHaveLength(2);
   });
 
+  test("capitals don't matter either, but another name is not a repeat", async () => {
+    const { homeId, tenant } = await withTenant();
+    const { phone } = someone();
+    const first = await add(tenant, homeId, { fullName: "Bola Ade", phone });
+    const repeat = await add(tenant, homeId, { fullName: " bola  ADE", phone });
+    expect(repeat.status).toBe(201);
+    expect(repeat.body).toEqual(first.body);
+    const other = await add(tenant, homeId, { fullName: "Bola Adé", phone });
+    expect(errorOf(other)).toEqual([409, "already_in_home"]);
+  });
+
   test("a repeat works when the home is full or the tries are used up, and says how it is now", async () => {
     const { homeId, tenant } = await withTenant();
     const people = Array.from({ length: 10 }, () => someone());
@@ -252,6 +263,44 @@ describe("at the same time as the estate", () => {
         },
       ]);
     }
+  });
+});
+
+test("an estate that is busy is left out of the list, which says so", async () => {
+  const one = await withTenant();
+  const two = await withTenant();
+  await moveIn(two.manager, await newHome(two.manager), { kind: "tenant" }, one.tenant.person);
+  const ask = ({ token }: Resident) => call("GET", "/me/homes", { token });
+  const whole = await ask(one.tenant);
+  expect(whole.body).toMatchObject({ incomplete: false, homes: [{}, {}] });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  await database.query("begin");
+  try {
+    // As when its company is being changed.
+    await database.query("select take_estate($1)", [one.contact.estateId]);
+    const started = performance.now();
+    const { status, body } = await ask(one.tenant);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      incomplete: true,
+      homes: whole.body.homes.filter(
+        ({ estateId }: { estateId: string }) => estateId === two.contact.estateId,
+      ),
+    });
+    // With nothing to show, an empty list would say they have no home.
+    await database.query("select take_estate($1)", [two.contact.estateId]);
+    expect(errorOf(await ask(one.tenant))).toEqual([503, "busy"]);
+    expect(errorOf(await ask(two.tenant))).toEqual([503, "busy"]);
+  } finally {
+    await database.query("rollback");
+    logged.mockRestore();
+  }
+  expect((await ask(one.tenant)).body).toEqual(whole.body);
+  // Someone with no home at all gets an empty list that is whole.
+  expect((await ask(one.contact as unknown as Resident)).body).toEqual({
+    incomplete: false,
+    homes: [],
   });
 });
 

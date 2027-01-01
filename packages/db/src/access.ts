@@ -1,6 +1,7 @@
 import type { EstateRole } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client.ts";
+import { withinTime } from "./lock-time.ts";
 import { asRefused } from "./refused.ts";
 
 export type EstateAccess = {
@@ -104,6 +105,9 @@ export const limitRowWaits = sql`set_config('lock_timeout', '500ms', true)`;
  * requests already running, and later ones wait for it. So nobody from the old company can save
  * anything after the change. Because it holds others up, we check the person before it and again
  * after it, and it gives up with `busy` after two seconds.
+ *
+ * `patience` is how long to wait for the estate's lock, in milliseconds, for a request that has more
+ * to do than this estate. Without it, that is four seconds.
  */
 export async function withEstate<T>(
   db: Database,
@@ -112,7 +116,12 @@ export async function withEstate<T>(
   {
     exclusive = false,
     check = () => {},
-  }: { exclusive?: boolean; check?: (access: EstateAccess) => void } = {},
+    patience,
+  }: {
+    exclusive?: boolean;
+    check?: (access: EstateAccess) => void;
+    patience?: number;
+  } = {},
 ): Promise<T> {
   const scope = scopeSettings({ estateId: claim.estateId });
   try {
@@ -125,7 +134,9 @@ export async function withEstate<T>(
     }
     return await db.transaction(async (tx) => {
       const lock = exclusive ? sql`take_estate` : sql`share_estate`;
-      await tx.execute(sql`select ${scope}, ${limitRowWaits}, ${lock}(${claim.estateId})`);
+      const open = () =>
+        tx.execute(sql`select ${scope}, ${limitRowWaits}, ${lock}(${claim.estateId})`);
+      await (patience ? withinTime(tx, patience, open) : open());
       // A separate statement, so it sees what whoever held the lock has saved.
       const access = await readAccess(tx, claim);
       check(access);

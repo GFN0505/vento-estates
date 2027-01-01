@@ -64,6 +64,7 @@ export {
   addHouseholdMember,
   changeGateAnswers,
   type HomeAccess,
+  type HouseholdKeys,
   householdLimits,
   listMyHomes,
   readMyHome,

@@ -33,10 +33,7 @@ type Deps = {
 /** For residents, in their own home. What they may do comes only from their link to it. */
 export function addResidentRoutes(app: Hono<Env>, { db, hash, signedIn, inEstate }: Deps) {
   app.get("/me/homes", signedIn, async (c) =>
-    c.json({
-      homes: await listMyHomes(db, c.var.session.userId),
-      incomplete: false,
-    } satisfies MyHomes),
+    c.json((await listMyHomes(db, c.var.session.userId)) satisfies MyHomes),
   );
 
   /** No estate permission is asked for, because a role gives nothing here. */
@@ -55,15 +52,20 @@ export function addResidentRoutes(app: Hono<Env>, { db, hash, signedIn, inEstate
     return { home };
   };
 
+  const keysOf = ({ var: { session } }: Context<Env>) => ({
+    tries: hash.householdTries(session.userId),
+    switches: hash.householdSwitches(session.userId),
+  });
   const path = "/estate/my-homes/:homeId";
 
   app.get(path, async (c) => c.json(await inHome(c, "home.view", readMyHome)));
 
   app.post(`${path}/household`, async (c) => {
     const person = await readBody(c, addHouseholdBody);
-    const triesKey = hash.householdTries(c.var.session.userId);
     return c.json(
-      await inHome(c, "household.manage", (access) => addHouseholdMember(access, person, triesKey)),
+      await inHome(c, "household.manage", (access) =>
+        addHouseholdMember(access, person, keysOf(c)),
+      ),
       201,
     );
   });
@@ -71,7 +73,7 @@ export function addResidentRoutes(app: Hono<Env>, { db, hash, signedIn, inEstate
   app.post(`${path}/household/:id/remove`, async (c) => {
     const id = readId(c.req.param("id"));
     return c.json(
-      await inHome(c, "household.manage", (access) => removeHouseholdMember(access, id)),
+      await inHome(c, "household.manage", (access) => removeHouseholdMember(access, id, keysOf(c))),
     );
   });
 
@@ -79,7 +81,9 @@ export function addResidentRoutes(app: Hono<Env>, { db, hash, signedIn, inEstate
     const id = readId(c.req.param("id"));
     const { answersGate } = await readBody(c, changeHouseholdBody);
     return c.json(
-      await inHome(c, "household.manage", (access) => changeGateAnswers(access, id, answersGate)),
+      await inHome(c, "household.manage", (access) =>
+        changeGateAnswers(access, id, answersGate, keysOf(c)),
+      ),
     );
   });
 }

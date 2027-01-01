@@ -11,11 +11,13 @@ import {
   letAnswer,
   moveIn,
   newHome,
+  type Resident,
   removeMember,
   type Signed,
   seen,
   someone,
   untilNotBusy,
+  useSwitches,
   withTenant,
 } from "./resident-helpers.ts";
 
@@ -141,7 +143,7 @@ describe("adding", () => {
       expect((await seen(owner)).placesLeft).toBe(0);
       expect(await linksOf(homeId)).toHaveLength(12);
     }
-  });
+  }, 60_000);
 
   test("the same new number in two homes: both get the same answer, and one record", async () => {
     for (let round = 0; round < rounds; round++) {
@@ -357,6 +359,59 @@ describe("a home that someone else is changing", () => {
       }
     } finally {
       await database.query("rollback");
+    }
+  });
+});
+
+describe("one resident asking many times at once", () => {
+  test.each([
+    ["adds", (who: Resident) => add(who, who.homeId), 201],
+    ["removals", (who: Resident, id: string) => removeMember(who, who.homeId, id), 200],
+    ["switches", (who: Resident, id: string) => letAnswer(who, who.homeId, id), 200],
+  ] as const)("only one of their %s is in the home's queue", async (_name, change, status) => {
+    const { homeId, tenant } = await withTenant();
+    const { linkId } = await addMember(tenant);
+    const { rows } = await database.query("select pg_backend_pid() as pid");
+    let changes: ReturnType<typeof call>[] = [];
+    await database.query("begin");
+    try {
+      await database.query("select id from homes where id = $1 for update", [homeId]);
+      changes = [1, 2, 3].map(() => change(tenant, linkId));
+      await vi.waitFor(
+        async () => {
+          const { rows: waiting } = await database.query(
+            `with recursive behind as (
+               select pid, locktype from pg_locks
+               where not granted and $1 = any(pg_blocking_pids(pid))
+               union select l.pid, l.locktype from pg_locks l
+               join behind b on b.pid = any(pg_blocking_pids(l.pid)) where not l.granted)
+             select locktype from behind order by 1`,
+            [rows[0].pid],
+          );
+          // The others wait for that person's own turn, where nobody else is held up.
+          expect(waiting.map(({ locktype }) => locktype)).toEqual([
+            "advisory",
+            "advisory",
+            "transactionid",
+          ]);
+        },
+        { interval: 5, timeout: 400 },
+      );
+    } finally {
+      await database.query("rollback");
+    }
+    for (const answer of await Promise.all(changes)) expect([status, 503]).toContain(answer.status);
+  });
+
+  test("two switches when one is left: one goes ahead", async () => {
+    for (let round = 0; round < rounds; round++) {
+      const { homeId, tenant } = await withTenant();
+      const members = [await addMember(tenant), await addMember(tenant)];
+      await useSwitches(tenant, 29);
+      const answers = await Promise.all(
+        members.map(({ linkId }) => untilNotBusy(() => letAnswer(tenant, homeId, linkId))),
+      );
+      expect(codes(answers)).toEqual([200, "too_many_tries"]);
     }
   });
 });

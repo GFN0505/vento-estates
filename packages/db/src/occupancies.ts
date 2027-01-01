@@ -167,7 +167,14 @@ export async function endOccupancy(
     action: "occupancy.ended",
     targetId: id,
     // Not the day asked for: a household member may stop sooner, with their main person.
-    details: { homeId, personId, kind, lastDay: lastDayOf(endsAt), household },
+    details: {
+      homeId,
+      personId,
+      kind,
+      lastDay: lastDayOf(endsAt),
+      household,
+      ...(lastDay === null && { now: true }),
+    },
   });
   return getHome(access, homeId);
 }
