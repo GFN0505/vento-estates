@@ -17,7 +17,7 @@ Access can be ended immediately. SMS costs money and can be intercepted, so mone
 
 A code works only for the request that asked for it, so strangers can't use up someone's chances. Limits apply to each phone number, each place, and both together.
 
-**Risk that remains:** someone using many internet addresses could use up the 15 codes a phone number gets in a day and block its sign-in until the next day. People already signed in aren't affected. Against one chosen number, the same person could make at most 75 guesses a day, or about a 3% chance in a year. Before the pilot we need alerts on unusual sign-in activity, and a way for our staff to block a phone number.
+**Risk that remains:** one place can ask for only 5 codes a day for a phone number, but someone using three or more internet addresses could use up all 15 that the number gets, and block its sign-in until the next day. People already signed in aren't affected. Against one chosen number, such a person could make at most 75 guesses a day, or about a 3% chance in a year. Before the pilot we need alerts on unusual sign-in activity, and a way for our staff to block a phone number.
 
 ## What we turned down
 
