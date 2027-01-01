@@ -36,7 +36,10 @@ export type ErrorCode =
   | "link_not_valid"
   /** Every way a passkey can fail. We never say which. */
   | "wrong_passkey"
-  /** That estate id was set up before, with different details or by someone else. */
+  /**
+   * That estate id was set up before. A repeat gets the estate only with the same details, from
+   * the same person, within an hour, and before the contact's name is corrected.
+   */
   | "already_set_up"
   /** The contact's name isn't the one given, or there is no contact. We never say which. */
   | "name_differs"

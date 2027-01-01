@@ -270,6 +270,8 @@ describe("staff rows", () => {
 describe("links made by an admin", () => {
   const removal = sql`removed_at = now()`;
   const demotion = sql`role = 'support'`;
+  const lostPasskey = sql`credential_id = null, public_key = null, counter = null`;
+  const replaced = sql`credential_id = ${randomBytes(16).toString("base64url")}`;
   const change = (by: string, id: string, set: ReturnType<typeof sql>) =>
     asStaff({ staffId: by }, sql`update platform_staff set ${set} where id = ${id}`);
   async function invite(by: string) {
@@ -316,6 +318,8 @@ describe("links made by an admin", () => {
   test.each([
     ["is removed", removal],
     ["stops being an admin", demotion],
+    ["loses their passkey", lostPasskey],
+    ["gets another passkey", replaced],
   ])("stop when their maker %s, and other admins' links don't", async (_name, set) => {
     const [me, them] = [await newStaff(), await newStaff()];
     const [mine, theirs] = [await invite(me.id), await invite(them.id)];
@@ -326,23 +330,41 @@ describe("links made by an admin", () => {
     expect(await finish(mine)).toBe("saved");
   });
 
-  test("finishing set-up while the maker is removed: removal first, and it is refused", async () => {
+  test("stay when their maker signs in, or sets up a first passkey", async () => {
+    const maker = await newStaff();
+    const { id } = await invite(maker.id);
+    await owner.query("update platform_staff set counter = 9 where id = $1", [maker.id]);
+    expect(await row(id)).toMatchObject({ by: maker.id, link: true });
+
+    const { rows } = await owner.query(
+      "insert into platform_staff (full_name, role) values ('No Passkey Yet', 'admin') returning id",
+    );
+    const theirs = await invite(rows[0].id);
+    await owner.query(
+      `update platform_staff set credential_id = $2, public_key = 'x', counter = 0 where id = $1`,
+      [rows[0].id, randomBytes(16).toString("base64url")],
+    );
+    expect(await row(theirs.id)).toMatchObject({ by: rows[0].id, link: true, version: 1 });
+  });
+
+  const endings = [
+    ["removed", "removed_at = now()"],
+    ["given a new link", "credential_id = null, public_key = null, counter = null"],
+  ] as const;
+
+  test.each(endings)("finishing set-up after the maker is %s is refused", async (_name, set) => {
     const maker = await newStaff();
     const invited = await invite(maker.id);
     let finished: Promise<string> | undefined;
-    await holding(
-      "update platform_staff set removed_at = now() where id = $1",
-      [maker.id],
-      async (held) => {
-        finished = finish(invited);
-        await untilWaitingFor(held);
-      },
-    );
+    await holding(`update platform_staff set ${set} where id = $1`, [maker.id], async (held) => {
+      finished = finish(invited);
+      await untilWaitingFor(held);
+    });
     expect(await finished).toBe("link_not_valid");
     expect(await row(invited.id)).toMatchObject({ link: false, passkey: false });
   });
 
-  test("finishing set-up while the maker is removed: set-up first, and it stays", async () => {
+  test.each(endings)("finishing set-up before the maker is %s stays", async (_name, set) => {
     const maker = await newStaff();
     const invited = await invite(maker.id);
     let removed: Promise<unknown> | undefined;
@@ -351,9 +373,7 @@ describe("links made by an admin", () => {
          credential_id = $2, public_key = 'x', counter = 0 where id = $1`,
       [invited.id, randomBytes(16).toString("base64url")],
       async (held) => {
-        removed = owner2.query("update platform_staff set removed_at = now() where id = $1", [
-          maker.id,
-        ]);
+        removed = owner2.query(`update platform_staff set ${set} where id = $1`, [maker.id]);
         await untilWaitingFor(held);
       },
     );

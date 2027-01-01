@@ -30,7 +30,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 ### Our staff, settings and blocked numbers
 
 - **`platform_*` tables** are for the staff server's database role. The estate API's role has no grant on any of them, and a test checks that.
-- **A removed member of staff** never changes again, and removal clears their link and passkey. Nobody can change their own access. A trigger enforces both. Triggers also end someone's sessions when their passkey goes, and cancel unused links made by someone who is no longer an admin.
+- **A removed member of staff** never changes again, and removal clears their link and passkey. Nobody can change their own access. A trigger enforces both. Triggers also end someone's sessions when their passkey goes, and cancel unused links made by someone who loses their passkey or is no longer an admin.
 - **Settings are never edited.** Each change is a new row with a start date. The value in force is the row with the latest start date that has come, and the newest if two share it. Use `platform_setting()`. No electricity row means off.
 - **Trials** keep the dates they were given, so a new default never moves them. `trial_ends_on` is the last day: 30 days from 1 January ends on 30 January.
 - **Sign-in round.** Blocking a number raises `users.sign_in_round`. Codes and sessions store the round they started in and work only while it matches.

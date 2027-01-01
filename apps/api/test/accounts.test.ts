@@ -131,6 +131,64 @@ describe("setting up an estate", () => {
     );
   });
 
+  /** As if this estate had been set up that long ago. */
+  const setUpEarlier = async (id: string, ago: string) => {
+    // Activity can't change, even for its owner, so lift that for one transaction.
+    await owner.query("begin");
+    await owner.query(
+      "alter table platform_activity disable trigger platform_activity_append_only",
+    );
+    const { rowCount } = await owner.query(
+      `update platform_activity set created_at = created_at - $2::interval
+       where about_estate_id = $1`,
+      [id, ago],
+    );
+    await owner.query("alter table platform_activity enable trigger platform_activity_append_only");
+    await owner.query("commit");
+    expect(rowCount).toBe(1);
+  };
+  const answersTo = async (bodies: object[]) => {
+    const answers = [];
+    for (const body of bodies) {
+      const {
+        status,
+        code,
+        body: answer,
+      } = await staffCall("POST", "/estates", {
+        ...operations,
+        body,
+      });
+      answers.push([status, code, answer.error?.message]);
+    }
+    return answers;
+  };
+
+  test("a repeat works for an hour, and after that says nothing about the contact", async () => {
+    const details = estateDetails();
+    await setUpEstate(operations, details);
+    await setUpEarlier(details.id, "59 minutes");
+    expect((await answersTo([details]))[0]?.[0]).toBe(201);
+    await setUpEarlier(details.id, "2 minutes");
+    const wrong = { ...details, contact: { ...details.contact, fullName: "Ada Obi" } };
+    const [right, guess] = await answersTo([details, wrong]);
+    expect(right).toEqual(guess);
+    expect(right?.slice(0, 2)).toEqual([409, "already_set_up"]);
+  });
+
+  test("once the contact's name is corrected, a repeat can't check the new one", async () => {
+    const details = estateDetails();
+    await setUpEstate(operations, details);
+    const corrected = await staffCall("PATCH", `/estates/${details.id}/contact-name`, {
+      ...admin,
+      body: { previousName: "Owner Contact", fullName: "Ada Obi" },
+    });
+    expect(corrected.status).toBe(204);
+    const named = (fullName: string) => ({ ...details, contact: { ...details.contact, fullName } });
+    const answers = await answersTo([details, named("Ada Obi"), named("Someone Else")]);
+    expect(new Set(answers.map((answer) => answer.join())).size).toBe(1);
+    expect(answers[0]?.slice(0, 2)).toEqual([409, "already_set_up"]);
+  });
+
   test("the contact may already belong to another estate, and nobody is told", async () => {
     const phone = testPhone();
     const details = () => {

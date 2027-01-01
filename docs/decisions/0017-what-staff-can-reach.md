@@ -26,13 +26,15 @@ Our first version let the platform's database login read people, roles and histo
 - Helping an estate with its records has to wait for support access in stage 2c.
 - The functions run as the tables' owner, limited by row security to the chosen estate. No server may hold that login.
 
-**Limits on guessing.** Giving a wrong name when correcting a contact's name is recorded in Activity, without the name. After 10 in an hour, that person must wait. Only the person who set up an estate can send the same set-up again. Anyone else is told only that the estate exists.
+**Limits on guessing.** Giving a wrong name when correcting a contact's name is recorded in Activity, without the name. After 10 in an hour, that person must wait. Only the person who set up an estate can send the same set-up again, within an hour and before the contact's name is corrected. Otherwise the answer says only that the estate exists.
 
 **Risks that remain**
 
 An admin can make a new link for a colleague, use it themselves and act as them. Activity shows who made the link and when the passkey was set up, so it can be traced. Two staff can also have the same name, and Activity shows names. Tell them apart by the entries about their links and roles.
 
 Someone who took over the staff server could still set up estates, block numbers and record actions as any member of staff. The database proves that an entry names real staff, not that they were at the keyboard.
+
+Someone holding the platform database login could write their own "estate created" entry, then use `set_up_estate` to check guesses about that estate's contact. The limits above are for staff using the site. Keep that login on the staff server only.
 
 ## What we turned down
 

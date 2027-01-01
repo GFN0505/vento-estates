@@ -96,14 +96,21 @@ create index platform_sessions_live on platform_sessions (staff_id) where ended_
 -- What must happen with a change to someone's access, in the same transaction.
 create function platform_staff_follow_up() returns trigger language plpgsql
 set search_path = pg_catalog, public, pg_temp as $$
+declare
+  -- Not the first set-up, where there was no passkey before.
+  lost_passkey constant boolean :=
+    old.credential_id is not null and new.credential_id is distinct from old.credential_id;
+  stopped_being_admin constant boolean :=
+    old.role = 'admin' and old.removed_at is null
+    and (new.role <> 'admin' or new.removed_at is not null);
 begin
   -- Ended for good, so setting up the same passkey again can't bring a session back.
-  if old.credential_id is not null and new.credential_id is distinct from old.credential_id then
+  if lost_passkey then
     update platform_sessions set ended_at = now() where staff_id = new.id and ended_at is null;
   end if;
-  -- Or someone who is no longer an admin could come back through a link they made earlier.
-  if old.role = 'admin' and old.removed_at is null
-     and (new.role <> 'admin' or new.removed_at is not null) then
+  -- Or a former admin, or whoever has the lost device, could come back through a link made
+  -- earlier. A new link for this person belongs to the admin who made it, so it stays.
+  if lost_passkey or stopped_being_admin then
     update platform_staff
       set invite_hash = null, invite_expires_at = null, version = version + 1
       where invited_by = new.id;
@@ -238,8 +245,9 @@ create policy inside_functions on estate_roles to vento_owner
 
 -- Sets up the chosen estate with its owner contact. One function, so staff can never add a
 -- contact to an estate that exists. A repeat must match in every detail, or a wrong phone number
--- could look as if it had been corrected. It must also come from whoever set the estate up, or
--- other staff could use it to check guesses about the contact.
+-- could look as if it had been corrected. Only whoever set the estate up can repeat it, within an
+-- hour, and not once the contact's name was corrected. They know what they sent, so until then the
+-- answer tells them nothing. After that it could be used to check guesses about the contact.
 create function set_up_estate(
   estate_name text, estate_state text, estate_type text, contact_name text, contact_phone text
 ) returns table (repeated boolean, person_id uuid, role_id uuid)
@@ -258,7 +266,10 @@ begin
     if not exists (
       select 1 from platform_activity a
       where a.about_estate_id = current_estate_id() and a.action = 'estate.created'
-        and a.staff_id = current_staff_id()
+        and a.staff_id = current_staff_id() and a.created_at > now() - interval '1 hour'
+    ) or exists (
+      select 1 from platform_activity a
+      where a.about_estate_id = current_estate_id() and a.action = 'person.renamed'
     ) or not exists (
       select 1 from estates e
       join estate_people p on p.estate_id = e.id
