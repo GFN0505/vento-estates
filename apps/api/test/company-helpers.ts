@@ -5,8 +5,8 @@ import type {
   CompanyPerson,
   HistoryEntry,
   MyEstates,
-} from "@vento-estates/contracts";
-import { createCompany, testPhone } from "@vento-estates/db/testing";
+} from "@vento-living/contracts";
+import { createCompany, testPhone } from "@vento-living/db/testing";
 import { expect } from "vitest";
 import { call, type Member, newEstate, platform, signIn } from "./helpers.ts";
 

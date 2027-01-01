@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
-import { loadStaffEnv } from "@vento-estates/config";
-import { inviteStaffBody } from "@vento-estates/contracts";
-import { connect, inviteAdminByCommand } from "@vento-estates/db";
+import { loadStaffEnv } from "@vento-living/config";
+import { inviteStaffBody } from "@vento-living/contracts";
+import { connect, inviteAdminByCommand } from "@vento-living/db";
 import { newStaffLink } from "./staff-link.ts";
 
 // Invites the first admin, or a new one when nobody can sign in. Admins invite everyone else on

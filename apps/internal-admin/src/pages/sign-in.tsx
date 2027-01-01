@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
+import { brand } from "@vento-living/config/brand";
 import {
   AppShell,
   Button,
@@ -8,7 +8,7 @@ import {
   Page,
   problemOf,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useNavigate } from "react-router";
 import { keys } from "../data.ts";
 import { canUsePasskeys, signInWithPasskey } from "../passkey.ts";

@@ -1,4 +1,4 @@
-import { estateRoles } from "@vento-estates/domain";
+import { estateRoles } from "@vento-living/domain";
 import { z } from "zod";
 import {
   companyCode,

@@ -1,6 +1,6 @@
-import type { SettingsAnswer } from "@vento-estates/contracts";
-import { testPhone } from "@vento-estates/db/testing";
-import { lagosDate, type StaffRole, staffRoles, tidyText } from "@vento-estates/domain";
+import type { SettingsAnswer } from "@vento-living/contracts";
+import { testPhone } from "@vento-living/db/testing";
+import { lagosDate, type StaffRole, staffRoles, tidyText } from "@vento-living/domain";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { addPerson, askForCode, call, newEstate, sent, signIn } from "./helpers.ts";
 import {

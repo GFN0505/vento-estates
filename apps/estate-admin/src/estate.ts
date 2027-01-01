@@ -7,8 +7,8 @@ import type {
   HomeList,
   OpenEstate,
   RoleHolders,
-} from "@vento-estates/contracts";
-import { api, useChange as useSharedChange } from "@vento-estates/ui-web";
+} from "@vento-living/contracts";
+import { api, useChange as useSharedChange } from "@vento-living/ui-web";
 import { useOutletContext } from "react-router";
 import { pathsOf } from "./paths.ts";
 

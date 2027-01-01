@@ -1,4 +1,4 @@
-import { can, canGiveRole } from "@vento-estates/domain";
+import { can, canGiveRole } from "@vento-living/domain";
 import {
   ButtonLink,
   count,
@@ -9,7 +9,7 @@ import {
   Page,
   StackedList,
   StackedRow,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useAppointedCompany, useEstate, useHomes, usePaths, usePeople } from "../estate.ts";
 import { roleNames } from "../words.ts";
 

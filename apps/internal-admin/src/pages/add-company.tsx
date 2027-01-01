@@ -1,5 +1,5 @@
-import type { AddCompanyBody, CompanyAccountAnswer } from "@vento-estates/contracts";
-import { normalisePhone, showCompanyCode } from "@vento-estates/domain";
+import type { AddCompanyBody, CompanyAccountAnswer } from "@vento-living/contracts";
+import { normalisePhone, showCompanyCode } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -14,7 +14,7 @@ import {
   problemOf,
   showPhone,
   useChange,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { paths } from "../paths.ts";

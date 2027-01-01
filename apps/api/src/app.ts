@@ -1,4 +1,4 @@
-import type { ApiEnv } from "@vento-estates/config";
+import type { ApiEnv } from "@vento-living/config";
 import {
   addHomesBody,
   addOccupancyBody,
@@ -25,7 +25,7 @@ import {
   requestCodeBody,
   type SignedIn,
   verifyCodeBody,
-} from "@vento-estates/contracts";
+} from "@vento-living/contracts";
 import {
   addHomes,
   addOccupancy,
@@ -59,7 +59,7 @@ import {
   rolesEverHeld,
   saveLoginCode,
   withEstate,
-} from "@vento-estates/db";
+} from "@vento-living/db";
 import {
   can,
   canEndRole,
@@ -67,7 +67,7 @@ import {
   canGiveSelf,
   canRename,
   type Permission,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { cors } from "hono/cors";

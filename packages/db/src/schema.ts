@@ -1,4 +1,4 @@
-import type { EstateRole, ManagementType, OccupancyKind } from "@vento-estates/domain";
+import type { EstateRole, ManagementType, OccupancyKind } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import { boolean, date, integer, jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import type { AuditDetails } from "./audit.ts";

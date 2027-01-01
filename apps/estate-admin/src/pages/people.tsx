@@ -1,5 +1,5 @@
-import type { RoleHolder } from "@vento-estates/contracts";
-import { can, canEndRole } from "@vento-estates/domain";
+import type { RoleHolder } from "@vento-living/contracts";
+import { can, canEndRole } from "@vento-living/domain";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   StackedRow,
   showPhone,
   useDialogs,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useEstate, usePaths, usePeople } from "../estate.ts";
 import { CorrectNameDialog, EndRolesDialog, mayCorrectName, rolesOf } from "../parts.tsx";
 import { roleNames } from "../words.ts";

@@ -1,4 +1,4 @@
-import type { CompanyPerson } from "@vento-estates/contracts";
+import type { CompanyPerson } from "@vento-living/contracts";
 import {
   api,
   Badge,
@@ -15,7 +15,7 @@ import {
   showPhone,
   useDialogs,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useCompany, useCompanyChange, useCompanyPaths, useCompanyPeople } from "../company.ts";
 
 const estateNames = ({ estates }: CompanyPerson) => listNames(estates.map(({ name }) => name));

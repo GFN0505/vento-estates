@@ -1,4 +1,4 @@
-import type { EstateRole } from "@vento-estates/domain";
+import type { EstateRole } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client.ts";
 import { asRefused } from "./refused.ts";

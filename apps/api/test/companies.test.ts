@@ -1,5 +1,5 @@
-import type { CompanyPerson, Home } from "@vento-estates/contracts";
-import { testPhone } from "@vento-estates/db/testing";
+import type { CompanyPerson, Home } from "@vento-living/contracts";
+import { testPhone } from "@vento-living/db/testing";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
   actions,

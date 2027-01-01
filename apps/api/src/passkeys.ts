@@ -4,9 +4,9 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import { brand } from "@vento-estates/config/brand";
-import type { finishSetUpBody, finishStaffSignInBody } from "@vento-estates/contracts";
-import { type Passkey, passkeyLimits } from "@vento-estates/db";
+import { brand } from "@vento-living/config/brand";
+import type { finishSetUpBody, finishStaffSignInBody } from "@vento-living/contracts";
+import { type Passkey, passkeyLimits } from "@vento-living/db";
 import type { z } from "zod";
 
 // EdDSA, ES256 and RS256. The library also offers one that Node still marks experimental.

@@ -1,4 +1,4 @@
-import { brand } from "@vento-estates/config/brand";
+import { brand } from "@vento-living/config/brand";
 import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { messageOf, problemOf } from "./api.ts";

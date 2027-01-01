@@ -1,6 +1,6 @@
-import { loadApiEnv } from "@vento-estates/config";
-import { testPhone, testUrls } from "@vento-estates/db/testing";
-import type { EstateRole } from "@vento-estates/domain";
+import { loadApiEnv } from "@vento-living/config";
+import { testPhone, testUrls } from "@vento-living/db/testing";
+import type { EstateRole } from "@vento-living/domain";
 import pg from "pg";
 import { describe, expect, test } from "vitest";
 import { addPerson, app, askForCode, call, newEstate, origin, sent, signIn } from "./helpers.ts";

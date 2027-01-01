@@ -9,7 +9,7 @@ import type {
   ErrorCode,
   MyEstates,
   RoleHolders,
-} from "@vento-estates/contracts";
+} from "@vento-living/contracts";
 
 // Made-up answers, for what a screen shows while loading, empty, failing or without internet.
 // The journeys in companies.spec.ts use the real servers.

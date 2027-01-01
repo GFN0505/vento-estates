@@ -1,6 +1,6 @@
-import type { AddCompanyBody, CompanyAccount } from "@vento-estates/contracts";
-import { testPhone } from "@vento-estates/db/testing";
-import { normaliseCompanyCode, staffRoles } from "@vento-estates/domain";
+import type { AddCompanyBody, CompanyAccount } from "@vento-living/contracts";
+import { testPhone } from "@vento-living/db/testing";
+import { normaliseCompanyCode, staffRoles } from "@vento-living/domain";
 import { beforeAll, describe, expect, test } from "vitest";
 import { newCompanyCode } from "../src/secrets.ts";
 import { mine, newCompany, peopleOf } from "./company-helpers.ts";

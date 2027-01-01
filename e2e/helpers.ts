@@ -8,10 +8,10 @@ import type {
   HomesAdded,
   RoleGiven,
   SignedIn,
-} from "@vento-estates/contracts";
-import { connect } from "@vento-estates/db";
-import { createCompany, createEstate, testPhone, testUrls } from "@vento-estates/db/testing";
-import type { EstateRole } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { connect } from "@vento-living/db";
+import { createCompany, createEstate, testPhone, testUrls } from "@vento-living/db/testing";
+import type { EstateRole } from "@vento-living/domain";
 import { apiUrl } from "./ports.ts";
 
 async function request<T>(

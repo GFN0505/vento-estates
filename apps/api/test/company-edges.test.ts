@@ -1,7 +1,7 @@
-import type { Home } from "@vento-estates/contracts";
-import { findPerson, rolesEverHeld, withEstate } from "@vento-estates/db";
-import { testPhone } from "@vento-estates/db/testing";
-import { estateRoles } from "@vento-estates/domain";
+import type { Home } from "@vento-living/contracts";
+import { findPerson, rolesEverHeld, withEstate } from "@vento-living/db";
+import { testPhone } from "@vento-living/db/testing";
+import { estateRoles } from "@vento-living/domain";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { keyedHasher } from "../src/secrets.ts";
 import {

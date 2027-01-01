@@ -1,4 +1,4 @@
-import { type EstateRole, tidyText } from "@vento-estates/domain";
+import { type EstateRole, tidyText } from "@vento-living/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { companyAccessNow, type EstateAccess } from "./access.ts";
 import { type Actor, actorOf, recordAudit } from "./audit.ts";

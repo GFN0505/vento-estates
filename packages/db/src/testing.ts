@@ -1,4 +1,4 @@
-import { companyCodeAlphabet, companyCodeLength } from "@vento-estates/domain";
+import { companyCodeAlphabet, companyCodeLength } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { setUpCompany, setUpEstate } from "./accounts.ts";

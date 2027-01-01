@@ -27,7 +27,7 @@ import {
   startSetUpBody,
   switchElectricityBody,
   unblockPhoneBody,
-} from "@vento-estates/contracts";
+} from "@vento-living/contracts";
 import {
   type AccountAccess,
   blockPhone,
@@ -61,8 +61,8 @@ import {
   takeChallenge,
   unblockPhone,
   withStaff,
-} from "@vento-estates/db";
-import type { StaffPermission } from "@vento-estates/domain";
+} from "@vento-living/db";
+import type { StaffPermission } from "@vento-living/domain";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { RequestIdVariables } from "hono/request-id";

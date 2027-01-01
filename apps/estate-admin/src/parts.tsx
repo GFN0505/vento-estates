@@ -1,5 +1,5 @@
-import type { RoleHolder } from "@vento-estates/contracts";
-import type { EstateRole } from "@vento-estates/domain";
+import type { RoleHolder } from "@vento-living/contracts";
+import type { EstateRole } from "@vento-living/domain";
 import {
   api,
   ConfirmDialog,
@@ -9,7 +9,7 @@ import {
   messageOf,
   problemOf,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useChange } from "./estate.ts";
 import { roleNames } from "./words.ts";

@@ -1,5 +1,5 @@
-import type { SetUpStarted, StaffSignInStarted } from "@vento-estates/contracts";
-import { estateRoles, type StaffPermission, staffCan, staffRoles } from "@vento-estates/domain";
+import type { SetUpStarted, StaffSignInStarted } from "@vento-living/contracts";
+import { estateRoles, type StaffPermission, staffCan, staffRoles } from "@vento-living/domain";
 import { beforeAll, describe, expect, test } from "vitest";
 import { addPerson, app, call, newEstate } from "./helpers.ts";
 import { type Faults, newDevice } from "./passkey.ts";

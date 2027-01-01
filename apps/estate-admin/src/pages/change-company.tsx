@@ -4,8 +4,8 @@ import type {
   CheckCompanyBody,
   CompanyAnswer,
   CompanyFound,
-} from "@vento-estates/contracts";
-import { normaliseCompanyCode, showCompanyCode } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { normaliseCompanyCode, showCompanyCode } from "@vento-living/domain";
 import {
   api,
   Button,
@@ -19,7 +19,7 @@ import {
   Page,
   problemOf,
   showDate,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { unclearMessage, useAppointment } from "../appointment.ts";

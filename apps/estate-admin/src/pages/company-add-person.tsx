@@ -1,4 +1,4 @@
-import type { AddCompanyPersonBody, CompanyPersonAnswer } from "@vento-estates/contracts";
+import type { AddCompanyPersonBody, CompanyPersonAnswer } from "@vento-living/contracts";
 import {
   api,
   Button,
@@ -11,7 +11,7 @@ import {
   phoneError,
   problemOf,
   RadioGroup,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useCompany, useCompanyChange, useCompanyPaths } from "../company.ts";

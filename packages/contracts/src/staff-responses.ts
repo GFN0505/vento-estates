@@ -8,7 +8,7 @@ import type {
   ManagementType,
   StaffRole,
   TrialReason,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 
 // What the staff server answers. Times are ISO text in UTC. Errors use `ApiError`.
 

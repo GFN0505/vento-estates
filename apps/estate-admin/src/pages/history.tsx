@@ -1,5 +1,5 @@
-import type { HistoryEntry } from "@vento-estates/contracts";
-import { Page, PagedChanges } from "@vento-estates/ui-web";
+import type { HistoryEntry } from "@vento-living/contracts";
+import { Page, PagedChanges } from "@vento-living/ui-web";
 import { useEstate } from "../estate.ts";
 import { describeEntry } from "../words.ts";
 

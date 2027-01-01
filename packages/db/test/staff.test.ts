@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { tidyText } from "@vento-estates/domain";
+import { tidyText } from "@vento-living/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

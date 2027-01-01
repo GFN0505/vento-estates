@@ -1,4 +1,4 @@
-import type { EstateRole, LagosDate, OccupancyKind } from "@vento-estates/domain";
+import type { EstateRole, LagosDate, OccupancyKind } from "@vento-living/domain";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { companyAccessNow, type EstateAccess } from "./access.ts";
 import { type AuditEvent, actorOf, recordAudit } from "./audit.ts";

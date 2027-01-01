@@ -30,7 +30,7 @@ You need Docker, pnpm 12 and Node 24 or newer. Production targets Node 26.
 6. Run `pnpm dev:api`. Sign-in codes for estate people are printed in its terminal.
 7. In another terminal, run `pnpm dev:estate-admin` and open http://localhost:5173. If that port is taken, run `SITE_PORT=5174 pnpm dev:estate-admin` and open http://localhost:5174.
 
-`pnpm check` runs the linter, type checks and tests. `pnpm e2e` tests both sites in a real browser. Before its first run, install the browser with `pnpm --filter @vento-estates/e2e exec playwright install chromium`.
+`pnpm check` runs the linter, type checks and tests. `pnpm e2e` tests both sites in a real browser. Before its first run, install the browser with `pnpm --filter @vento-living/e2e exec playwright install chromium`.
 
 ## Progress
 

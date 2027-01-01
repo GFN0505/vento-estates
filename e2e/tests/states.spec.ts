@@ -1,4 +1,4 @@
-import type { HomeAnswer, HomeList } from "@vento-estates/contracts";
+import type { HomeAnswer, HomeList } from "@vento-living/contracts";
 import {
   codeFor,
   expect,

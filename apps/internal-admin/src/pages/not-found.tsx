@@ -1,4 +1,4 @@
-import { ButtonLink, Page } from "@vento-estates/ui-web";
+import { ButtonLink, Page } from "@vento-living/ui-web";
 import { paths } from "../paths.ts";
 
 export function NotFound() {

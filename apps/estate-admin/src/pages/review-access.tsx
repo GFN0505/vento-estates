@@ -1,4 +1,4 @@
-import type { ReviewedRole } from "@vento-estates/contracts";
+import type { ReviewedRole } from "@vento-living/contracts";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   showDay,
   showPhone,
   useDialogs,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { Link } from "react-router";
 import { useAccessReview, useAppointedCompany, usePaths, usePeople } from "../estate.ts";
 import { EndRolesDialog } from "../parts.tsx";

@@ -1,4 +1,4 @@
-import type { CompanyAnswer, EndCompanyBody } from "@vento-estates/contracts";
+import type { CompanyAnswer, EndCompanyBody } from "@vento-living/contracts";
 import {
   Button,
   ButtonLink,
@@ -12,7 +12,7 @@ import {
   showDate,
   useDialogs,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useNavigate } from "react-router";
 import { unclearMessage, useAppointment } from "../appointment.ts";
 import { useAppointedCompany, usePaths, usePeople } from "../estate.ts";

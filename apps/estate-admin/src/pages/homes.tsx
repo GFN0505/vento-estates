@@ -1,5 +1,5 @@
-import type { HomeSummary } from "@vento-estates/contracts";
-import { can } from "@vento-estates/domain";
+import type { HomeSummary } from "@vento-living/contracts";
+import { can } from "@vento-living/domain";
 import {
   Badge,
   ButtonLink,
@@ -13,7 +13,7 @@ import {
   StackedList,
   StackedRow,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useEstate, useHomes, usePaths } from "../estate.ts";
 

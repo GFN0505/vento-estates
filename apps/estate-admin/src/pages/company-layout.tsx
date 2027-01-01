@@ -1,5 +1,5 @@
-import { brand } from "@vento-estates/config/brand";
-import { AppShell, Loaded, SignOut } from "@vento-estates/ui-web";
+import { brand } from "@vento-living/config/brand";
+import { AppShell, Loaded, SignOut } from "@vento-living/ui-web";
 import { Outlet, useParams } from "react-router";
 import { useCompanyQuery } from "../company.ts";
 import { companyPathsOf } from "../paths.ts";

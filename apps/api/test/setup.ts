@@ -1,3 +1,3 @@
-import { resetTestDatabase } from "@vento-estates/db/testing";
+import { resetTestDatabase } from "@vento-living/db/testing";
 
 export const setup = () => resetTestDatabase("api");

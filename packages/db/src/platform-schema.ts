@@ -1,4 +1,4 @@
-import type { StaffRole } from "@vento-estates/domain";
+import type { StaffRole } from "@vento-living/domain";
 import { bigint, date, integer, jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import type { ActivityDetails } from "./activity.ts";
 import { bytea, createdAt, newId, time } from "./columns.ts";

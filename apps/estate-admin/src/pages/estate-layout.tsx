@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
-import type { EstateAnswer } from "@vento-estates/contracts";
-import { can, type Permission } from "@vento-estates/domain";
+import { brand } from "@vento-living/config/brand";
+import type { EstateAnswer } from "@vento-living/contracts";
+import { can, type Permission } from "@vento-living/domain";
 import {
   AppShell,
   api,
@@ -10,7 +10,7 @@ import {
   type NavItem,
   Page,
   SignOut,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { Outlet, useParams } from "react-router";
 import { useEstate } from "../estate.ts";
 import { pathsOf } from "../paths.ts";

@@ -6,9 +6,9 @@ import type {
   StaffLinkAnswer,
   StaffMember,
   StaffSignInStarted,
-} from "@vento-estates/contracts";
-import { testPhone, testUrls } from "@vento-estates/db/testing";
-import type { StaffRole } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { testPhone, testUrls } from "@vento-living/db/testing";
+import type { StaffRole } from "@vento-living/domain";
 import pg from "pg";
 import { afterAll, beforeAll, expect } from "vitest";
 import { createStaffApp } from "../src/staff-app.ts";

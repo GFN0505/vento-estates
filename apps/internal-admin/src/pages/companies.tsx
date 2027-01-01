@@ -1,4 +1,4 @@
-import { showCompanyCode } from "@vento-estates/domain";
+import { showCompanyCode } from "@vento-living/domain";
 import {
   Banner,
   ButtonLink,
@@ -11,7 +11,7 @@ import {
   StackedList,
   StackedRow,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useMemo, useState } from "react";
 import { useCompanies, useMay } from "../data.ts";
 import { paths } from "../paths.ts";

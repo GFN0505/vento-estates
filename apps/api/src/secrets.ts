@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
-import { companyCodeAlphabet, companyCodeLength } from "@vento-estates/domain";
+import { companyCodeAlphabet, companyCodeLength } from "@vento-living/domain";
 
 export const newLoginCode = () => String(randomInt(1_000_000)).padStart(6, "0");
 /** Never changes once given out. See docs/decisions/0019. */

@@ -11,7 +11,7 @@ import {
   endCompanyBody,
   giveCompanyAccessBody,
   idParam,
-} from "@vento-estates/contracts";
+} from "@vento-living/contracts";
 import {
   addCompanyPerson,
   appointCompany,
@@ -28,7 +28,7 @@ import {
   removeCompanyPerson,
   reviewAccess,
   withCompany,
-} from "@vento-estates/db";
+} from "@vento-living/db";
 import type { Context, Hono } from "hono";
 import type { Env, InEstate } from "./app.ts";
 import { companyNotFound, readBody, readId, tooManyWrongCodes } from "./http.ts";

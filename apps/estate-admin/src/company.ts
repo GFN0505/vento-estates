@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CompanyEstates, CompanyPeople } from "@vento-estates/contracts";
-import { api, useChange } from "@vento-estates/ui-web";
+import type { CompanyEstates, CompanyPeople } from "@vento-living/contracts";
+import { api, useChange } from "@vento-living/ui-web";
 import { useOutletContext } from "react-router";
 import { companyPathsOf } from "./paths.ts";
 

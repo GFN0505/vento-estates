@@ -1,4 +1,4 @@
-import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-estates/domain";
+import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-living/domain";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import type { Transaction } from "./client.ts";

@@ -1,5 +1,5 @@
-import { brand } from "@vento-estates/config/brand";
-import { AppShell, ButtonLink, Page } from "@vento-estates/ui-web";
+import { brand } from "@vento-living/config/brand";
+import { AppShell, ButtonLink, Page } from "@vento-living/ui-web";
 
 /** For an address inside an estate, where the header and sections are already showing. */
 export function NotFoundHere() {

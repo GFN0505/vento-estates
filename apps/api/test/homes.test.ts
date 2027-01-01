@@ -1,6 +1,6 @@
-import type { Home, HomePerson } from "@vento-estates/contracts";
-import { testPhone, testUrls } from "@vento-estates/db/testing";
-import { lagosDate } from "@vento-estates/domain";
+import type { Home, HomePerson } from "@vento-living/contracts";
+import { testPhone, testUrls } from "@vento-living/db/testing";
+import { lagosDate } from "@vento-living/domain";
 import pg from "pg";
 import { describe, expect, test } from "vitest";
 import { addPerson, call, newEstate, signIn } from "./helpers.ts";

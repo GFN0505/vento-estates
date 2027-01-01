@@ -1,4 +1,4 @@
-import { normaliseCompanyCode, normalisePhone, tidyText } from "@vento-estates/domain";
+import { normaliseCompanyCode, normalisePhone, tidyText } from "@vento-living/domain";
 import { z } from "zod";
 
 // The parts that requests are made of.

@@ -1,4 +1,4 @@
-import type { ApiError } from "@vento-estates/contracts";
+import type { ApiError } from "@vento-living/contracts";
 
 export type Problem =
   | ApiError["error"]

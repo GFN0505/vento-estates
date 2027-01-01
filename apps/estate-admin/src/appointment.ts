@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { CompanyAnswer } from "@vento-estates/contracts";
-import { ApiFailure, api, problemOf } from "@vento-estates/ui-web";
+import type { CompanyAnswer } from "@vento-living/contracts";
+import { ApiFailure, api, problemOf } from "@vento-living/ui-web";
 import { useState } from "react";
 import { companyKey, useChange } from "./estate.ts";
 

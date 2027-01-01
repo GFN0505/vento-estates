@@ -1,5 +1,5 @@
-import type { CompanyPerson } from "@vento-estates/contracts";
-import { showCompanyCode } from "@vento-estates/domain";
+import type { CompanyPerson } from "@vento-living/contracts";
+import { showCompanyCode } from "@vento-living/domain";
 import {
   Badge,
   ButtonLink,
@@ -10,7 +10,7 @@ import {
   StackedList,
   StackedRow,
   showDate,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useCompany, useCompanyPaths, useCompanyPeople } from "../company.ts";
 import { pathsOf } from "../paths.ts";
 

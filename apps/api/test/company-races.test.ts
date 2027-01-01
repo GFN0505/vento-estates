@@ -1,5 +1,5 @@
-import { giveRole, withEstate } from "@vento-estates/db";
-import { testPhone } from "@vento-estates/db/testing";
+import { giveRole, withEstate } from "@vento-living/db";
+import { testPhone } from "@vento-living/db/testing";
 import { describe, expect, test, vi } from "vitest";
 import {
   actions,

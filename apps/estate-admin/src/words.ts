@@ -1,6 +1,6 @@
-import type { HistoryEntry, HomePerson } from "@vento-estates/contracts";
-import type { EstateRole } from "@vento-estates/domain";
-import { count, lower, showDay, trialReasonNames } from "@vento-estates/ui-web";
+import type { HistoryEntry, HomePerson } from "@vento-living/contracts";
+import type { EstateRole } from "@vento-living/domain";
+import { count, lower, showDay, trialReasonNames } from "@vento-living/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
   principal: "Estate owner contact",

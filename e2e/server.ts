@@ -1,6 +1,6 @@
 import { serve } from "@hono/node-server";
-import { connect } from "@vento-estates/db";
-import { resetTestDatabase, testUrls } from "@vento-estates/db/testing";
+import { connect } from "@vento-living/db";
+import { resetTestDatabase, testUrls } from "@vento-living/db/testing";
 import { Hono } from "hono";
 import { createApp } from "../apps/api/src/app.ts";
 import { createStaffApp } from "../apps/api/src/staff-app.ts";

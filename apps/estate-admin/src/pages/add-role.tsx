@@ -1,6 +1,6 @@
-import type { AddRoleBody, PersonInput, RoleGiven } from "@vento-estates/contracts";
-import { canGiveRole, type EstateRole, estateRoles } from "@vento-estates/domain";
-import { api, Button, ButtonLink, Form, Page, RadioGroup } from "@vento-estates/ui-web";
+import type { AddRoleBody, PersonInput, RoleGiven } from "@vento-living/contracts";
+import { canGiveRole, type EstateRole, estateRoles } from "@vento-living/domain";
+import { api, Button, ButtonLink, Form, Page, RadioGroup } from "@vento-living/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useChange, useEstate, usePaths } from "../estate.ts";

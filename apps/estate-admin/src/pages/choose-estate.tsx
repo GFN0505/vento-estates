@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-estates/config/brand";
-import type { MyEstates } from "@vento-estates/contracts";
+import { brand } from "@vento-living/config/brand";
+import type { MyEstates } from "@vento-living/contracts";
 import {
   AppShell,
   api,
@@ -13,7 +13,7 @@ import {
   StackedList,
   StackedRow,
   usePassedNotice,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { companyPathsOf, pathsOf } from "../paths.ts";
 import { roleNames } from "../words.ts";
 

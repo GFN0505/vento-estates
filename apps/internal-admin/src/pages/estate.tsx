@@ -5,8 +5,8 @@ import type {
   EstateAccount,
   EstateAccountAnswer,
   SwitchElectricityBody,
-} from "@vento-estates/contracts";
-import { lagosDate, type TrialReason, tidyText, trialReasons } from "@vento-estates/domain";
+} from "@vento-living/contracts";
+import { lagosDate, type TrialReason, tidyText, trialReasons } from "@vento-living/domain";
 import {
   api,
   Badge,
@@ -25,7 +25,7 @@ import {
   trialReasonNames,
   useChange,
   useDialogs,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { estatePath, keys, useEstateAccount, useMay } from "../data.ts";

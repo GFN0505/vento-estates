@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { showCompanyCode } from "@vento-estates/domain";
+import { showCompanyCode } from "@vento-living/domain";
 import {
   addCompany,
   expect,

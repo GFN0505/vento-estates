@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { lagosDate } from "@vento-estates/domain";
+import { lagosDate } from "@vento-living/domain";
 import { addCompany, expect, expectNoSidewaysScroll, test, testPhone } from "../helpers.ts";
 import { inviteDirectly, signInAsStaff } from "../staff-helpers.ts";
 

@@ -2,7 +2,7 @@ import type {
   CompanyPerson,
   CompanyPersonAnswer,
   GiveCompanyAccessBody,
-} from "@vento-estates/contracts";
+} from "@vento-living/contracts";
 import {
   api,
   Badge,
@@ -21,7 +21,7 @@ import {
   showPhone,
   useDialogs,
   useGone,
-} from "@vento-estates/ui-web";
+} from "@vento-living/ui-web";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useCompany, useCompanyChange, useCompanyPaths, useCompanyPeople } from "../company.ts";

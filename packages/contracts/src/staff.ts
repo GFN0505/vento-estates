@@ -4,7 +4,7 @@ import {
   nigerianStates,
   staffRoles,
   trialReasons,
-} from "@vento-estates/domain";
+} from "@vento-living/domain";
 import { z } from "zod";
 import { date, idParam, name, phone, version, visibleText } from "./fields.ts";
 
