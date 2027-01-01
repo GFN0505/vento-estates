@@ -6,6 +6,15 @@ import { returnFocus } from "./return-focus.ts";
 import { Notice } from "./states.tsx";
 
 /**
+ * Left alone, the browser would pick the box that scrolls, or the first choice instead of the one
+ * that is set.
+ */
+const firstField = (dialog: HTMLElement) =>
+  dialog.querySelector<HTMLElement>(".dialog-body input[type=radio]:checked") ??
+  dialog.querySelector<HTMLElement>(".dialog-body :is(input, select, textarea):not(:disabled)") ??
+  dialog.querySelector<HTMLElement>("button[type=submit]");
+
+/**
  * Mount it to open it. It asks before something that matters, and may hold one small field.
  * Say what will happen, not just "Are you sure?".
  */
@@ -40,9 +49,11 @@ export function ConfirmDialog({
     const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
-    if (startOnCancel) cancel.current?.focus();
-    // The browser would pick the first choice, which isn't the one that is set.
-    else element?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
+    // With very large text the button may be off screen, and the title has to be read first.
+    if (startOnCancel) {
+      cancel.current?.focus({ preventScroll: true });
+      element?.scrollTo(0, 0);
+    } else if (element) firstField(element)?.focus();
     return () => {
       element?.close();
       returnFocus(opener);
@@ -76,13 +87,15 @@ export function ConfirmDialog({
       >
         <h2 id={titleId}>{title}</h2>
         {(children || error) && (
-          <div className="dialog-body">
-            {children}
-            {error && (
-              <div ref={problem}>
-                <Notice tone="danger">{error}</Notice>
-              </div>
-            )}
+          <div className="dialog-middle">
+            <div className="dialog-body">
+              {children}
+              {error && (
+                <div ref={problem}>
+                  <Notice tone="danger">{error}</Notice>
+                </div>
+              )}
+            </div>
           </div>
         )}
         <div className="actions">

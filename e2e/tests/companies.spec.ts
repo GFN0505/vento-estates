@@ -214,7 +214,7 @@ test("the overview and people say who manages through a company", async ({
   await press(page, "End all roles");
   await expect(page.getByText("Bola Worker's roles have ended.")).toBeVisible();
   await expect(person).toContainText("Manager for Acme Homes");
-  await expect(person.getByRole("button")).toHaveText(["Correct name"]);
+  await expect(person.getByRole("button")).toHaveText(["Correct name for Bola Worker"]);
 });
 
 test("only the contact reaches the company pages of an estate", async ({ page, estate }) => {

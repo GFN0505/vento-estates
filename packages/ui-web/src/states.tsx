@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
@@ -95,17 +95,41 @@ export type Message = { tone: "good" | "warning"; text: string };
 export function BottomBar({
   result,
   problem,
+  note,
   children,
 }: {
   result?: ReactNode;
   problem?: ReactNode;
-  /** What to do next. Not read out. */
+  /** Shown with the messages, but not read out. */
+  note?: ReactNode;
+  /** What to do next. Always in view. */
   children?: ReactNode;
 }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const list = element?.parentElement;
+    if (!element || !list) return;
+    const watcher = new ResizeObserver(() => {
+      list.style.setProperty("--bar-height", `${element.offsetHeight}px`);
+      // It may have just grown over what has focus.
+      const focused = document.activeElement;
+      if (!focused || !list.contains(focused) || element.contains(focused)) return;
+      const { top, bottom } = focused.getBoundingClientRect();
+      const barTop = element.getBoundingClientRect().top;
+      if (top < window.innerHeight && bottom > barTop) focused.scrollIntoView({ block: "nearest" });
+    });
+    watcher.observe(element, { box: "border-box" });
+    return () => watcher.disconnect();
+  }, []);
+  const hasMessages = Boolean(result || problem || note);
   return (
-    <div className={result || problem || children ? "bar" : "bar empty"}>
-      <div role="status">{result}</div>
-      <div role="alert">{problem}</div>
+    <div ref={bar} className={hasMessages || children ? "bar" : "bar empty"}>
+      <div className={hasMessages ? "bar-messages" : "bar-messages empty"}>
+        <div role="status">{result}</div>
+        <div role="alert">{problem}</div>
+        {note}
+      </div>
       {children}
     </div>
   );

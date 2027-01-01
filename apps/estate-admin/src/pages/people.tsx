@@ -140,6 +140,7 @@ function PersonActions({
       {mayCorrectName(mine, rolesOf(person)) && (
         <Button look="quiet" onClick={() => onOpen({ kind: "name", person })}>
           Correct name
+          {forPerson}
         </Button>
       )}
     </>

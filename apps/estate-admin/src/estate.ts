@@ -139,6 +139,8 @@ export function useHomesToCheck() {
     },
     /** What is known now, which the screen may show a moment later. */
     latest: () => client.getQueryData<HomesToCheck>(listKey),
+    /** False when the last try to load the list failed. */
+    isLatest: () => !client.getQueryState(listKey)?.error,
     check: {
       busy: change.busy,
       maybeSaved: change.maybeSaved,

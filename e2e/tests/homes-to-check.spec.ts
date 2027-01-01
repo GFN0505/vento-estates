@@ -233,7 +233,7 @@ test.describe("with made-up homes", () => {
     await tick(page, "House 100").check();
     fails = true;
     await press(page, "Show more");
-    await expect(page.getByRole("alert")).toContainText("Something went wrong.");
+    await expect(page.getByRole("alert")).toHaveText("This list may be out of date. Try again");
     await expect(page.getByRole("checkbox")).toHaveCount(100);
     fails = false;
     await press(page, "Show more");
@@ -328,6 +328,84 @@ test.describe("with made-up homes", () => {
     await expect(page.getByText("3 homes are checked.")).toHaveCount(0);
   });
 
+  test("a home someone else checked first is not called changed", async ({ page, estate }) => {
+    const data = await openMocked(page, estate.id, [homeToCheck, recent(1)]);
+    await page.route(checkUrl, (route) => {
+      data["/estate/homes-to-check"] = { total: 1, homes: [recent(1)] };
+      return refuse(route, 409, "changed", "This has changed.");
+    });
+    await checkAlone(page, "Flat 9");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveText(
+      "Flat 9 isn't on the list any more, so your check wasn't saved. Someone else may have checked it first.",
+    );
+    await expect(row(page, "House 1")).toBeFocused();
+  });
+
+  test("a change is explained when the new list can't be loaded", async ({ page, estate }) => {
+    await openMocked(page, estate.id, [homeToCheck, recent(1)]);
+    await page.route(checkUrl, async (route) => {
+      await page.route("**/api/estate/homes-to-check?*", (list) =>
+        refuse(list, 500, "server_error", "Something went wrong."),
+      );
+      return refuse(route, 409, "changed", "This has changed.");
+    });
+    const words =
+      "Something changed first, so nothing was saved. Load the latest list, then look again.";
+    await tick(page, "House 1").check();
+    await press(page, "Mark 1 home as checked");
+    await expect(page.getByRole("alert")).toContainText(words);
+    await expect(page.getByRole("alert")).toContainText("This list may be out of date.");
+    await checkAlone(page, "Flat 9");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toContainText(words);
+  });
+
+  for (const size of ["100%", "200%"]) {
+    test(`the bar never hides what has focus, with text at ${size}`, async ({ page, estate }) => {
+      await openMocked(page, estate.id, recents(51));
+      for (let number = 1; number <= 50; number++) await tick(page, `House ${number}`).check();
+      await page.route("**/api/estate/homes-to-check**", (route) => route.abort());
+      await press(page, "Mark 50 homes as checked");
+      await expect(page.getByRole("alert")).toContainText("This list may be out of date.");
+      await page.addStyleTag({ content: `html { font-size: ${size} }` });
+      await expect(page.getByRole("button", { name: /^Mark 50/ })).toBeInViewport({ ratio: 1 });
+      await tick(page, "House 1").focus();
+      const hidden: string[] = [];
+      for (let stop = 0; stop < 99; stop++) {
+        await page.keyboard.press("Tab");
+        const isHidden = await page.evaluate(() => {
+          const bar = document.querySelector(".bar");
+          const focused = document.activeElement;
+          if (!bar || !focused || bar.contains(focused)) return false;
+          return focused.getBoundingClientRect().bottom > bar.getBoundingClientRect().top;
+        });
+        if (isHidden) hidden.push(String(stop));
+      }
+      expect(hidden).toEqual([]);
+    });
+  }
+
+  test("with text twice the size, the whole question can be read and answered", async ({
+    page,
+    estate,
+  }) => {
+    const long = "Oluwaseun-Adebayo Chukwuemeka Ogunbanjo";
+    await openMocked(page, estate.id, [{ ...homeToCheck, label: long }]);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await press(page, `Mark as checked ${long}`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Go back" })).toBeFocused();
+    expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
+    // Nothing is left behind in a smaller scrolling box.
+    const hidden = await dialog
+      .locator(".dialog-body")
+      .evaluate((body) => body.scrollHeight - body.clientHeight);
+    expect(hidden).toBe(0);
+    await dialog.getByRole("button", { name: "Go back" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("button", { name: "Go back" })).toBeInViewport({ ratio: 1 });
+  });
+
   test("the same line for everyone is said once", async ({ page, estate }) => {
     const [first] = homeToCheck.people;
     if (!first) throw new Error("The mock has no people");
@@ -364,7 +442,7 @@ test.describe("with made-up homes", () => {
         homes,
       },
     ];
-    await page.setViewportSize({ width: 360, height: 320 });
+    await page.setViewportSize({ width: 360, height: 667 });
     await page.goto(`/e/${estate.id}/people`);
     await press(page, "End role for Gabriel Guard");
     const dialog = page.getByRole("dialog");

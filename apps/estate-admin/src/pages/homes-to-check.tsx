@@ -73,7 +73,8 @@ function nextHome(order: string[], done: string[], listed: string[]): string | u
 export function HomesToCheckPage() {
   const paths = usePaths();
   const isOnline = useOnline();
-  const { query, latest, ticks, setTick, canShowMore, showMore, check } = useHomesToCheck();
+  const { query, latest, isLatest, ticks, setTick, canShowMore, showMore, check } =
+    useHomesToCheck();
   const [message, setMessage] = useState<{ tone: "good" | "warning" | "danger"; text: string }>();
   /** One home as it was when the question opened, whatever the list does meanwhile. */
   const [asking, setAsking] = useState<{ home: HomeToCheck; order: string[] }>();
@@ -133,7 +134,9 @@ export function HomesToCheckPage() {
         problem.code === "changed"
           ? wasMaybeSaved
             ? firstTryMayHaveWorked
-            : "Something changed first, so nothing was saved. Homes that changed are no longer ticked, so look at them again."
+            : !isLatest()
+              ? changedButNotLoaded
+              : "Something changed first, so nothing was saved. Homes that changed are no longer ticked, so look at them again."
           : problem.code === "unreachable"
             ? `${lostConnection} Any home still on the list isn't checked yet.`
             : problem.message;
@@ -165,9 +168,11 @@ export function HomesToCheckPage() {
         tone: "warning",
         text: wasMaybeSaved
           ? firstTryMayHaveWorked
-          : isListed
-            ? `${label} changed while you were looking, so it wasn't marked as checked. Look at who is there now, then try again.`
-            : `${label} isn't on the list any more, so your check wasn't saved. Someone else may have checked it first.`,
+          : !isLatest()
+            ? changedButNotLoaded
+            : isListed
+              ? `${label} changed while you were looking, so it wasn't marked as checked. Look at who is there now, then try again.`
+              : `${label} isn't on the list any more, so your check wasn't saved. Someone else may have checked it first.`,
       });
     });
   };
@@ -286,7 +291,7 @@ export function HomesToCheckPage() {
         </Loaded>
         <CheckBar
           message={message}
-          outOfDate={isOutOfDate && !isLoadingMore && isOnline ? problem?.message : undefined}
+          isOutOfDate={isOutOfDate && !isLoadingMore && isOnline}
           isOnline={isOnline}
           onRetry={() => query.refetch()}
           ticked={tickedOf(query.data?.homes ?? [], ticks)}
@@ -328,6 +333,8 @@ export function HomesToCheckPage() {
 
 const fullId = "most-at-once";
 const lostConnection = "We lost the connection, so we can't tell if this was saved.";
+const changedButNotLoaded =
+  "Something changed first, so nothing was saved. Load the latest list, then look again.";
 const firstTryMayHaveWorked =
   "Your first try may have worked. Any home still on the list isn't checked.";
 
@@ -347,7 +354,7 @@ function describeChecked(homes: readonly HomeToCheck[], left: number): string {
 /** What happened, and the button for the ticked homes, always in view. */
 function CheckBar({
   message,
-  outOfDate,
+  isOutOfDate,
   isOnline,
   onRetry,
   ticked,
@@ -356,8 +363,8 @@ function CheckBar({
   onMarkGone,
 }: {
   message: { tone: "good" | "warning" | "danger"; text: string } | undefined;
-  /** Why the list couldn't be loaded again. */
-  outOfDate: string | undefined;
+  /** The list couldn't be loaded again. */
+  isOutOfDate: boolean;
   isOnline: boolean;
   onRetry: () => void;
   ticked: HomeToCheck[];
@@ -376,9 +383,9 @@ function CheckBar({
       You're offline. Ticks stay, but nothing can be marked as checked.
     </Notice>
   );
-  const old = outOfDate && (
+  const old = isOutOfDate && (
     <Notice tone="warning" isLive={false}>
-      This list may be out of date. {outOfDate}{" "}
+      This list may be out of date.{" "}
       <Button look="quiet" onClick={onRetry}>
         Try again
       </Button>
@@ -403,18 +410,18 @@ function CheckBar({
           </>
         ) : undefined
       }
+      note={
+        isFull && (
+          <p id={fullId}>
+            {mostAtOnce} is the most at a time. Mark these as checked, then tick more.
+          </p>
+        )
+      }
     >
       {ticked.length > 0 && (
-        <>
-          {isFull && (
-            <p id={fullId}>
-              {mostAtOnce} is the most at a time. Mark these as checked, then tick more.
-            </p>
-          )}
-          <MarkButton busy={busy} onClick={() => onMark(ticked)} onGone={onMarkGone}>
-            Mark {count(ticked.length, "home", "homes")} as checked
-          </MarkButton>
-        </>
+        <MarkButton busy={busy} onClick={() => onMark(ticked)} onGone={onMarkGone}>
+          Mark {count(ticked.length, "home", "homes")} as checked
+        </MarkButton>
       )}
     </BottomBar>
   );

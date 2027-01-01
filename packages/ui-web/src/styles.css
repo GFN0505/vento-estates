@@ -549,6 +549,7 @@ a {
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   min-width: 0;
   border: 0;
@@ -573,6 +574,8 @@ legend {
 .field select,
 .field textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--touch);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--control-line);
@@ -609,7 +612,7 @@ legend {
 
 .field input:where([type="date"]) {
   appearance: none;
-  max-width: 14rem;
+  max-width: min(14rem, 100%);
 }
 
 .field textarea {
@@ -681,6 +684,11 @@ legend {
 
 .list > li + li {
   border-top: 1px solid var(--line);
+}
+
+/* The list cuts off anything outside it. */
+.list > li:focus-visible {
+  outline-offset: -3px;
 }
 
 .row {
@@ -785,7 +793,8 @@ a.row:focus-visible {
 }
 
 .with-bar :is(a, button, input, li) {
-  scroll-margin-block: var(--space-4) 11rem;
+  /* BottomBar measures itself. */
+  scroll-margin-block: var(--space-4) calc(var(--bar-height, 0px) + var(--space-5));
 }
 
 .bar {
@@ -805,7 +814,26 @@ a.row:focus-visible {
   background: transparent;
 }
 
-.bar > :is([role="status"], [role="alert"]):empty {
+.bar :is(a, button, input) {
+  scroll-margin-block: 0;
+}
+
+/* Long messages scroll here, so the button under them is always in view. */
+.bar-messages {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.bar-messages > div {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Still there for screen readers, but taking no room. */
+.bar-messages.empty,
+.bar-messages > div:empty {
   position: absolute;
 }
 
@@ -960,24 +988,44 @@ a.row:focus-visible {
   color: var(--ink);
 }
 
-/* The title and buttons stay in view. Only what is between them scrolls. */
+/*
+ * The title and buttons stay in view, and only what is between them scrolls. When there is no
+ * room for that, as with very large text, the whole dialog scrolls.
+ */
 .dialog form {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   max-height: calc(100dvh - 3rem);
-  padding-block: var(--space-5);
+  padding-top: var(--space-5);
 }
 
-.dialog form > :not(.dialog-body) {
+.dialog form > :not(.dialog-middle) {
   flex: none;
   padding-inline: var(--space-5);
 }
 
+/* Not on the form, which would lose it when the whole dialog scrolls. */
+.dialog form > .actions {
+  padding-bottom: var(--space-5);
+}
+
+/*
+ * Shrinks to this height and no further, or stays as tall as its content if that is less. Where
+ * 24rem is over 60% of the screen, the number is huge, so it never shrinks and the dialog scrolls.
+ */
+.dialog-middle {
+  display: flex;
+  flex: 0 1 max-content;
+  flex-direction: column;
+  height: max(24rem, (24rem - 60dvh) * 999);
+}
+
 .dialog-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  min-height: 5rem;
+  min-height: 0;
   overflow-y: auto;
   /* Room for the focus ring, which would be cut off at the edge. */
   padding: var(--space-1) var(--space-5);
