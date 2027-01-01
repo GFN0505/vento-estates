@@ -3,9 +3,9 @@ import { PgTable } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { setScope } from "../src/access.ts";
-import { assertSafeRole, connect, createEstate, NoEstateAccess, withEstate } from "../src/index.ts";
+import { assertSafeRole, connect, NoEstateAccess, withEstate } from "../src/index.ts";
 import * as schema from "../src/schema.ts";
-import { testPhone, testUrls } from "../src/testing.ts";
+import { createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
 const app = connect(urls.app);

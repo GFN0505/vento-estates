@@ -11,5 +11,8 @@
   "dependencies": {
     "@vento-estates/domain": "workspace:*",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@simplewebauthn/browser": "^14.2.0"
   }
 }

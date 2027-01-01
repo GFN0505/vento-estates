@@ -1,5 +1,11 @@
+import { sql } from "drizzle-orm";
 import pg from "pg";
+import { setScope } from "./access.ts";
+import { recordAudit } from "./audit.ts";
+import type { Database } from "./client.ts";
 import { migrate } from "./migrate.ts";
+import { insertPerson, insertRole } from "./people.ts";
+import { estates } from "./schema.ts";
 
 const host = process.env.TEST_DATABASE_HOST ?? "127.0.0.1:54329";
 
@@ -30,3 +36,32 @@ let counter = 0;
 /** A valid number that no other test uses. */
 export const testPhone = () =>
   `+23480${String(worker).padStart(2, "0")}${String(counter++).padStart(6, "0")}`;
+
+/** Sets up a new estate with its owner contact. For tests, which have no member of staff. */
+export async function createEstate(
+  db: Database,
+  input: {
+    name: string;
+    state: string;
+    managementType: "association" | "manager";
+    principal: { fullName: string; phone: string };
+  },
+): Promise<{ estateId: string; principalId: string }> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ id: string }>(sql`select uuidv7() as id`);
+    const estateId = rows[0]?.id;
+    if (!estateId) throw new Error("Could not make an estate id");
+    await setScope(tx, { estateId });
+    await tx.insert(estates).values({
+      id: estateId,
+      name: input.name,
+      state: input.state,
+      managementType: input.managementType,
+    });
+    await recordAudit(tx, estateId, { kind: "platform" }, { action: "estate.created" });
+    const principalId = await insertPerson(tx, estateId, input.principal);
+    if (!principalId) throw new Error("Owner contact was not created");
+    await insertRole(tx, estateId, { kind: "platform" }, principalId, "principal");
+    return { estateId, principalId };
+  });
+}
