@@ -1,6 +1,6 @@
 # 1b PR 1: homes and people
 
-**Spec:** `docs/specs/1b-people-and-admins.md`, criteria 1-8 and 18-20. **Status:** approved on the owner's standing instruction. Builds on the 1a review fixes (migration `0002`).
+**Spec:** `docs/specs/1b-people-and-admins.md`, criteria 1-8 and 22-24 (then numbered 18-20). **Status:** approved on the owner's standing instruction. Builds on the 1a review fixes (migration `0002`).
 
 ## Database: `0003_homes_and_people.sql`
 
