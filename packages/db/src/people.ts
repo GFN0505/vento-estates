@@ -19,7 +19,7 @@ async function userIdForPhone(tx: Transaction, phone: string): Promise<string> {
 }
 
 /** Returns null if that phone number is already in this estate. */
-export async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
+async function insertPerson(tx: Transaction, estateId: string, person: NewPerson) {
   const userId = await userIdForPhone(tx, person.phone);
   const [row] = await tx
     .insert(estatePeople)
@@ -29,7 +29,7 @@ export async function insertPerson(tx: Transaction, estateId: string, person: Ne
   return row?.id ?? null;
 }
 
-export async function insertRole(
+async function insertRole(
   tx: Transaction,
   estateId: string,
   actor: Actor,

@@ -5,6 +5,8 @@ export type EstateRole = (typeof estateRoles)[number];
 export type Permission =
   | "estate.view"
   | "estate.edit"
+  /** See when the trial ends. */
+  | "trial.view"
   | "homes.view"
   | "homes.edit"
   /** See residents' phone numbers. */
@@ -16,6 +18,7 @@ export type Permission =
 const grants: Record<EstateRole, readonly Permission[]> = {
   principal: [
     "estate.view",
+    "trial.view",
     "homes.view",
     "homes.phones",
     "people.view",
@@ -25,6 +28,7 @@ const grants: Record<EstateRole, readonly Permission[]> = {
   manager: [
     "estate.view",
     "estate.edit",
+    "trial.view",
     "homes.view",
     "homes.edit",
     "homes.phones",
@@ -32,7 +36,7 @@ const grants: Record<EstateRole, readonly Permission[]> = {
     "people.edit",
     "audit.view",
   ],
-  committee: ["estate.view", "homes.view", "people.view", "audit.view"],
+  committee: ["estate.view", "trial.view", "homes.view", "people.view", "audit.view"],
   staff: ["estate.view"],
   guard: ["estate.view"],
 };

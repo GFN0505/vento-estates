@@ -9,8 +9,7 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts",
-    "estate:create": "node --env-file-if-exists=../../.env src/estate-create-cli.ts"
+    "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts"
   },
   "dependencies": {
     "@vento-estates/config": "workspace:*",

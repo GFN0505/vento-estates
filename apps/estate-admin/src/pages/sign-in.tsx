@@ -1,11 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { brand } from "@vento-estates/config/brand";
 import type { CodeSent, RequestCodeBody, SignedIn, VerifyCodeBody } from "@vento-estates/contracts";
-import { AppShell, Button, Field, Form, Notice, PhoneField } from "@vento-estates/ui-web";
+import {
+  AppShell,
+  api,
+  Button,
+  Field,
+  Form,
+  FormProblem,
+  Notice,
+  Page,
+  PhoneField,
+  phoneError,
+  usePassedNotice,
+} from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api } from "../api.ts";
-import { FormProblem, Page, phoneError, usePassedNotice } from "../parts.tsx";
 
 export function SignIn() {
   const [phone, setPhone] = useState("");

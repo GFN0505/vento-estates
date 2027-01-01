@@ -1,6 +1,6 @@
 # 1b. People and admins
 
-**Status:** Ready for the architect. Each **Choice** was made for the owner, who can change it.
+**Status:** Parts 1 and 2 built. Part 3 still needs a plan. Each **Choice** was made for the owner, who can change it.
 
 **Problem:** there are no screens, homes or residents yet. **Done when** we can set up an estate, move someone out, and replace its manager without losing history.
 
@@ -39,12 +39,18 @@
 
 **Internal admin (PR 2)**
 
-- A command invites the first admin. Others get a one-use, 24-hour link. A lost passkey is revoked and a new link issued. The last admin can't be removed. **Choice:** sessions last 8 hours, a working day.
-- Estate set-up ends with a review of the contact's phone number, because a wrong one can't be corrected until 2c.
-- The default trial length has a start date (30 days at first) and never moves existing trials. One estate's end date can be changed with a reason. **Choice:** admins change the default; operations and admins change one estate, matching who sets up trials.
+- A command invites the first admin. Others get a one-use, 24-hour link, which an admin copies and sends. A lost passkey is revoked and a new link issued. The last admin can't be removed. **Choice:** sessions last 8 hours, a working day.
+- **Choice:** the same command rescues us if no admin has a passkey, and refuses while one has. If the only admin loses their device, `--lost-passkeys` cancels every admin's passkey and every unused link, then invites a new admin. It is logged, and needs the platform database password.
+- **Choice:** nobody can change their own platform role or remove themselves.
+- When an admin is removed, stops being one or has their passkey replaced, the unused links they made stop working.
+- Estate set-up ends with a review of the contact's phone number, because a wrong one can't be corrected until 2c. The 1a command that created estates goes, because it skips sign-in.
+- The default trial length has a start date (30 days at first) and never moves existing trials. One estate's end date can be changed with a reason. **Choice:** admins change the default; operations and admins change one estate, matching who sets up trials. **Choice:** the reason is picked from a short list, because the history never holds free text.
+- Nothing happens when a trial ends until stage 6b. The screens say so.
 - Electricity has a master switch (admin) and one per estate (operations, admin), both off at first. The screen says residents see no change yet.
-- Operations and admins can block a phone number, which also ends its sessions. This is for lost phones and recycled numbers, and it is logged.
-- Platform staff see account status, never homes, people or estate history. The 1a database rules allow the platform role to read people, roles and history. PR 2 must remove that.
+- Operations and admins can block a phone number, which also ends its sessions, and unblock it. This is for lost phones and recycled numbers, and it is logged. **Choice:** the answer is the same whether or not the number has an account, and there is no list to browse.
+- Operations and admins can correct the **owner contact's** name. They type the name as the estate sees it and the right one, because staff can't look people up. **Choice:** only the contact's. The contact can already correct everyone else. **Choice:** wrong names are recorded in Activity, and ten in an hour stops that person for the hour.
+- Platform staff see account status, never homes, people or estate history. The 1a database rules allow the platform role to read people, roles and history. PR 2 must remove that, in the database.
+- Every platform action records which member of staff did it. **Choice:** the estate sees "Platform staff"; our own Activity screen shows the name.
 
 **Companies (PR 3)**
 
@@ -63,7 +69,7 @@
 
 **Estate admin.** PR 1: Sign in, Choose estate, Overview, Homes, Add homes, Home (current and past people), Add person, Move out, People and roles, Add role, History. PR 2: trial end date on Overview. PR 3: Management company, Review access, Company estates, Company people.
 
-**Internal admin.** PR 2: Sign in, Set up passkey, Estates, Set up estate, Estate, Platform staff, Settings, Activity (admin only). PR 3: Companies, Add company.
+**Internal admin.** PR 2: Sign in, Set up passkey, Estates, Set up estate, Estate, Platform staff (admin only), Settings, Blocked numbers, Activity (admin only). PR 3: Companies, Add company.
 
 ## Acceptance criteria
 
@@ -86,18 +92,22 @@
 12. A changed trial end needs a reason and shows in the estate's history as "Platform staff".
 13. Electricity counts as on only when both switches are on. Support and finance can change neither.
 14. The platform database role can't read homes, people, roles or estate history.
+15. Blocking a number ends its sessions at the next request and refuses new codes. Unblocking doesn't bring old sessions back.
+16. Staff correct the contact's name only by giving the name as it is now. The estate's history shows "Platform staff", and Activity shows who.
+17. Activity names the member of staff for every platform action, and a platform entry can't be written without one.
+18. A signed-in estate person can't reach any platform action, nor platform staff any estate action.
 
 **PR 3**
 
-15. Replacing company A with B stops all A's people at their next request. B's chosen manager sees all earlier records. If it fails part way, A is still appointed.
-16. A company person can't open an estate they weren't chosen for, and an admin can't assign an estate that hasn't appointed them.
-17. Staff added under company A appear in the access review and can be ended there.
+19. Replacing company A with B stops all A's people at their next request. B's chosen manager sees all earlier records. If it fails part way, A is still appointed.
+20. A company person can't open an estate they weren't chosen for, and an admin can't assign an estate that hasn't appointed them.
+21. Staff added under company A appear in the access review and can be ended there.
 
 **Every PR**
 
-18. New estate tables and actions have isolation and permission tests.
-19. Screens have loading, empty, error and offline states. Estate admin works at 360 px wide.
-20. Double taps make one record. Each change has one history entry, with no name or phone number.
+22. New estate tables and actions have isolation and permission tests.
+23. Screens have loading, empty, error and offline states. Estate admin works at 360 px wide.
+24. Double taps make one record. Each change has one history entry, with no name or phone number.
 
 ## Out of this stage
 

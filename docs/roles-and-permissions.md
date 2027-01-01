@@ -61,11 +61,15 @@ The owner contact can also end any staff or guard role, and may be the manager t
 
 The owner contact, managers and committee can see homes and who is in them. Only managers change them. Committee members don't see residents' phone numbers, because they are neighbours too. The owner agreed this on 1 January 2027. They do see the number of anyone with a role, such as a guard, even if that person also lives there.
 
+The owner contact, managers and committee can see when the estate's trial ends. Staff, guards and residents can't.
+
 History shows names, so a changed name could blame the wrong person. The server checks these rules:
 
 - Nobody can correct their own name.
 - The owner contact can correct anyone else's.
 - A manager can correct residents, staff and guards, but nobody who is or ever was the owner contact, a manager or on the committee.
+
+Our staff can correct the owner contact's name, because nobody in the estate can.
 
 Nobody can change a phone number, because that would hand over access.
 
@@ -100,12 +104,22 @@ Each estate names one contact, normally the association chair. Without an associ
 | Open an estate's records through support access |   Yes   |    Yes     |   No    |  Yes  |
 | Set up estates and trials                       |   No    |    Yes     |   No    |  Yes  |
 | Change estate feature switches                  |   No    |    Yes     |   No    |  Yes  |
+| Correct the owner contact's name                |   No    |    Yes     |   No    |  Yes  |
+| Block and unblock a phone number                |   No    |    Yes     |   No    |  Yes  |
 | Set up providers, work failed queues            |   No    |    Yes     |   No    |  Yes  |
 | Change plans, fees and caps                     |   No    |     No     |   Yes   |  Yes  |
 | Use the electricity master switch               |   No    |     No     |   No    |  Yes  |
+| Change the default trial length                 |   No    |     No     |   No    |  Yes  |
 | Manage platform staff                           |   No    |     No     |   No    |  Yes  |
+| See Activity: what each member of staff did     |   No    |     No     |   No    |  Yes  |
 
-**Support access** needs a written reason, lasts one hour by default and four at most, and is read-only. The estate can see who opened its records, when and why. Platform staff cannot create payments, confirm cash, approve expenses or issue tokens for an estate.
+Nobody can change their own role, link or passkey, or remove themselves. Another admin does it.
+
+Staff see an estate's account: its name, state, type, trial and electricity switch. They can't see its homes, people or history. To correct the contact's name they must give it exactly as it is now. Only the contact's name can be corrected this way, because the contact can correct everyone else's.
+
+The estate's history shows our staff as "Platform staff". Only our admins see which person it was.
+
+**Support access**, planned for stage 2c, needs a written reason, lasts one hour by default and four at most, and is read-only. The estate can see who opened its records, when and why. Platform staff cannot create payments, confirm cash, approve expenses or issue tokens for an estate.
 
 ## Sign-in strength
 

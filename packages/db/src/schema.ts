@@ -1,29 +1,19 @@
-import type { EstateRole, OccupancyKind } from "@vento-estates/domain";
+import type { EstateRole, ManagementType, OccupancyKind } from "@vento-estates/domain";
 import { sql } from "drizzle-orm";
-import {
-  boolean,
-  customType,
-  integer,
-  jsonb,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, date, integer, jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import type { AuditDetails } from "./audit.ts";
+import { bytea, createdAt, newId, time } from "./columns.ts";
 
 // Describes the tables for queries. The SQL files in migrations/ create them.
 
-const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
-const time = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid("id").primaryKey().notNull();
-const newId = () => uuid("id").primaryKey().defaultRandom();
-const createdAt = () => time("created_at").notNull().defaultNow();
 
 export const users = pgTable("users", {
   id: newId(),
   phone: text("phone").notNull(),
   status: text("status").$type<"active" | "blocked">().notNull().default("active"),
+  /** Goes up when the number is blocked. Codes and sessions from an older round never work. */
+  signInRound: integer("sign_in_round").notNull().default(1),
   createdAt: createdAt(),
 });
 
@@ -32,6 +22,8 @@ export const loginCodes = pgTable("login_codes", {
   phoneHash: bytea("phone_hash").notNull(),
   ipHash: bytea("ip_hash").notNull(),
   codeHash: bytea("code_hash").notNull(),
+  /** The user's round when the code was sent. Null if none was sent. */
+  signInRound: integer("sign_in_round"),
   attempts: integer("attempts").notNull().default(0),
   expiresAt: time("expires_at").notNull(),
   consumedAt: time("consumed_at"),
@@ -48,6 +40,7 @@ export const sessions = pgTable("sessions", {
   id: newId(),
   userId: uuid("user_id").notNull(),
   tokenHash: bytea("token_hash").notNull(),
+  signInRound: integer("sign_in_round").notNull(),
   client: text("client").$type<"web" | "mobile">().notNull(),
   expiresAt: time("expires_at").notNull(),
   revokedAt: time("revoked_at"),
@@ -58,7 +51,12 @@ export const estates = pgTable("estates", {
   id: id(),
   name: text("name").notNull(),
   state: text("state").notNull(),
-  managementType: text("management_type").$type<"association" | "manager">().notNull(),
+  managementType: text("management_type").$type<ManagementType>().notNull(),
+  trialStartsOn: date("trial_starts_on").notNull(),
+  /** The last day. */
+  trialEndsOn: date("trial_ends_on").notNull(),
+  /** This estate's own switch. Electricity is on only when the master switch is too. */
+  electricityOn: boolean("electricity_on").notNull().default(false),
   createdAt: createdAt(),
 });
 

@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, ConfirmDialog } from "@vento-estates/ui-web";
 import { useNavigate } from "react-router";
 import { api, messageOf } from "./api.ts";
+import { Button } from "./button.tsx";
+import { ConfirmDialog } from "./confirm-dialog.tsx";
 
 export function SignOut() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { mutate, isPending, error, reset } = useMutation({
-    mutationFn: () => api.post<void>("/auth/sign-out", {}),
+    mutationFn: () => api.post<void>("/auth/sign-out"),
     onSuccess: async () => {
       await navigate("/sign-in", { replace: true });
       client.clear();

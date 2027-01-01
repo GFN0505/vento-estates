@@ -8,7 +8,6 @@ import {
   cancelEnd,
   changeLivesHere,
   connect,
-  createEstate,
   endOccupancy,
   getHome,
   listMyEstates,
@@ -16,7 +15,7 @@ import {
   renameHome,
   withEstate,
 } from "../src/index.ts";
-import { testPhone, testUrls } from "../src/testing.ts";
+import { createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
 const app = connect(urls.app);

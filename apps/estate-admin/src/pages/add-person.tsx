@@ -6,14 +6,22 @@ import type {
   PersonInput,
 } from "@vento-estates/contracts";
 import type { OccupancyKind } from "@vento-estates/domain";
-import { Button, ButtonLink, ErrorState, Form, RadioGroup } from "@vento-estates/ui-web";
+import {
+  api,
+  Button,
+  ButtonLink,
+  ErrorState,
+  Form,
+  Loaded,
+  Page,
+  RadioGroup,
+  showDay,
+} from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { api } from "../api.ts";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";
-import { Loaded, Page } from "../parts.tsx";
 import { PersonFields, usePersonForm } from "../person-form.tsx";
-import { kindNames, livesElsewhere, showDay } from "../words.ts";
+import { kindNames, livesElsewhere } from "../words.ts";
 
 export function AddPerson() {
   const { homeId = "" } = useParams();

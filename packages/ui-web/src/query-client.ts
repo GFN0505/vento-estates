@@ -3,10 +3,14 @@ import { ApiFailure } from "./api.ts";
 
 type Leave = {
   toSignIn: (wasSignedIn: boolean) => Promise<void>;
-  toEstates: (estateId: string) => Promise<void>;
+  /** Only for a site where people open one estate at a time. */
+  toEstates?: ((estateId: string) => Promise<void>) | undefined;
 };
 
-/** Estate data is kept under its estate's id, so one estate's details can be cleared alone. */
+/**
+ * Nothing is saved up to send later, and losing access closes the screen. Estate data is kept under its estate's id, so one
+ * estate's details can be cleared alone.
+ */
 export function createQueryClient(leave: Leave): QueryClient {
   /** Leaves first, so the screen being closed doesn't ask for its data again. */
   const onError = async (error: unknown) => {
@@ -21,7 +25,7 @@ export function createQueryClient(leave: Leave): QueryClient {
       client.clear();
     }
     if (error.problem.code === "no_estate_access" && error.estateId !== undefined) {
-      await leave.toEstates(error.estateId);
+      await leave.toEstates?.(error.estateId);
       client.removeQueries({ queryKey: [error.estateId] });
       await client.invalidateQueries({ queryKey: ["me"] });
     }

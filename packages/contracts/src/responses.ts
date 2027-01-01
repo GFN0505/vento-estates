@@ -1,4 +1,4 @@
-import type { EstateRole, LagosDate, OccupancyKind } from "@vento-estates/domain";
+import type { EstateRole, LagosDate, OccupancyKind, TrialReason } from "@vento-estates/domain";
 
 // What the API answers. Times are ISO text in UTC.
 
@@ -31,6 +31,19 @@ export type ErrorCode =
   | "ends_with_main"
   | "move_out_pending"
   | "already_has_role"
+  // Only from the staff server.
+  /** The set-up link was used, replaced or cancelled, or is over 24 hours old. */
+  | "link_not_valid"
+  /** Every way a passkey can fail. We never say which. */
+  | "wrong_passkey"
+  /**
+   * That estate id was set up before. A repeat gets the estate only with the same details, from
+   * the same person, within an hour, and before the contact's name is corrected.
+   */
+  | "already_set_up"
+  /** The contact's name isn't the one given, or there is no contact. We never say which. */
+  | "name_differs"
+  | "not_yourself"
   | "server_error";
 
 /** Extra facts that come with some errors. */
@@ -66,8 +79,12 @@ export type SignedIn = { token: string | null };
 export type MyEstate = { id: string; name: string; roles: EstateRole[] };
 /** GET /me/estates */
 export type MyEstates = { estates: MyEstate[] };
+export type OpenEstate = MyEstate & {
+  /** The last day of the trial. Null for staff, guards and residents. */
+  trialEndsOn: LagosDate | null;
+};
 /** GET and PATCH /estate */
-export type EstateAnswer = { estate: MyEstate };
+export type EstateAnswer = { estate: OpenEstate };
 
 // Homes -----------------------------------------------------------------------
 
@@ -147,7 +164,10 @@ export type HistoryAction =
   | "occupancy.added"
   | "occupancy.ended"
   | "occupancy.end_cancelled"
-  | "occupancy.lives_here_changed";
+  | "occupancy.lives_here_changed"
+  /** From our staff, who also write "estate.created", "role.given" and "person.renamed". */
+  | "trial.changed"
+  | "electricity.changed";
 
 export type HistoryEntry = {
   id: string;
@@ -170,6 +190,12 @@ export type HistoryEntry = {
     /** How many household members stop with them. */
     household?: number;
     livesHere?: boolean;
+    /** The trial's last day before the change, and after it. */
+    from?: LagosDate;
+    to?: LagosDate;
+    reason?: TrialReason;
+    /** The estate's own electricity switch. */
+    on?: boolean;
   };
 };
 /** GET /estate/audit?before=<next>. Newest first. */

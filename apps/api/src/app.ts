@@ -1,13 +1,11 @@
 import type { ApiEnv } from "@vento-estates/config";
 import {
-  type ApiError,
   addHomesBody,
   addOccupancyBody,
   addRoleBody,
   archiveHomeBody,
   type CodeSent,
   cancelEndBody,
-  type ErrorCode,
   type EstateAnswer,
   editEstateBody,
   endOccupancyBody,
@@ -52,7 +50,6 @@ import {
   listPeople,
   NoEstateAccess,
   Refused,
-  type RefusedCode,
   readAudit,
   redeemLoginCode,
   renameEstate,
@@ -70,14 +67,22 @@ import {
   canRename,
   type Permission,
 } from "@vento-estates/domain";
-import { type Context, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
+import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
-import { type RequestIdVariables, requestId } from "hono/request-id";
-import { secureHeaders } from "hono/secure-headers";
+import type { RequestIdVariables } from "hono/request-id";
 import type { z } from "zod";
+import {
+  notAllowed,
+  notFound,
+  Refusal,
+  readBody,
+  readId,
+  signedOut,
+  sizeLimit,
+  startApp,
+} from "./http.ts";
 import { hashToken, keyedHasher, newLoginCode, newSessionToken } from "./secrets.ts";
 import type { SmsSender } from "./sms.ts";
 
@@ -86,63 +91,6 @@ const cookieName = "vento_session";
 
 type Session = { sessionId: string; userId: string };
 type Env = { Variables: RequestIdVariables & { session: Session } };
-
-type Status = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500;
-class Refusal extends Error {
-  status: Status;
-  code: ErrorCode;
-  constructor(status: Status, code: ErrorCode, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-/** What to say when a rule in the database package says no. */
-const refusals: Record<RefusedCode, [status: Status, message: string]> = {
-  changed: [409, "Someone else changed this first. Here is the latest."],
-  not_found: [404, "We couldn't find that."],
-  duplicate_homes: [409, "Some of these homes are repeated or already here."],
-  home_occupied: [409, "People still have this home. Move them out first."],
-  owner_exists: [409, "This home already has an owner."],
-  tenant_exists: [409, "This home already has a main tenant."],
-  already_in_home: [409, "This person is already in this home."],
-  person_exists: [409, "This phone number is saved under a different name."],
-  date_passed: [409, "That day has passed. Choose today or later."],
-  ends_with_main: [409, "They stop with the person they live under. Cancel that move-out instead."],
-  move_out_pending: [409, "Cancel their move-out first."],
-  only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
-  already_has_role: [409, "This person already has that role."],
-};
-
-const notFound = () => new Refusal(404, "not_found", "We couldn't find that.");
-const noEstateAccess = () =>
-  new Refusal(404, "no_estate_access", "You don't have access to this estate.");
-const notAllowed = () => new Refusal(403, "not_allowed", "You don't have permission to do that.");
-
-/** For "either this or that" input, the message from the one the person was trying to send. */
-function messageOf(issue: z.core.$ZodIssue | undefined): string {
-  if (issue?.code !== "invalid_union") return issue?.message ?? "Check what you entered.";
-  const meant = issue.errors.find((list) => !list.some((i) => i.code === "unrecognized_keys"));
-  return meant ? messageOf(meant[0]) : "Check what you entered.";
-}
-
-async function readBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
-  // Other websites can send plain text without asking first, but not JSON.
-  if (!/^application\/json\b/.test(c.req.header("content-type") ?? "")) {
-    throw new Refusal(400, "invalid_input", "Send this as JSON.");
-  }
-  const body: unknown = await c.req.json().catch(() => undefined);
-  const result = schema.safeParse(body);
-  if (result.success) return result.data;
-  throw new Refusal(400, "invalid_input", messageOf(result.error.issues[0]));
-}
-
-function readId(value: string | undefined): string {
-  const result = idParam.safeParse(value);
-  if (!result.success) throw notFound();
-  return result.data;
-}
 
 export type AppOptions = {
   db: Database;
@@ -166,7 +114,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     const token = bearer ?? getCookie(c, cookieName, "host");
     if (token && !bearer && !["GET", "HEAD"].includes(c.req.method)) requireOurOrigin(c);
     const session = token ? await findSession(db, hashToken(token)) : null;
-    if (!session) throw new Refusal(401, "signed_out", "Please sign in.");
+    if (!session) throw signedOut();
     c.set("session", session);
     await next();
   });
@@ -189,15 +137,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     });
   };
 
-  const app = new Hono<Env>();
-
-  app.use(requestId({ headerName: "" }));
-  app.use(async (c, next) => {
-    await next();
-    c.header("x-request-id", c.var.requestId);
-    c.header("cache-control", "no-store");
-  });
-  app.use(secureHeaders());
+  const app = startApp<Env>();
   app.use(
     cors({
       origin: env.WEB_ORIGINS,
@@ -213,38 +153,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     }
     await next();
   });
-  app.use(
-    bodyLimit({
-      maxSize: 64 * 1024,
-      onError: () => {
-        throw new Refusal(413, "too_large", "That is too large to send.");
-      },
-    }),
-  );
-
-  const errorBody = (c: Context<Env>, code: ErrorCode, message: string, details?: object) =>
-    ({
-      error: { code, message, requestId: c.var.requestId, ...(details && { details }) },
-    }) as ApiError;
-  app.notFound((c) => c.json(errorBody(c, "not_found", "We couldn't find that."), 404));
-  app.onError((error, c) => {
-    if (error instanceof Refused) {
-      const reason: RefusedCode = error.code;
-      const [status, message] = refusals[reason];
-      const code = reason === "only_owners_live_elsewhere" ? "invalid_input" : reason;
-      return c.json(errorBody(c, code, message, error.details), status);
-    }
-    const refusal = error instanceof NoEstateAccess ? noEstateAccess() : error;
-    if (refusal instanceof Refusal) {
-      return c.json(errorBody(c, refusal.code, refusal.message), refusal.status);
-    }
-    // Database errors can contain the values sent, so log only safe parts.
-    const cause = (error.cause ?? error) as { code?: string };
-    console.error(
-      JSON.stringify({ requestId: c.var.requestId, error: error.name, code: cause.code }),
-    );
-    return c.json(errorBody(c, "server_error", "Something went wrong. Please try again."), 500);
-  });
+  app.use(sizeLimit);
 
   app.get("/health", (c) => c.json({ ok: true }));
 

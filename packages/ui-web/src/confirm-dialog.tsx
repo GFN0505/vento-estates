@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button.tsx";
 import { focusFirstProblem } from "./form.tsx";
@@ -40,11 +40,17 @@ export function ConfirmDialog({
     element?.showModal();
     // So a stray Enter can't end anyone's access.
     if (isDangerous) cancel.current?.focus();
+    // The browser would pick the first choice, which isn't the one that is set.
+    else element?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
     return () => {
       element?.close();
       returnFocus(opener);
     };
   }, [isDangerous]);
+  const problem = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) problem.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   // Outside the page's own form, because a form can't hold another one.
   return createPortal(
     <dialog
@@ -69,7 +75,11 @@ export function ConfirmDialog({
       >
         <h2 id={titleId}>{title}</h2>
         {children}
-        {error && <Notice tone="danger">{error}</Notice>}
+        {error && (
+          <div ref={problem}>
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        )}
         <div className="actions">
           <Button type="submit" look={look} busy={busy}>
             {confirmLabel}

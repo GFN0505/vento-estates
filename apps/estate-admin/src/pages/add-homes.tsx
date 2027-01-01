@@ -1,12 +1,20 @@
 import type { AddHomesBody, HomesAdded } from "@vento-estates/contracts";
 import { tidyText } from "@vento-estates/domain";
-import { Button, ButtonLink, Form, Notice, TextArea } from "@vento-estates/ui-web";
+import {
+  api,
+  Button,
+  ButtonLink,
+  count,
+  Form,
+  FormProblem,
+  Notice,
+  Page,
+  problemOf,
+  TextArea,
+} from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, problemOf } from "../api.ts";
 import { useChange, usePaths } from "../estate.ts";
-import { FormProblem, Page } from "../parts.tsx";
-import { count } from "../words.ts";
 
 const mostHomes = 500;
 const longestName = 60;

@@ -9,10 +9,14 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
-    "start": "node src/main.ts"
+    "dev:staff": "node --watch --env-file-if-exists=../../.env src/staff-main.ts",
+    "start": "node src/main.ts",
+    "start:staff": "node src/staff-main.ts",
+    "staff:invite": "node --env-file-if-exists=../../.env src/staff-invite-cli.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@vento-estates/config": "workspace:*",
     "@vento-estates/contracts": "workspace:*",
     "@vento-estates/db": "workspace:*",

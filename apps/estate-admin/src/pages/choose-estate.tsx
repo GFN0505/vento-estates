@@ -1,12 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { brand } from "@vento-estates/config/brand";
 import type { MyEstates } from "@vento-estates/contracts";
-import { AppShell, EmptyState, Notice, StackedList, StackedRow } from "@vento-estates/ui-web";
-import { api } from "../api.ts";
-import { Loaded, Page, usePassedNotice } from "../parts.tsx";
+import {
+  AppShell,
+  api,
+  EmptyState,
+  Loaded,
+  listNames,
+  Notice,
+  Page,
+  SignOut,
+  StackedList,
+  StackedRow,
+  usePassedNotice,
+} from "@vento-estates/ui-web";
 import { pathsOf } from "../paths.ts";
-import { SignOut } from "../sign-out.tsx";
-import { listNames, roleNames } from "../words.ts";
+import { roleNames } from "../words.ts";
 
 export function ChooseEstate() {
   const notice = usePassedNotice();

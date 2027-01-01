@@ -13,3 +13,11 @@ What people using the product will notice. Nothing has been released yet.
   - Move someone out now or on a chosen last day. Their household's access ends with theirs.
   - Give and end roles, and replace a manager without losing the estate's history.
   - See who changed what.
+  - See when the free trial ends.
+- Internal admin site, for our own staff:
+  - Sign in with a passkey. Admins invite, change and remove staff.
+  - Set up an estate with its owner contact and free trial.
+  - Change one estate's trial end, or the default length for new estates.
+  - Switch electricity on or off for everyone and for each estate. Residents see no change yet.
+  - Block a lost or recycled phone number, and correct an owner contact's name.
+  - See which member of staff did what.

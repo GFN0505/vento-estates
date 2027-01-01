@@ -9,9 +9,11 @@
   "scripts": {
     "db:up": "docker compose up -d --wait",
     "db:migrate": "pnpm --filter @vento-estates/db migrate",
-    "estate:create": "pnpm --filter @vento-estates/db estate:create",
+    "staff:invite": "pnpm --filter @vento-estates/api staff:invite",
     "dev:api": "pnpm --filter @vento-estates/api dev",
+    "dev:staff-api": "pnpm --filter @vento-estates/api dev:staff",
     "dev:estate-admin": "pnpm --filter @vento-estates/estate-admin dev",
+    "dev:internal-admin": "pnpm --filter @vento-estates/internal-admin dev",
     "build": "turbo run build",
     "lint": "biome check .",
     "format": "biome check --write .",
