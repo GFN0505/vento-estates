@@ -156,7 +156,8 @@ async function seenWaiting<T>(change: () => Promise<T>) {
     );
     while (!ended) {
       const now = await waits();
-      if (now.length > 0) return { now, result };
+      // A wait that is just ending can look like one behind nobody, so look again.
+      if (now.length > 0 && now.every(({ behind }) => behind > 0)) return { now, result };
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     const wasBusy = ended.error instanceof Refused && ended.error.code === "busy";

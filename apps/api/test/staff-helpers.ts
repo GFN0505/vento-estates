@@ -27,6 +27,50 @@ export const staffApp = createStaffApp({
 
 /** For moving time and looking behind the scenes. */
 export const owner = new pg.Client({ connectionString: testUrls("api").owner });
+
+/**
+ * For a test that changes a table and not only its rows, in a transaction. That locks out every
+ * other test. While it waits for its turn they all queue behind it, and some of them are refused
+ * after half a second. So it gives up quickly and tries again.
+ */
+export async function changeTable<T>(
+  work: () => Promise<T>,
+  end: "commit" | "rollback" = "commit",
+): Promise<T> {
+  const until = performance.now() + 10_000;
+  for (;;) {
+    await owner.query("begin; set local lock_timeout = '50ms'");
+    try {
+      const result = await work();
+      await owner.query(end);
+      return result;
+    } catch (error) {
+      await owner.query("rollback");
+      const couldNotLock = (error as { code?: string }).code === "55P03";
+      if (!couldNotLock || performance.now() > until) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+/** Makes matching rows impossible to save while `work` runs. */
+export async function whileBroken(table: string, when: string, work: () => Promise<unknown>) {
+  const name = `break_${crypto.randomUUID().replaceAll("-", "")}`;
+  await changeTable(() =>
+    owner.query(`
+      create function ${name}() returns trigger language plpgsql as $$
+      begin raise exception 'broken on purpose'; end $$;
+      create trigger zz_${name} before insert on ${table} for each row
+      when (${when}) execute function ${name}()`),
+  );
+  try {
+    await work();
+  } finally {
+    await changeTable(() =>
+      owner.query(`drop trigger zz_${name} on ${table}; drop function ${name}()`),
+    );
+  }
+}
 beforeAll(() => owner.connect());
 afterAll(() => owner.end());
 

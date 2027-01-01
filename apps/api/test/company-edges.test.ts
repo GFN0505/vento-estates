@@ -27,7 +27,7 @@ import {
   tryToAppoint,
 } from "./company-helpers.ts";
 import { addPerson, app, call, main, newEstate, signIn } from "./helpers.ts";
-import { newAdmin, newStaff, owner, type Staff, staffCall } from "./staff-helpers.ts";
+import { newAdmin, newStaff, owner, type Staff, staffCall, whileBroken } from "./staff-helpers.ts";
 
 // Unusual people, sizes, orders and failures, on top of what companies.test.ts covers.
 
@@ -56,23 +56,6 @@ async function moveIn(manager: Signed, label: string, person: object) {
 }
 const userIdOf = async (phone: string): Promise<string> =>
   (await owner.query("select id from users where phone = $1", [phone])).rows[0].id;
-
-/** Makes matching rows impossible to save while `work` runs. */
-async function whileBroken(table: string, when: string, work: () => Promise<unknown>) {
-  const name = `break_${crypto.randomUUID().replaceAll("-", "")}`;
-  await owner.query(`
-    create function ${name}() returns trigger language plpgsql as $$
-    begin raise exception 'broken on purpose'; end $$`);
-  await owner.query(`
-    create trigger zz_${name} before insert on ${table} for each row
-    when (${when}) execute function ${name}()`);
-  try {
-    await work();
-  } finally {
-    await owner.query(`drop trigger zz_${name} on ${table}`);
-    await owner.query(`drop function ${name}()`);
-  }
-}
 
 describe("one person in many places", () => {
   test("contact, company admin and resident at once: replacing the company takes only its part", async () => {

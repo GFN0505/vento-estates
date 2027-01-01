@@ -24,7 +24,7 @@ import {
   tryToAppoint,
 } from "./company-helpers.ts";
 import { addPerson, call, newEstate, signIn } from "./helpers.ts";
-import { owner } from "./staff-helpers.ts";
+import { changeTable, owner, whileBroken } from "./staff-helpers.ts";
 
 const nobody = () => crypto.randomUUID();
 const errorOf = ({
@@ -122,20 +122,10 @@ describe("replacing a company", () => {
     for (const [table, when] of [
       ["management_appointments", "true"],
       ["audit_log", "new.action = 'company.replaced'"],
-    ]) {
-      const name = `break_${nobody().replaceAll("-", "")}`;
-      await owner.query(`
-        create function ${name}() returns trigger language plpgsql as $$
-        begin raise exception 'broken on purpose'; end $$`);
-      await owner.query(`
-        create trigger zz_${name} before insert on ${table} for each row
-        when (new.estate_id = '${contact.estateId}' and ${when}) execute function ${name}()`);
-      try {
+    ] as const) {
+      await whileBroken(table, `new.estate_id = '${contact.estateId}' and ${when}`, async () => {
         expect(errorOf(await tryToAppoint(contact, next))).toEqual([500, "server_error"]);
-      } finally {
-        await owner.query(`drop trigger zz_${name} on ${table}`);
-        await owner.query(`drop function ${name}()`);
-      }
+      });
       expect(await currentOf(contact)).toMatchObject({ id: appointmentId, name: company.name });
       expect(await opens(colleague)).toEqual(["manager"]);
       expect(actions(await history(contact))).toEqual(before);
@@ -687,14 +677,10 @@ describe("repeats and records", () => {
     for (const secret of [company.memberId, company.phone, `Admin of ${company.name}`]) {
       expect(all).not.toContain(secret);
     }
-    const rows: unknown[] = [];
-    await owner.query("begin");
-    await owner.query("alter table audit_log no force row level security");
-    rows.push(
-      ...(await owner.query("select * from audit_log where estate_id = $1", [contact.estateId]))
-        .rows,
-    );
-    await owner.query("rollback");
+    const { rows } = await changeTable(async () => {
+      await owner.query("alter table audit_log no force row level security");
+      return owner.query("select * from audit_log where estate_id = $1", [contact.estateId]);
+    }, "rollback");
     expect(rows.length).toBe(shown.length);
     const saved = JSON.stringify(rows);
     for (const secret of [company.name, colleague.fullName, colleague.phone, company.code]) {
