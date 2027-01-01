@@ -19,7 +19,12 @@ export const companyId = "019b0000-0000-7000-8000-0000000000c1";
 export const memberId = "019b0000-0000-7000-8000-0000000000b1";
 const estateId = "019b0000-0000-7000-8000-0000000000e1";
 
-export const acme = { id: "019b0000-0000-7000-8000-0000000000a1", name: "Acme Homes", since };
+export const acme = {
+  id: "019b0000-0000-7000-8000-0000000000a1",
+  companyId: "019b0000-0000-7000-8000-0000000000c1",
+  name: "Acme Homes",
+  since,
+};
 export const bright = { id: "019b0000-0000-7000-8000-0000000000c2", name: "Bright Estates" };
 
 export const ada: CompanyPerson = {

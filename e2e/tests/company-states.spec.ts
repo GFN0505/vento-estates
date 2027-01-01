@@ -363,7 +363,8 @@ test("after a lost answer, it looks before offering to replace again", async ({ 
   await page.route("**/api/estate/company", (route) => {
     if (route.request().method() === "GET") return canLook ? route.fallback() : route.abort();
     sent++;
-    if (isSaved) data["/estate/company"] = { current: { ...acme, ...bright } };
+    if (isSaved)
+      data["/estate/company"] = { current: { ...acme, ...bright, companyId: bright.id } };
     return route.abort();
   });
   await page.goto(`/e/${estate.id}/company/change`);
@@ -402,7 +403,12 @@ test("says so when another company was appointed first", async ({ page, estate }
     if (route.request().method() === "GET") return route.fallback();
     sentIds.push(route.request().postDataJSON().currentId);
     data["/estate/company"] = {
-      current: { ...acme, id: "019b0000-0000-7000-8000-0000000000a9", name: "Cedar Homes" },
+      current: {
+        ...acme,
+        id: "019b0000-0000-7000-8000-0000000000a9",
+        companyId: "019b0000-0000-7000-8000-0000000000c9",
+        name: "Cedar Homes",
+      },
     };
     return refuse(route, 409, "changed", "This has changed.");
   });
@@ -414,6 +420,21 @@ test("says so when another company was appointed first", async ({ page, estate }
   await expect(page.getByText("Everyone Cedar Homes chose")).toBeVisible();
   await press(page, "Replace company");
   await expect.poll(() => sentIds).toEqual([acme.id, "019b0000-0000-7000-8000-0000000000a9"]);
+});
+
+test("typing the code of the company already here changes nothing", async ({ page, estate }) => {
+  await open(page, estate.contact.phone, estate);
+  await mockReads(page);
+  await page.route("**/api/estate/company/check", (route) =>
+    route.fulfill({ json: { company: { id: acme.companyId, name: acme.name } } }),
+  );
+  await page.goto(`/e/${estate.id}/company/change`);
+  await page.getByLabel("Company code").fill("ABCD2345");
+  await press(page, "Find company");
+  await expect(
+    page.getByRole("heading", { name: "Acme Homes manages this estate now" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace company" })).toHaveCount(0);
 });
 
 test("a company nobody can open any more leads back to Choose estate", async ({ page, estate }) => {

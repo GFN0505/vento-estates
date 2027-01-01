@@ -147,11 +147,10 @@ test("a replacement made on another phone isn't repeated", async ({ page, platfo
     page.getByRole("heading", { level: 1, name: "Acme Homes manages this estate now" }),
   ).toBeVisible();
 
-  // Typing the code of the company already here ends the same way.
+  // Typing the code of the company already here says so at once.
   await page.goto(`/e/${estate.id}/company/change`);
   await page.getByLabel("Company code").fill(acme.code);
   await press(page, "Find company");
-  await press(page, "Replace company");
   await expect(page.getByText("so there is nothing to change")).toBeVisible();
 });
 

@@ -26,7 +26,8 @@ import { unclearMessage, useAppointment } from "../appointment.ts";
 import { useAppointedCompany, useEstate, usePaths, usePeople } from "../estate.ts";
 
 type Current = CompanyAnswer["current"];
-type Found = CompanyFound["company"] & { code: string };
+/** `wasHere`: they typed the code of the company that already manages the estate. */
+type Found = CompanyFound["company"] & { code: string; wasHere: boolean };
 
 /**
  * The code, then the company's name to confirm. Confirming has its own place in the browser's
@@ -41,7 +42,7 @@ export function ChangeCompany() {
   const [found, setFound] = useState<Found>();
   const appoint = useAppointment<AppointCompanyBody>(
     "/estate/company",
-    (now, { currentId }) => now !== null && now.id !== currentId && now.name === found?.name,
+    (now, { currentId }) => now !== null && now.id !== currentId && now.companyId === found?.id,
   );
   // Until it is clear what was saved, Back can't lead to another code.
   const isConfirming = state?.confirming === found?.id || appoint.isUnclear || appoint.busy;
@@ -61,7 +62,9 @@ export function ChangeCompany() {
   }
   const problem = problemOf(appoint.error)?.code;
   const isHere =
-    problem === "already_appointed" || (problem === "changed" && query.data?.name === found.name);
+    found.wasHere ||
+    problem === "already_appointed" ||
+    (problem === "changed" && query.data?.companyId === found.id);
   if (isHere && !appoint.busy) return <AlreadyHere name={found.name} since={query.data?.since} />;
   const done = () =>
     navigate(paths.reviewAccess, {
@@ -126,7 +129,10 @@ function EnterCode({
           if (!saved || check.isPending) return;
           check.mutate(
             { code: saved },
-            { onSuccess: ({ company }) => onFound({ ...company, code: saved }) },
+            {
+              onSuccess: ({ company }) =>
+                onFound({ ...company, code: saved, wasHere: company.id === current?.companyId }),
+            },
           );
         }}
       >
