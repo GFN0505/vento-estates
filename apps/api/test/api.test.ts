@@ -368,6 +368,55 @@ describe("roles", () => {
     expect(entries.at(-1)).toMatchObject({ action: "estate.created", actorName: null });
   });
 
+  test("nobody can use a name change to blame someone else", async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    const other = await addPerson(contact, "manager");
+    const committee = await addPerson(contact, "committee");
+    const guard = await addPerson(manager, "guard");
+    const former = await addPerson(contact, "committee");
+    await call("DELETE", `/estate/roles/${former.roleId}`, contact);
+    const keep = { role: "guard", person: { personId: former.personId } };
+    await call("POST", "/estate/roles", { ...manager, body: keep });
+    const { people } = (await call("GET", "/estate/people", contact)).body;
+    const contactId = people.find((p: { phone: string }) => p.phone === contact.phone).id;
+    const rename = async (by: { estateId: string; token: string }, id: string, was: string) => {
+      const body = { previousName: was, fullName: "Someone Else" };
+      return (await call("PATCH", `/estate/people/${id}`, { ...by, body })).status;
+    };
+    expect(await rename(manager, manager.personId, "A manager")).toBe(403);
+    expect(await rename(manager, manager.personId.toUpperCase(), "A manager")).toBe(403);
+    expect(await rename(manager, other.personId, "A manager")).toBe(403);
+    expect(await rename(manager, committee.personId, "A committee")).toBe(403);
+    expect(await rename(manager, contactId, "Owner Contact")).toBe(403);
+    // Ending the role doesn't open the door.
+    expect(await rename(manager, former.personId, "A committee")).toBe(403);
+    expect(await rename(contact, contactId, "Owner Contact")).toBe(403);
+    expect(await rename(manager, guard.personId, "A guard")).toBe(200);
+    expect(await rename(contact, former.personId, "A committee")).toBe(200);
+    expect(await rename(contact, other.personId, "A manager")).toBe(200);
+  });
+
+  test("history says who acted by an id that a name change can't alter", async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    await call("PATCH", "/estate", { ...manager, body: { name: "New name" } });
+    const { entries } = (await call("GET", "/estate/audit", contact)).body;
+    expect(entries[0]).toMatchObject({ action: "estate.renamed", actorId: manager.personId });
+    expect(entries.at(-1)).toMatchObject({ action: "estate.created", actorId: null });
+  });
+
+  test("renaming the estate is recorded once, and not when nothing changes", async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    const rename = (name: string) => call("PATCH", "/estate", { ...manager, body: { name } });
+    const results = [...(await Promise.all([rename("New"), rename("New")])), await rename("New")];
+    expect(results.map((r) => [r.status, r.body.estate.name])).toEqual(Array(3).fill([200, "New"]));
+    const { entries } = (await call("GET", "/estate/audit", contact)).body;
+    const renames = entries.filter((e: { action: string }) => e.action === "estate.renamed");
+    expect(renames).toHaveLength(1);
+  });
+
   test("correcting a name that has changed since is refused, and repeats add nothing", async () => {
     const principal = await newEstate();
     const manager = await addPerson(principal, "manager");
@@ -440,6 +489,39 @@ describe("bad input and settings", () => {
     const person = { fullName: "a\u0000b", phone: testPhone() };
     const body = { role: "manager", person };
     expect((await call("POST", "/estate/roles", { ...principal, body })).status).toBe(400);
+  });
+
+  test("broken and invisible characters in names are refused, and real names are not", async () => {
+    const principal = await newEstate();
+    const add = (fullName: string) =>
+      call("POST", "/estate/roles", {
+        ...principal,
+        body: { role: "committee", person: { fullName, phone: testPhone() } },
+      });
+    for (const fullName of ["Ada\ud800", "Ada\u200bObi", "Ada\u202eObi", "Ada\u00adObi"]) {
+      const { status, body } = await add(fullName);
+      expect([status, body.error.code], JSON.stringify(fullName)).toEqual([400, "invalid_input"]);
+    }
+    const real = [
+      "Adébáyọ̀ Ọláṣubọ̀mí",
+      "Chukwuemeka Ọkọńkwọ",
+      "Ṅkeiru Nwáńkwọ",
+      "Ɓala Ɗanƙwambo",
+      "Sanusi ’Yar’Adua",
+      "Aisha ʼYar-Adua",
+      "Ẹ̀fẹ́ Omo-Agege Jr.",
+    ];
+    for (const fullName of real) {
+      // Accents can be stored joined to the letter or as separate marks.
+      for (const form of ["NFC", "NFD"]) {
+        expect((await add(fullName.normalize(form))).status, fullName).toBe(201);
+      }
+    }
+    for (const previousName of ["a\u0000b", "a\ud800"]) {
+      const body = { previousName, fullName: "Ada" };
+      const path = `/estate/people/${crypto.randomUUID()}`;
+      expect((await call("PATCH", path, { ...principal, body })).status).toBe(400);
+    }
   });
 
   test("a mistake inside a person gets its own message", async () => {

@@ -4,6 +4,8 @@ import {
   canEndRole,
   canGiveRole,
   canGiveSelf,
+  canRename,
+  type EstateRole,
   estateRoles,
   normalisePhone,
 } from "../src/index.ts";
@@ -36,10 +38,11 @@ describe("permissions", () => {
   });
 
   test("only the manager changes homes, and only the contact, manager and committee see them", () => {
-    const having = (permission: "homes.view" | "homes.edit" | "people.edit") =>
+    const having = (permission: "homes.view" | "homes.edit" | "homes.phones" | "people.edit") =>
       estateRoles.filter((role) => can([role], permission));
     expect(having("homes.view")).toEqual(["principal", "manager", "committee"]);
     expect(having("homes.edit")).toEqual(["manager"]);
+    expect(having("homes.phones")).toEqual(["principal", "manager"]);
     expect(having("people.edit")).toEqual(["principal", "manager"]);
   });
 
@@ -48,6 +51,19 @@ describe("permissions", () => {
       estateRoles.filter((role) => canGiveSelf([by], role)).map((role) => `${by} ${role}`),
     );
     expect(pairs).toEqual(["principal manager"]);
+  });
+
+  test("nobody renames themselves, and managers can't rename anyone who has run the estate", () => {
+    const allowed = (by: EstateRole) =>
+      estateRoles.filter((role) => canRename([by], { isSelf: false, everHeld: [role] }));
+    expect(allowed("principal")).toEqual(estateRoles);
+    expect(allowed("manager")).toEqual(["staff", "guard"]);
+    expect(allowed("committee")).toEqual([]);
+    expect(canRename(["manager"], { isSelf: false, everHeld: [] })).toBe(true);
+    expect(canRename(["manager"], { isSelf: false, everHeld: ["guard", "committee"] })).toBe(false);
+    for (const by of estateRoles) {
+      expect(canRename([by], { isSelf: true, everHeld: [] })).toBe(false);
+    }
   });
 
   test("no role gives no access", () => expect(can([], "estate.view")).toBe(false));

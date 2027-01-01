@@ -12,6 +12,7 @@ export {
   giveRole,
   listPeople,
   renamePerson,
+  rolesEverHeld,
 } from "./people.ts";
 export { Refused, type RefusedCode } from "./refused.ts";
 export {

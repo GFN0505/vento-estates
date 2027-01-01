@@ -40,6 +40,34 @@ async function moveIn(who: Who, homeId: string, link: object, fullName = "Reside
   return { ...person, estateId: who.estateId, token: await signIn(phone) };
 }
 
+/** Puts a different owner or tenant in each home, straight into the database to save time. */
+async function fillEveryHome(estateId: string) {
+  const client = new pg.Client({ connectionString: testUrls("api").app });
+  await client.connect();
+  try {
+    await client.query("select set_config('app.estate_id', $1, false)", [estateId]);
+    await client.query(
+      `insert into users (phone)
+       select '+234900' || lpad(n::text, 7, '0') from generate_series(1, 1000) n`,
+    );
+    await client.query(
+      `insert into estate_people (estate_id, user_id, full_name, phone)
+       select $1, id, 'Resident', phone from users where phone like '+234900%'`,
+      [estateId],
+    );
+    await client.query(
+      `insert into occupancies (estate_id, home_id, person_id, kind, lives_here)
+       select $1, h.id, p.id, case when h.n % 2 = 0 then 'owner' else 'tenant' end, true
+       from (select id, row_number() over (order by id) as n from homes) h
+       join (select id, row_number() over (order by id) as n from estate_people
+             where phone like '+234900%') p using (n)`,
+      [estateId],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 const opens = async (who: Who) => (await call("GET", "/estate", who)).status;
 const codes = (results: { status: number; body: { error?: { code: string } } }[]) =>
   results.map((r) => r.body?.error?.code ?? r.status).sort();
@@ -88,7 +116,15 @@ describe("adding homes", () => {
 
   test("names must be sensible", async () => {
     const { manager } = await setUp();
-    for (const labels of [[], [" "], ["x".repeat(61)], ["a\u0000b"], Array(501).fill("x")]) {
+    for (const labels of [
+      [],
+      [" "],
+      ["x".repeat(61)],
+      ["a\u0000b"],
+      ["broken \ud800"],
+      ["House\u200b 1"],
+      Array(501).fill("x"),
+    ]) {
       const result = await call("POST", "/estate/homes", { ...manager, body: { labels } });
       expect([result.status, result.body.error.code]).toEqual([400, "invalid_input"]);
     }
@@ -101,9 +137,12 @@ describe("adding homes", () => {
       const added = await call("POST", "/estate/homes", { ...manager, body: { labels } });
       expect(added.status).toBe(201);
     }
+    await fillEveryHome(manager.estateId);
     const started = performance.now();
     const { homes } = (await call("GET", "/estate/homes", manager)).body;
     expect(homes).toHaveLength(1000);
+    const filled = homes.filter((h: { owner: string; tenant: string }) => h.owner ?? h.tenant);
+    expect(filled).toHaveLength(1000);
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });
@@ -124,6 +163,18 @@ describe("renaming and archiving", () => {
     expect((await rename(2, "villa 1")).body.home).toMatchObject({ label: "villa 1", version: 3 });
     expect((await rename(3, "villa 1")).status).toBe(200);
     expect(await history(manager, "home.renamed")).toHaveLength(2);
+  });
+
+  test("two people swapping names at once are never shown an error", async () => {
+    const { manager, homes } = await setUp("A1", "A2", "B1", "B2", "C1", "C2");
+    const ids = new Map(homes.map(({ id, label }) => [label, id]));
+    const rename = (from: string, label: string) =>
+      call("PATCH", `/estate/homes/${ids.get(from)}`, { ...manager, body: { version: 1, label } });
+    const results = await Promise.all(
+      ["A", "B", "C"].flatMap((x) => [rename(`${x}1`, `${x}2`), rename(`${x}2`, `${x}1`)]),
+    );
+    for (const { body } of results)
+      expect(["changed", "duplicate_homes"]).toContain(body.error.code);
   });
 
   test("an occupied home can't be archived, and an archived one keeps its history", async () => {
@@ -304,6 +355,49 @@ describe("people in a home", () => {
       person: { fullName: "Late", phone: testPhone() },
     });
     expect(late2.body.error.code).toBe("changed");
+  });
+
+  test("a household member's own date after the tenant's changes nothing", async () => {
+    const { manager, homeId } = await setUp("House 1");
+    const tenant = await moveIn(manager, homeId, { kind: "tenant" });
+    const member = await moveIn(manager, homeId, { kind: "household", underId: tenant.id });
+    const at = (id: string, action: string) => `occupancies/${id}/${action}`;
+    await change(manager, homeId, at(tenant.id, "end"), { lastDay: dayFromNow(2) });
+    const ended = await change(manager, homeId, at(member.id, "end"), { lastDay: dayFromNow(9) });
+    expect(ended.body.home.current[1]).toMatchObject({
+      lastDay: dayFromNow(2),
+      endsWithMain: true,
+    });
+    const [latest] = await history(manager, "occupancy.ended");
+    expect(latest.details.lastDay).toBe(dayFromNow(2));
+    const cancelled = await change(manager, homeId, at(member.id, "cancel-end"));
+    expect(cancelled.body.error.code).toBe("ends_with_main");
+    expect(await history(manager, "occupancy.end_cancelled")).toEqual([]);
+  });
+
+  test("a date that makes no sense is refused clearly", async () => {
+    const { manager, homeId } = await setUp("House 1");
+    const tenant = await moveIn(manager, homeId, { kind: "tenant" });
+    for (const lastDay of ["0000-01-01", "1999-12-31", "2200-01-01", "2027-02-30", ""]) {
+      const result = await change(manager, homeId, `occupancies/${tenant.id}/end`, { lastDay });
+      expect([result.status, result.body.error.code], lastDay).toEqual([400, "invalid_input"]);
+    }
+  });
+
+  test("only the manager and the owner contact get residents' phone numbers", async () => {
+    const { contact, manager, homeId } = await setUp("House 1");
+    const committee = await addPerson(contact, "committee");
+    const gone = await moveIn(manager, homeId, { kind: "tenant" });
+    await change(manager, homeId, `occupancies/${gone.id}/end`, { lastDay: null });
+    const tenant = await moveIn(manager, homeId, { kind: "tenant" });
+    for (const [who, phones] of [
+      [manager, [tenant.phone, gone.phone]],
+      [contact, [tenant.phone, gone.phone]],
+      [committee, [null, null]],
+    ] as const) {
+      const { current, past } = await readHome(who, homeId);
+      expect([...current, ...past].map((p) => p.phone)).toEqual(phones);
+    }
   });
 
   test("moving out while household is added never leaves the household behind", async () => {

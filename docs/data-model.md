@@ -46,7 +46,7 @@ These have no `estate_id` and are reached only through narrow server functions.
 - **One owner and one main tenant** per home at a time. Date ranges in the database enforce it (decision 0015). Household members are under one of them, who must live there.
 - **Two end dates.** `own_ends_at` is what the manager chose for that person. `ends_at` is when access really stops, and only a trigger sets it. For household it is the earlier of their own date and their main person's. Always check `ends_at`, through `is_current()`. Never use `own_ends_at` to decide access.
 - A last day is stored as the next midnight in Lagos. Access stops then by itself, with no job.
-- An ended occupancy never changes. Changing whether an owner lives there ends one and starts another.
+- An ended occupancy never changes. Changing whether an owner lives there ends one and starts another at the same instant.
 - Every change locks the home first, so two changes to one home happen one after the other. Later code that changes occupancies must do the same.
 - Platform staff's database role can't read either table.
 

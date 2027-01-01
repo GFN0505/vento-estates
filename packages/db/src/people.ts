@@ -180,6 +180,15 @@ export async function endRole(access: EstateAccess, roleId: string): Promise<voi
   });
 }
 
+/** Includes roles that have ended. */
+export async function rolesEverHeld({ tx, estateId }: EstateAccess, personId: string) {
+  const rows = await tx
+    .selectDistinct({ role: estateRoles.role })
+    .from(estateRoles)
+    .where(and(eq(estateRoles.estateId, estateId), eq(estateRoles.personId, personId)));
+  return rows.map(({ role }) => role);
+}
+
 export async function currentRolesOf({ tx, estateId }: EstateAccess, personId: string) {
   return tx
     .select({ id: estateRoles.id, role: estateRoles.role })
