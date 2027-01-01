@@ -68,6 +68,10 @@ export function AddHomes() {
             <Names title="On your list more than once" names={problem.details.repeated} />
             <Names title="Already in the estate" names={problem.details.existing} />
           </Notice>
+        ) : problem?.code === "too_large" ? (
+          <Notice tone="danger" title="This list is too long to send at once.">
+            Nothing was saved. Add the first half now, then the rest.
+          </Notice>
         ) : (
           <FormProblem error={error} />
         )}

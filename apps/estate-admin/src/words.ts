@@ -58,6 +58,9 @@ export function describeLink(
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
+const householdOf = (size: number) => count(size, "household member", "household members");
+const withHousehold = (size: number | undefined) => (size ? `, with ${householdOf(size)}` : "");
+
 /** One plain sentence for each entry. Who did it is shown beside it. */
 export function describeEntry({ action, personName, homeLabel, details }: HistoryEntry): string {
   const person = personName ?? "someone";
@@ -85,19 +88,17 @@ export function describeEntry({ action, personName, homeLabel, details }: Histor
     case "occupancy.added":
       return `Added ${person} to ${home}${details.kind ? ` as ${lower(kindNames[details.kind])}` : ""}`;
     case "occupancy.ended": {
-      const others = details.household
-        ? `, with ${count(details.household, "household member", "household members")}`
-        : "";
-      return details.lastDay
-        ? `Set the last day for ${person} at ${home} to ${showDay(details.lastDay)}${others}`
-        : `Ended access for ${person} at ${home}${others}`;
+      const day = details.lastDay ? ` Last day: ${showDay(details.lastDay)}` : "";
+      return `Moved ${person} out of ${home}${withHousehold(details.household)}.${day}`;
     }
     case "occupancy.end_cancelled":
       return `Cancelled the move-out of ${person} from ${home}`;
     case "occupancy.lives_here_changed":
       return details.livesHere
         ? `Changed ${person} to living at ${home}`
-        : `Changed ${person} to living away from ${home}`;
+        : `Changed ${person} to living away from ${home}${
+            details.household ? `. Ended access for ${householdOf(details.household)}` : ""
+          }`;
     default:
       return "Made a change";
   }

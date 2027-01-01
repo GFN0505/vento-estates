@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./button.tsx";
 import { Notice } from "./states.tsx";
 
@@ -34,7 +35,8 @@ export function ConfirmDialog({
     element?.showModal();
     return () => element?.close();
   }, []);
-  return (
+  // Outside the page's own form, because a form can't hold another one.
+  return createPortal(
     <dialog
       ref={dialog}
       className="dialog"
@@ -48,6 +50,8 @@ export function ConfirmDialog({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          // React passes events up to the component that opened this, which may be a form.
+          event.stopPropagation();
           if (!busy) onConfirm();
         }}
       >
@@ -63,6 +67,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </form>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

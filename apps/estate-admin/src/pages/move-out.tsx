@@ -69,7 +69,8 @@ function MoveOutForm({ home, person }: { home: Home; person: HomePerson }) {
   const main = home.current.find(({ id }) => id === person.underId);
   const household = home.current.filter(({ underId }) => underId === person.id);
   const names = listNames(household.map(({ fullName }) => fullName));
-  const back = (notice: string) => navigate(paths.home(home.id), { state: { notice } });
+  const back = (notice: string) =>
+    navigate(paths.home(home.id), { state: { notice }, flushSync: true });
   return (
     <form
       className="form"

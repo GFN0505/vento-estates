@@ -2,8 +2,8 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiFailure } from "./api.ts";
 
 type Leave = {
-  toSignIn: (wasSignedIn: boolean) => Promise<void> | void;
-  toEstates: () => Promise<void> | void;
+  toSignIn: (wasSignedIn: boolean) => Promise<void>;
+  toEstates: (estateId: string) => Promise<void>;
 };
 
 /** Estate data is kept under its estate's id, so one estate's details can be cleared alone. */
@@ -20,8 +20,8 @@ export function createQueryClient(leave: Leave): QueryClient {
       );
       client.clear();
     }
-    if (error.problem.code === "no_estate_access") {
-      await leave.toEstates();
+    if (error.problem.code === "no_estate_access" && error.estateId !== undefined) {
+      await leave.toEstates(error.estateId);
       client.removeQueries({ queryKey: [error.estateId] });
       await client.invalidateQueries({ queryKey: ["me"] });
     }

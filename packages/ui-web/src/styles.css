@@ -132,7 +132,7 @@ a {
 }
 
 .button.quiet {
-  padding-inline: var(--quiet-pad, var(--space-2));
+  padding-inline: 0;
   background: transparent;
   color: var(--brand);
   text-decoration: underline;
@@ -365,10 +365,14 @@ a {
   border: 0;
 }
 
-.field > label,
+.field > label:where(:not(.radio)),
 legend {
   padding: 0;
   font-weight: 600;
+}
+
+legend {
+  margin-bottom: var(--space-2);
 }
 
 .hint {
@@ -506,8 +510,6 @@ a.row:focus-visible {
 }
 
 .row-actions {
-  --quiet-pad: 0;
-
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);

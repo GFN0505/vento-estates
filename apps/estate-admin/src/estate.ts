@@ -69,7 +69,7 @@ export function useChange<Input, Answer>(
     busy: mutation.isPending,
     error: mutation.error,
     reset: mutation.reset,
-    send(input: Input, done?: (answer: Answer) => void) {
+    send(input: Input, done?: (answer: Answer) => unknown) {
       if (sending.current) return;
       sending.current = true;
       mutation.mutate(input, { onSuccess: (answer) => done?.(answer) });
@@ -77,15 +77,25 @@ export function useChange<Input, Answer>(
   };
 }
 
-/** A change to one home. The answer is the new home, so it shows at once. */
+/**
+ * A change to one home. The answer is the new home, so it shows at once, but only after `done`:
+ * someone who just left the home would otherwise close the screen that is finishing the work.
+ */
 export function useHomeChange<Input>(
   homeId: string,
   change: (input: Input, path: string, estateId: string) => Promise<HomeAnswer>,
 ) {
   const client = useQueryClient();
-  return useChange(async (input: Input, estateId) => {
-    const { home } = await change(input, `/estate/homes/${encodeURIComponent(homeId)}`, estateId);
-    client.setQueryData<Home>(homeKey(estateId, homeId), home);
-    return home;
-  });
+  const { id } = useEstate();
+  const { send, ...rest } = useChange((input: Input, estateId) =>
+    change(input, `/estate/homes/${encodeURIComponent(homeId)}`, estateId),
+  );
+  return {
+    ...rest,
+    send: (input: Input, done?: (home: Home) => unknown) =>
+      send(input, async ({ home }) => {
+        await done?.(home);
+        client.setQueryData<Home>(homeKey(id, homeId), home);
+      }),
+  };
 }

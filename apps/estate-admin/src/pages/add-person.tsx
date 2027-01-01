@@ -13,7 +13,7 @@ import { api } from "../api.ts";
 import { useHome, useHomeChange, usePaths } from "../estate.ts";
 import { Loaded, Page } from "../parts.tsx";
 import { PersonFields, usePersonForm } from "../person-form.tsx";
-import { kindNames } from "../words.ts";
+import { kindNames, showDay } from "../words.ts";
 
 export function AddPerson() {
   const { homeId = "" } = useParams();
@@ -54,8 +54,8 @@ function blocked(home: Home, kind: OccupancyKind): string | undefined {
   const taken = firstOf(home.current, kind);
   if (!taken) return undefined;
   return taken.lastDay
-    ? `${taken.fullName} is still here. You can add someone new after their last day.`
-    : `${taken.fullName} is here now. Move them out first.`;
+    ? `${taken.fullName}'s last day is ${showDay(taken.lastDay)}. You can add someone new after that.`
+    : `${taken.fullName} is the ${kind === "owner" ? "owner" : "main tenant"} now. Move them out first.`;
 }
 
 function AddPersonForm({ home }: { home: Home }) {
