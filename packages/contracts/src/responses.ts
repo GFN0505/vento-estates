@@ -226,8 +226,16 @@ export type PersonToCheck = {
 
 // Residents -------------------------------------------------------------------
 
-/** GET /me/homes, with no x-estate-id. Grouped by estate, in name order. Empty if they have none. */
+/**
+ * GET /me/homes, with no x-estate-id. Grouped by estate, in name order. Empty if they have none. If
+ * no estate could be read, the answer is `busy`.
+ */
 export type MyHomes = {
+  /**
+   * An estate was busy, so its homes are missing. Never take a missing home as lost access then.
+   * Ask again.
+   */
+  incomplete: boolean;
   homes: {
     /** Send it as x-estate-id with every request about this home. */
     estateId: string;
@@ -452,6 +460,11 @@ export type HistoryEntry = {
     /** How many homes were added. */
     count?: number;
     lastDay?: LagosDate;
+    /**
+     * Only for `occupancy.ended`. Their access stopped at once, and not at the end of `lastDay`.
+     * Entries from before this was recorded don't have it, so if it is missing we can't tell.
+     */
+    now?: true;
     /** How many household members stop with them. */
     household?: number;
     livesHere?: boolean;

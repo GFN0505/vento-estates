@@ -33,7 +33,10 @@ type Deps = {
 /** For residents, in their own home. What they may do comes only from their link to it. */
 export function addResidentRoutes(app: Hono<Env>, { db, hash, signedIn, inEstate }: Deps) {
   app.get("/me/homes", signedIn, async (c) =>
-    c.json({ homes: await listMyHomes(db, c.var.session.userId) } satisfies MyHomes),
+    c.json({
+      homes: await listMyHomes(db, c.var.session.userId),
+      incomplete: false,
+    } satisfies MyHomes),
   );
 
   /** No estate permission is asked for, because a role gives nothing here. */
