@@ -15,6 +15,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Go back",
   look = "danger",
+  startOnCancel = look === "danger",
   busy = false,
   error,
   onConfirm,
@@ -25,6 +26,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel?: string;
   look?: "primary" | "danger";
+  /** So a stray Enter changes nothing. */
+  startOnCancel?: boolean;
   busy?: boolean;
   error?: string | undefined;
   onConfirm: () => void;
@@ -33,20 +36,18 @@ export function ConfirmDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const isDangerous = look === "danger";
   useLayoutEffect(() => {
     const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
-    // So a stray Enter can't end anyone's access.
-    if (isDangerous) cancel.current?.focus();
+    if (startOnCancel) cancel.current?.focus();
     // The browser would pick the first choice, which isn't the one that is set.
     else element?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
     return () => {
       element?.close();
       returnFocus(opener);
     };
-  }, [isDangerous]);
+  }, [startOnCancel]);
   const problem = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) problem.current?.scrollIntoView({ block: "nearest" });
@@ -74,10 +75,14 @@ export function ConfirmDialog({
         }}
       >
         <h2 id={titleId}>{title}</h2>
-        {children}
-        {error && (
-          <div ref={problem}>
-            <Notice tone="danger">{error}</Notice>
+        {(children || error) && (
+          <div className="dialog-body">
+            {children}
+            {error && (
+              <div ref={problem}>
+                <Notice tone="danger">{error}</Notice>
+              </div>
+            )}
           </div>
         )}
         <div className="actions">

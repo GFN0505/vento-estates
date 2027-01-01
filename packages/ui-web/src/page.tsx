@@ -23,11 +23,14 @@ export function Page({
 export function Loaded<T>({
   query,
   asPage = false,
+  failedTitle = "We couldn't load this",
   children,
 }: {
   query: { data: T | undefined; error: unknown; refetch: () => unknown };
   /** When there is no page heading yet, so a failure brings its own. */
   asPage?: boolean;
+  /** Where several things load on one page, say which one failed. */
+  failedTitle?: string;
   children: (data: T) => ReactNode;
 }) {
   const problem = problemOf(query.error);
@@ -38,7 +41,7 @@ export function Loaded<T>({
         ? "We couldn't find this"
         : problem.code === "not_allowed"
           ? "You can't open this"
-          : "We couldn't load this";
+          : failedTitle;
     const message =
       problem.code === "not_found"
         ? "It may have moved, or the link may be wrong."

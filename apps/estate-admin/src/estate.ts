@@ -88,7 +88,7 @@ const mostShown = 1_000;
 const step = 100;
 type CheckView = {
   limit: number;
-  /** What each ticked home showed when it was ticked. */
+  /** What each home showed when it was ticked, or when a check of it was refused as changed. */
   ticks: Record<string, string>;
 };
 const firstView: CheckView = { limit: step, ticks: {} };
@@ -130,8 +130,6 @@ export function useHomesToCheck() {
         ticks: seen === undefined ? others : { ...others, [homeId]: seen },
       })),
     canShowMore: shown < total && shown < mostShown,
-    /** More were asked for and haven't come. */
-    isShort: shown < Math.min(view.limit, total),
     showMore() {
       // After a failure, ask for the same again.
       if (shown >= view.limit) {
@@ -139,25 +137,32 @@ export function useHomesToCheck() {
       }
       return query.refetch();
     },
+    /** What is known now, which the screen may show a moment later. */
+    latest: () => client.getQueryData<HomesToCheck>(listKey),
     check: {
-      ...change,
-      send: (homes: CheckHomesBody["homes"], done: () => void) =>
-        change.send(homes, () => {
-          const checked = new Set(homes.map(({ homeId }) => homeId));
-          changeView(({ ticks }) => ({
-            ticks: Object.fromEntries(Object.entries(ticks).filter(([key]) => !checked.has(key))),
-          }));
-          // Off the screen at once, so nobody checks them twice while the new list loads.
-          client.setQueryData<HomesToCheck>(
-            listKey,
-            (list) =>
-              list && {
-                total: list.total - list.homes.filter(({ homeId }) => checked.has(homeId)).length,
-                homes: list.homes.filter(({ homeId }) => !checked.has(homeId)),
-              },
-          );
-          done();
-        }),
+      busy: change.busy,
+      maybeSaved: change.maybeSaved,
+      send: (homes: CheckHomesBody["homes"], done: () => void, failed: (error: unknown) => void) =>
+        change.send(
+          homes,
+          () => {
+            const checked = new Set(homes.map(({ homeId }) => homeId));
+            changeView(({ ticks }) => ({
+              ticks: Object.fromEntries(Object.entries(ticks).filter(([key]) => !checked.has(key))),
+            }));
+            // Off the screen at once, so nobody checks them twice while the new list loads.
+            client.setQueryData<HomesToCheck>(
+              listKey,
+              (list) =>
+                list && {
+                  total: list.total - list.homes.filter(({ homeId }) => checked.has(homeId)).length,
+                  homes: list.homes.filter(({ homeId }) => !checked.has(homeId)),
+                },
+            );
+            done();
+          },
+          failed,
+        ),
     },
   };
 }

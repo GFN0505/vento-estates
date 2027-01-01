@@ -61,15 +61,21 @@ const noticeIcons = {
 export function Notice({
   tone = "info",
   title,
+  isLive = true,
   children,
 }: {
   tone?: "info" | "good" | "warning" | "danger";
   title?: string;
+  /** False inside something that is already read out when it changes. */
+  isLive?: boolean;
   children: ReactNode;
 }) {
   const Icon = noticeIcons[tone];
   return (
-    <div className={`notice ${tone}`} role={tone === "danger" ? "alert" : "status"}>
+    <div
+      className={`notice ${tone}`}
+      role={isLive ? (tone === "danger" ? "alert" : "status") : undefined}
+    >
       <Icon className="notice-icon" size={20} />
       <div className="notice-text">
         {title && <strong>{title}</strong>}
@@ -80,6 +86,30 @@ export function Notice({
 }
 
 export type Message = { tone: "good" | "warning"; text: string };
+
+/**
+ * Stays at the bottom of the screen for as long as the element around it is in view, so what
+ * happened can be read from anywhere in a long list. Keep it mounted, even with nothing to say,
+ * or screen readers miss the first message. Put it last in a `.with-bar`.
+ */
+export function BottomBar({
+  result,
+  problem,
+  children,
+}: {
+  result?: ReactNode;
+  problem?: ReactNode;
+  /** What to do next. Not read out. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className={result || problem || children ? "bar" : "bar empty"}>
+      <div role="status">{result}</div>
+      <div role="alert">{problem}</div>
+      {children}
+    </div>
+  );
+}
 
 /** What the last change did. It scrolls into view when it is set, and focus stays where it was. */
 export function Banner({ message }: { message: Message }) {

@@ -31,6 +31,13 @@ const row = (page: Page, home: string) =>
 const tick = (page: Page, home: string) => page.getByRole("checkbox", { name: home, exact: true });
 const overviewLink = (page: Page) => main(page).getByRole("link", { name: /^Homes to check/ });
 
+/** A home that is checked alone asks first. */
+async function checkAlone(page: Page, home: string) {
+  await press(page, `Mark as checked ${home}`);
+  const question = page.getByRole("dialog", { name: `Mark ${home} as checked?`, exact: true });
+  await question.getByRole("button", { name: "Mark as checked", exact: true }).click();
+}
+
 /** Everything to press in the page itself, by name, in order. */
 async function expectControls(page: Page, names: (string | RegExp)[]) {
   await expect(main(page).locator("a, button, label")).toHaveText(names);
@@ -74,7 +81,7 @@ for (const width of [360, 1280]) {
       await olu.leave();
 
       await open(page, contact.phone, estate);
-      await expect(overviewLink(page)).toContainText("3 homes need someone");
+      await expect(overviewLink(page)).toContainText("3 homes need checking");
       await overviewLink(page).click();
       await title(page, "Homes to check");
       const flats = ["Flat 1", "Flat 2", "Flat 3"];
@@ -101,12 +108,12 @@ for (const width of [360, 1280]) {
       await title(page, "Flat 3");
       await page.goBack();
       await press(page, "Mark 2 homes as checked");
-      await expect(page.getByText("2 homes checked.")).toBeVisible();
+      await expect(page.getByText("2 homes are checked. 1 left.")).toBeVisible();
       await expectControls(page, ["Overview", "Flat 3", "Open home Flat 3"]);
 
       // The link in Review access, and both ways out of the dialog for ending a role.
       await page.goto(`/e/${estate.id}/review-access`);
-      await expect(overviewLink(page)).toContainText("1 home needs someone");
+      await expect(overviewLink(page)).toContainText("1 home needs checking");
       const ending = "End role for Gabriel Guard: Guard";
       await press(page, ending);
       await expect(dialog(page)).toContainText("They also have homes: House 4 and House 5.");
@@ -128,7 +135,7 @@ for (const width of [360, 1280]) {
       await press(page, ending);
       await press(page, "End role");
       await expect(page.getByText("Gabriel Guard's role as guard has ended.")).toBeVisible();
-      await expect(overviewLink(page)).toContainText("3 homes need someone");
+      await expect(overviewLink(page)).toContainText("3 homes need checking");
       await overviewLink(page).click();
       await expectControls(page, [
         "Overview",
@@ -139,7 +146,7 @@ for (const width of [360, 1280]) {
         "Flat 3",
         "Open home Flat 3",
       ]);
-      await press(page, "Mark as checked House 5");
+      await checkAlone(page, "House 5");
       await expect(page.getByText("House 5 is checked.")).toBeVisible();
       await expect(row(page, "House 5")).toHaveCount(0);
       await expect(row(page, "House 4")).toBeVisible();
@@ -310,7 +317,7 @@ test("homes that must be checked alone are refused together by the server", asyn
   isDisguised = false;
   await page.reload();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await press(page, "Mark as checked Flat 1");
+  await checkAlone(page, "Flat 1");
   await expect(page.getByText("Flat 1 is checked.")).toBeVisible();
   expect(await stillListed(estate)).toBe(1);
 });
@@ -363,7 +370,7 @@ test("105 real homes: Show more, 50 at a time, and the rest stay", async ({ page
   }
   await olu.leave();
   await open(page, estate.contact.phone, estate);
-  await expect(overviewLink(page)).toContainText("105 homes need someone");
+  await expect(overviewLink(page)).toContainText("105 homes need checking");
   await overviewLink(page).click();
   await expect(page.getByText("105 homes to check")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(100);
@@ -379,7 +386,7 @@ test("105 real homes: Show more, 50 at a time, and the rest stay", async ({ page
   await expect(page.getByText("50 is the most at a time.")).toBeVisible();
   await expect(tick(page, "House 55")).toBeDisabled();
   await press(page, "Mark 50 homes as checked");
-  await expect(page.getByText("50 homes checked.")).toBeVisible();
+  await expect(page.getByText("50 homes are checked. 55 left.")).toBeVisible();
   await expect(page.getByText("55 homes to check")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(55);
   await expect(tick(page, "House 55")).toBeEnabled();
@@ -413,9 +420,6 @@ test("a company manager replaced while looking at the list checks nothing", asyn
 });
 
 test("a ticked home that must now be checked alone says it changed", async ({ page, estate }) => {
-  // A known fault: the home loses its tick and moves to another group with no "Changed" on it.
-  // Take this line out with the fix, or the test fails.
-  test.fail();
   const { contact, manager } = estate;
   const phone = testPhone();
   const { roleId } = await manager.giveRole("guard", "Gabriel Guard", phone);

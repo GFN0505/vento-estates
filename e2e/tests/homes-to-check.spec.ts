@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { HomeAnswer, HomeToCheck } from "@vento-living/contracts";
+import type { HomeAnswer, HomesToCheck, HomeToCheck } from "@vento-living/contracts";
 import { homeToCheck, mockReads, refuse } from "../company-mocks.ts";
 import {
   type Actor,
@@ -19,6 +19,13 @@ const row = (page: Page, home: string) =>
 const tick = (page: Page, home: string) => page.getByRole("checkbox", { name: home, exact: true });
 const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).last().click();
+
+/** A home that is checked alone asks first. */
+async function checkAlone(page: Page, home: string) {
+  await press(page, `Mark as checked ${home}`);
+  const question = page.getByRole("dialog", { name: `Mark ${home} as checked?`, exact: true });
+  await question.getByRole("button", { name: "Mark as checked", exact: true }).click();
+}
 
 /** A home whose people were added by Mary, who has stopped managing. */
 const recent = (number: number): HomeToCheck => ({
@@ -88,12 +95,12 @@ test.describe("with made-up homes", () => {
     await openMocked(page, estate.id, [homeToCheck, themselves, recent(3)]);
     await expect(page.getByText("3 homes to check")).toBeVisible();
     const femi = row(page, "Flat 9");
-    await expect(femi).toContainText("Used to be a manager here");
+    await expect(femi).toContainText("Was a manager here before");
     await expect(femi).toContainText(
       "Added by Mary Manager while Cedar Homes managed the estate, 4 Jan 2027",
     );
     await expect(femi).not.toContainText("manager for");
-    await expect(row(page, "House 2")).toContainText("Used to have a role here");
+    await expect(row(page, "House 2")).toContainText("Had a role here before");
     await expect(row(page, "House 2")).toContainText("Added themselves");
     await expect(row(page, "House 2")).not.toContainText("Added by");
     await expect(row(page, "House 2")).toContainText("Household of Person 2");
@@ -153,8 +160,10 @@ test.describe("with made-up homes", () => {
     await expect(page.getByText(/^No internet\./)).toBeVisible();
     await press(page, "Mark 1 home as checked");
     await expect(page.getByRole("alert")).toContainText("You have no internet");
-    await press(page, "Mark as checked Flat 9");
-    await expect(page.getByRole("alert")).toContainText("You have no internet");
+    await checkAlone(page, "Flat 9");
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText("You have no internet");
+    await press(page, "Go back");
+    await expect(page.getByText("You're offline. Ticks stay,")).toBeInViewport();
     const reloaded = page.waitForResponse((answer) => answer.url().includes("/homes-to-check?"));
     await context.setOffline(false);
     await reloaded;
@@ -167,7 +176,8 @@ test.describe("with made-up homes", () => {
     await openMocked(page, estate.id, [homeToCheck, ...recents(2)]);
     await tick(page, "House 1").check();
     await tick(page, "House 2").check();
-    for (const name of ["Mark 2 homes as checked", "Mark as checked Flat 9"]) {
+    for (const name of ["Mark 2 homes as checked", "Mark as checked"]) {
+      if (name === "Mark as checked") await press(page, "Mark as checked Flat 9");
       const answer = Promise.withResolvers<void>();
       let sent = 0;
       await page.route(checkUrl, async (route) => {
@@ -175,10 +185,10 @@ test.describe("with made-up homes", () => {
         await answer.promise;
         return refuse(route, 500, "server_error", "Something went wrong.");
       });
-      await page.getByRole("button", { name, exact: true }).dblclick();
+      await page.getByRole("button", { name, exact: true }).last().dblclick();
       await expect(page.getByRole("button", { name: /^Saving…/ })).toBeVisible();
       answer.resolve();
-      await expect(page.getByRole("alert")).toContainText("Something went wrong.");
+      await expect(page.getByRole("alert").last()).toContainText("Something went wrong.");
       expect(sent).toBe(1);
       await expect(tick(page, "House 1")).toBeChecked();
       await expect(tick(page, "House 2")).toBeChecked();
@@ -210,15 +220,15 @@ test.describe("with made-up homes", () => {
 
   test("Show more asks for more, survives a failure and moves focus", async ({ page, estate }) => {
     await mockReads(page);
-    const all = recents(150);
+    const all = recents(250);
     let fails = false;
     await page.route("**/api/estate/homes-to-check?*", (route) => {
       const limit = Number(new URL(route.request().url()).searchParams.get("limit"));
       if (fails && limit > 100) return refuse(route, 500, "server_error", "Something went wrong.");
-      return route.fulfill({ json: { total: 150, homes: all.slice(0, limit) } });
+      return route.fulfill({ json: { total: 250, homes: all.slice(0, limit) } });
     });
     await page.goto(`/e/${estate.id}/homes-to-check`);
-    await expect(page.getByText("150 homes to check")).toBeVisible();
+    await expect(page.getByText("250 homes to check")).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(100);
     await tick(page, "House 100").check();
     fails = true;
@@ -227,10 +237,146 @@ test.describe("with made-up homes", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(100);
     fails = false;
     await press(page, "Show more");
-    await expect(page.getByRole("checkbox")).toHaveCount(150);
+    await expect(page.getByRole("checkbox")).toHaveCount(200);
+    // Even while there are more to show.
     await expect(row(page, "House 101")).toBeFocused();
+    await press(page, "Show more");
+    await expect(row(page, "House 201")).toBeFocused();
     await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
     await expect(tick(page, "House 100")).toBeChecked();
+  });
+
+  test("a home checked alone asks first, and keeps what it showed", async ({ page, estate }) => {
+    const data = await openMocked(page, estate.id, [homeToCheck, recent(1)]);
+    const sent: unknown[] = [];
+    await page.route(checkUrl, (route) => {
+      sent.push(route.request().postDataJSON());
+      return refuse(route, 500, "server_error", "Something went wrong.");
+    });
+    const opener = page.getByRole("button", { name: "Mark as checked Flat 9" });
+    const dialog = page.getByRole("dialog", { name: "Mark Flat 9 as checked?" });
+    await opener.click();
+    await expect(dialog.getByRole("button", { name: "Go back" })).toBeFocused();
+    await expect(dialog).toContainText("these people really live here or own this home:");
+    await expect(dialog.getByRole("listitem")).toHaveText(["Femi Former, main tenant"]);
+    await expect(dialog).toContainText(
+      "Nobody's access changes. History will show that you checked it.",
+    );
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(sent).toEqual([]);
+
+    // The list behind it changes. The question still shows and sends what it opened with.
+    await opener.click();
+    const people = homeToCheck.people.map((person) => ({ ...person, fullName: "Someone New" }));
+    const now = { ...homeToCheck, seen: "new", people };
+    data["/estate/homes-to-check"] = { total: 2, homes: [now, recent(1)] };
+    await dialog.getByRole("button", { name: "Mark as checked" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Something went wrong.");
+    await expect(page.getByText("Someone New")).toBeVisible();
+    await expect(dialog.getByRole("listitem")).toHaveText(["Femi Former, main tenant"]);
+    await dialog.getByRole("button", { name: "Mark as checked" }).click();
+    await expect.poll(() => sent.length).toBe(2);
+    const asOpened = { homes: [{ homeId: homeToCheck.homeId, seen: "seen-9" }] };
+    expect(sent).toEqual([asOpened, asOpened]);
+  });
+
+  test("in a long list the result is in view, and focus goes to the next home", async ({
+    page,
+    estate,
+  }) => {
+    const homes = recents(40).map((home) => ({ ...home, group: "one_by_one" as const }));
+    const data = await openMocked(page, estate.id, homes);
+    await page.route(checkUrl, (route) => {
+      const { homes: sent } = route.request().postDataJSON();
+      const list = data["/estate/homes-to-check"];
+      list.homes = list.homes.filter(({ homeId }) => homeId !== sent[0].homeId);
+      list.total = list.homes.length;
+      return route.fulfill({ status: 204 });
+    });
+    await expect(page.getByRole("status").last()).toBeAttached();
+    await checkAlone(page, "House 20");
+    const said = page.getByText("House 20 is checked. 39 homes left.");
+    await expect(said).toBeInViewport();
+    await expect(row(page, "House 21")).toBeFocused();
+    await expect(row(page, "House 21")).toBeInViewport();
+    expect(await page.evaluate("window.scrollY")).toBeGreaterThan(1000);
+    // The last one has nothing after it, so the one before.
+    await checkAlone(page, "House 40");
+    await expect(page.getByText("House 40 is checked. 38 homes left.")).toBeInViewport();
+    await expect(row(page, "House 39")).toBeFocused();
+    await expect(said).toHaveCount(0);
+  });
+
+  test("after several, focus goes to the first home left after the first one", async ({
+    page,
+    estate,
+  }) => {
+    const data = await openMocked(page, estate.id, recents(42));
+    await page.route(checkUrl, (route) => {
+      const homes = recents(42).filter(({ label }) => !/^House (20|22|23)$/.test(label));
+      data["/estate/homes-to-check"] = { total: 39, homes };
+      return route.fulfill({ status: 204 });
+    });
+    for (const home of ["House 20", "House 22", "House 23"]) await tick(page, home).check();
+    await press(page, "Mark 3 homes as checked");
+    await expect(page.getByText("3 homes are checked. 39 left.")).toBeInViewport();
+    await expect(row(page, "House 21")).toBeFocused();
+    await expect(row(page, "House 21")).toBeInViewport();
+    await tick(page, "House 24").check();
+    await expect(page.getByText("3 homes are checked.")).toHaveCount(0);
+  });
+
+  test("the same line for everyone is said once", async ({ page, estate }) => {
+    const [first] = homeToCheck.people;
+    if (!first) throw new Error("The mock has no people");
+    const second = { ...first, id: "second", fullName: "Ada Former", reasons: [] };
+    const other = {
+      ...second,
+      standsBehind: first.standsBehind && { ...first.standsBehind, name: "Olu Other" },
+    };
+    await openMocked(page, estate.id, [
+      { ...homeToCheck, people: [first, second] },
+      { ...recent(1), people: [first, other] },
+    ]);
+    await expect(row(page, "Flat 9")).toContainText(
+      "Everyone here was added by Mary Manager while Cedar Homes managed the estate, 4 Jan 2027.",
+    );
+    await expect(row(page, "Flat 9").getByText(/added by/i)).toHaveCount(1);
+    await expect(row(page, "House 1")).not.toContainText("Everyone here");
+    await expect(row(page, "House 1").getByText(/added by/i)).toHaveCount(1);
+  });
+
+  test("many homes in the End role dialog leave its title and buttons in view", async ({
+    page,
+    estate,
+  }) => {
+    const data = await mockReads(page);
+    const homes = recents(12).map(({ homeId, label }) => ({ id: homeId, label }));
+    data["/estate/people"].people = [
+      {
+        id: "019b0000-0000-7000-8000-0000000000f3",
+        fullName: "Gabriel Guard",
+        phone: "+2348030000003",
+        roles: [{ id: "019b0000-0000-7000-8000-0000000000f2", role: "guard" }],
+        company: null,
+        homes,
+      },
+    ];
+    await page.setViewportSize({ width: 360, height: 320 });
+    await page.goto(`/e/${estate.id}/people`);
+    await press(page, "End role for Gabriel Guard");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("They also have 12 homes here.");
+    await expect(dialog.getByRole("link")).toHaveText([
+      "Open House 1",
+      "Open House 2",
+      "Open House 3",
+    ]);
+    await expect(dialog).toContainText("and 9 more");
+    await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "End role" })).toBeInViewport({ ratio: 1 });
   });
 
   test("your own home says who to ask", async ({ page, estate }) => {
@@ -304,10 +450,10 @@ test("replacing a company lists the homes it added, until each is checked", asyn
   await bright.appointedBy(estate);
   await page.goto(`/e/${estate.id}/review-access`);
   const link = page.getByRole("link", { name: /^Homes to check/ });
-  await expect(link).toContainText("3 homes need someone to check who is there");
+  await expect(link).toContainText("3 homes need checking");
   await link.click();
 
-  await expect(row(page, "Flat 9")).toContainText("Used to be a manager here");
+  await expect(row(page, "Flat 9")).toContainText("Was a manager here before");
   await expect(row(page, "Flat 10")).toHaveCount(0);
   const colleague = row(page, "Flat 1");
   await expect(colleague).toContainText("Added by Femi Former while Acme Homes managed the estate");
@@ -316,15 +462,16 @@ test("replacing a company lists the homes it added, until each is checked", asyn
     (await row(page, home).innerText()).replaceAll(home, "").replaceAll(name, "");
   expect(await words("Flat 1", "Cola Colleague")).toBe(await words("Flat 2", "Ada Resident"));
 
-  await press(page, "Mark as checked Flat 9");
-  await expect(page.getByText("Flat 9 is checked.")).toBeVisible();
+  await checkAlone(page, "Flat 9");
+  await expect(page.getByRole("status")).toContainText(["", "Flat 9 is checked. 2 homes left."]);
   await expect(row(page, "Flat 9")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(row(page, "Flat 1")).toBeFocused();
   await tick(page, "Flat 1").check();
   await tick(page, "Flat 2").check();
   await press(page, "Mark 2 homes as checked");
-  await expect(page.getByText("2 homes checked.")).toBeVisible();
+  await expect(page.getByText("2 homes are checked. No homes left to check.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No homes to check" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.reload();
   await expect(page.getByRole("heading", { name: "No homes to check" })).toBeVisible();
 
@@ -344,7 +491,7 @@ test("ending a role names their home, which is then listed", async ({ page, esta
   const dialog = page.getByRole("dialog");
   await press(page, "End role for Gabriel Guard: Guard");
   await expect(dialog).toContainText(
-    "They also have a home: House 4. It still opens the estate for them.",
+    "They also have a home: House 4. They keep their access as a resident until someone ends it.",
   );
   await dialog.getByRole("link", { name: "Open House 4" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "House 4" })).toBeVisible();
@@ -354,7 +501,7 @@ test("ending a role names their home, which is then listed", async ({ page, esta
   await press(page, "End role");
   await expect(page.getByText("Gabriel Guard's role as guard has ended.")).toBeVisible();
   await page.getByRole("link", { name: /^Homes to check/ }).click();
-  await expect(row(page, "House 4")).toContainText("Used to have a role here");
+  await expect(row(page, "House 4")).toContainText("Had a role here before");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
@@ -376,15 +523,62 @@ test("someone added meanwhile is shown before the home can be checked", async ({
     underId: home.current[0]?.id,
     person: { fullName: "New Person", phone: testPhone() },
   });
-  await press(page, "Mark as checked House 4");
-  await expect(page.getByRole("alert")).toContainText("nothing was saved");
+  await checkAlone(page, "House 4");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText(
+    "House 4 changed while you were looking, so it wasn't marked as checked. Look at who is there now, then try again.",
+  );
+  await expect(page.getByRole("alert")).toBeInViewport();
   await expect(row(page, "House 4")).toContainText("New Person");
+  await expect(row(page, "House 4")).toContainText("Changed, look again");
+  await expect(row(page, "House 4")).toBeFocused();
 
-  // Saved, but the answer is lost. The home leaves the list, and the words fit that.
+  // Saved, but the answer is lost. Trying again never says that nothing was saved.
   await page.route(checkUrl, loseAnswer);
-  await press(page, "Mark as checked House 4");
+  await checkAlone(page, "House 4");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("we can't tell if this was saved");
+  await expect(dialog).toContainText("New Person, household of Gabriel Guard");
+  await expect(page.getByText("No homes to check")).toBeVisible();
+  await page.unroute(checkUrl);
+  await dialog.getByRole("button", { name: "Mark as checked", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Your first try may have worked. Any home still on the list isn't checked.",
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  const { total } = await contact.send<HomesToCheck>("GET", "/estate/homes-to-check?limit=0");
+  expect(total).toBe(0);
+});
+
+test("ticked homes: a second try after a lost answer never says nothing was saved", async ({
+  page,
+  estate,
+}) => {
+  const phone = testPhone();
+  const { roleId } = await estate.contact.giveRole("manager", "Olu Other", phone);
+  const olu = await actAs(phone, estate.id);
+  for (const home of ["Flat 1", "Flat 2"]) await moveIn(olu, home, `At ${home}`);
+  await estate.contact.send("DELETE", `/estate/roles/${roleId}`);
+  await open(page, estate.contact.phone, estate, "/homes-to-check");
+  await tick(page, "Flat 1").check();
+  // The list can't be loaded again either, so the home is still on screen.
+  let isLost = true;
+  await page.route("**/api/estate/homes-to-check?*", (route) =>
+    isLost ? route.abort() : route.fallback(),
+  );
+  await page.route(checkUrl, loseAnswer);
+  await press(page, "Mark 1 home as checked");
   await expect(page.getByRole("alert")).toContainText("we can't tell if this was saved");
-  await expect(row(page, "House 4")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("This list may be out of date.");
+  isLost = false;
+  await page.unroute(checkUrl);
+  await press(page, "Mark 1 home as checked");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Your first try may have worked. Any home still on the list isn't checked.",
+  );
+  await expect(row(page, "Flat 1")).toHaveCount(0);
+  await expect(row(page, "Flat 2")).toBeFocused();
 });
 
 test("a manager checks other homes but not their own, and committee can't look", async ({
@@ -400,7 +594,7 @@ test("a manager checks other homes but not their own, and committee can't look",
   await contact.send("DELETE", `/estate/roles/${roleId}`);
   await open(page, manager.phone, estate);
   const link = page.getByRole("link", { name: /^Homes to check/ });
-  await expect(link).toContainText("1 home needs someone to check who is there");
+  await expect(link).toContainText("1 home needs checking");
   await link.click();
   await expect(row(page, "House 1")).toContainText("Added by Olu Other");
   await expect(row(page, "House 1")).toContainText("This is your home.");

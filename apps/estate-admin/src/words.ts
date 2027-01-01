@@ -42,21 +42,40 @@ export function inHouseholds<Person extends Linked>(people: readonly Person[]): 
 }
 
 /**
- * Why this person is on the list, for the contact and managers. The company named is the one that
- * managed the estate on that day. Never say or hint where anyone works.
+ * "added by Mary while Acme Homes managed the estate, 4 Jan 2027". The company named is the one
+ * that managed the estate on that day. Never say or hint where anyone works.
  */
-export function whyCheck({ reasons, standsBehind }: PersonToCheck): string[] {
-  if (reasons.length === 0) return [];
-  const why: string[] = [];
-  if (reasons.includes("was_manager")) why.push("Used to be a manager here");
-  if (reasons.includes("had_role")) why.push("Used to have a role here");
-  if (reasons.includes("added_themselves")) why.push("Added themselves");
-  if (!standsBehind) return [...why, "We don't know who added them"];
+function whoStandsBehind({ reasons, standsBehind }: PersonToCheck): string | undefined {
+  if (!standsBehind) return "";
   const { did, name, at, companyThen } = standsBehind;
-  if (did === "added" && reasons.includes("added_themselves")) return why;
+  if (did === "added" && reasons.includes("added_themselves")) return undefined;
   const company = companyThen ? ` while ${companyThen.name} managed the estate` : "";
-  const verb = did === "added" ? "Added" : "Last checked";
-  return [...why, `${verb} by ${name}${company}, ${showDate(at)}`];
+  return `${did === "added" ? "added" : "last checked"} by ${name}${company}, ${showDate(at)}`;
+}
+
+/** Said once for the whole home, when it is the same for everyone there. */
+export function sameForEveryone(people: readonly PersonToCheck[]): string | undefined {
+  const [first, ...others] = people.map(whoStandsBehind);
+  if (first === undefined || others.length === 0) return undefined;
+  if (others.some((line) => line !== first)) return undefined;
+  return first ? `Everyone here was ${first}.` : "We don't know who added the people here.";
+}
+
+/** Why this person is on the list, for the contact and managers. */
+export function whyCheck(person: PersonToCheck): string[] {
+  const { reasons } = person;
+  const why: string[] = [];
+  if (reasons.includes("was_manager")) why.push("Was a manager here before");
+  if (reasons.includes("had_role")) why.push("Had a role here before");
+  if (reasons.includes("added_themselves")) why.push("Added themselves");
+  return why;
+}
+
+/** Who added or last checked them. Nothing for someone who is only in the same home. */
+export function describeStandsBehind(person: PersonToCheck): string | undefined {
+  const line = whoStandsBehind(person);
+  if (person.reasons.length === 0 || line === undefined) return undefined;
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : "We don't know who added them";
 }
 
 /** Up to three names, or how many there are: "40 estates". */

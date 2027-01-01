@@ -105,6 +105,7 @@ function PersonActions({
 }) {
   const mine = useEstate().roles;
   const endable = person.roles.filter(({ role }) => canEndRole(mine, role));
+  const forPerson = <span className="visually-hidden"> for {person.fullName}</span>;
   const single = person.roles.length === 1 && !person.company;
   return (
     <>
@@ -117,6 +118,7 @@ function PersonActions({
           }
         >
           {single ? "End role" : `End role: ${roleNames[held.role]}`}
+          {forPerson}
         </Button>
       ))}
       {person.roles.length > 1 && endable.length === person.roles.length && (
@@ -132,6 +134,7 @@ function PersonActions({
           }
         >
           End all roles
+          {forPerson}
         </Button>
       )}
       {mayCorrectName(mine, rolesOf(person)) && (

@@ -38,10 +38,14 @@ export function useChange<Input, Answer>(
     reset: mutation.reset,
     /** An earlier try got no answer, and none has worked since. It may have been saved. */
     maybeSaved,
-    send(input: Input, done?: (answer: Answer) => unknown) {
+    /** `failed` runs after the latest details are here, when the answer was `changed`. */
+    send(input: Input, done?: (answer: Answer) => unknown, failed?: (error: unknown) => unknown) {
       if (sending.current) return;
       sending.current = true;
-      mutation.mutate(input, { onSuccess: (answer) => done?.(answer) });
+      mutation.mutate(input, {
+        onSuccess: (answer) => done?.(answer),
+        onError: (error) => failed?.(error),
+      });
     },
   };
 }
