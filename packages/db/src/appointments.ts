@@ -1,6 +1,6 @@
 import type { EstateRole, LagosDate, OccupancyKind } from "@vento-living/domain";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { companyAccessNow, type EstateAccess } from "./access.ts";
+import { companyManagersNow, type EstateAccess } from "./access.ts";
 import { type AuditEvent, actorOf, recordAudit } from "./audit.ts";
 import { lastDayOf } from "./occupancies.ts";
 import { Refused } from "./refused.ts";
@@ -139,6 +139,8 @@ export async function reviewAccess({ tx, estateId }: EstateAccess) {
     from estate_roles r join estate_people p on p.estate_id = r.estate_id and p.id = r.person_id
     where r.estate_id = ${estateId} and r.ended_at is null and r.role <> 'principal'
     order by p.full_name, p.id, r.id`);
+  // Anyone who was ever manager here, through a company or by role, and isn't now. The contact has
+  // not lost anything, so they aren't listed.
   const { rows: homes } = await tx.execute<{
     id: string;
     personId: string;
@@ -148,21 +150,27 @@ export async function reviewAccess({ tx, estateId }: EstateAccess) {
     homeLabel: string;
     kind: OccupancyKind;
     endsAt: Date | null;
-    companyName: string;
+    companyName: string | null;
   }>(sql`
+    with was_manager as (
+      select person_id from company_estate_access where estate_id = ${estateId}
+      union select person_id from estate_roles where estate_id = ${estateId} and role = 'manager'
+    ), not_listed as (
+      select person_id from ${companyManagersNow(estateId)}
+      union select person_id from estate_roles
+      where estate_id = ${estateId} and role in ('manager', 'principal') and ended_at is null
+    )
     select o.id, p.id as "personId", p.full_name as "fullName", p.phone, h.id as "homeId",
-      h.label as "homeLabel", o.kind, o.ends_at as "endsAt", former.name as "companyName"
-    from occupancies o
-    join estate_people p on p.estate_id = o.estate_id and p.id = o.person_id
+      h.label as "homeLabel", o.kind, o.ends_at as "endsAt",
+      (select c.name from company_estate_access f
+       join management_companies c on c.id = f.company_id
+       where f.estate_id = p.estate_id and f.person_id = p.id
+       order by f.started_at desc limit 1) as "companyName"
+    from (select person_id from was_manager except select person_id from not_listed) former
+    join estate_people p on p.estate_id = ${estateId} and p.id = former.person_id
+    join occupancies o on o.estate_id = p.estate_id and o.person_id = p.id
+      and is_current(o.starts_at, o.ends_at)
     join homes h on h.estate_id = o.estate_id and h.id = o.home_id
-    join lateral (
-      select c.name from company_estate_access f
-      join management_companies c on c.id = f.company_id
-      where f.estate_id = p.estate_id and f.person_id = p.id
-      order by f.started_at desc limit 1
-    ) former on true
-    where o.estate_id = ${estateId} and is_current(o.starts_at, o.ends_at)
-      and not exists (select 1 from ${companyAccessNow})
     order by p.full_name, p.id, h.label`);
   return {
     roles: roles.map(({ companyName, since, ...row }) => ({
@@ -173,7 +181,7 @@ export async function reviewAccess({ tx, estateId }: EstateAccess) {
     homes: homes.map(({ companyName, endsAt, ...row }) => ({
       ...row,
       lastDay: (endsAt && lastDayOf(new Date(endsAt))) as LagosDate | null,
-      company: { name: companyName },
+      company: companyName === null ? null : { name: companyName },
     })),
   };
 }

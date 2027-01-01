@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { newDevice } from "./passkey.ts";
 import {
   activityBy,
-  activityPage,
+  allActivity,
   invite,
   memberNow,
   newAdmin,
@@ -220,7 +220,7 @@ test("repeats and double taps make one change and one entry each", async () => {
   ]);
 
   // Newest first, and the same seen on the Activity screen, with names.
-  const mine = (await activityPage(admin)).filter(({ staffId }) => staffId === boss.id);
+  const mine = (await allActivity(admin)).filter(({ staffId }) => staffId === boss.id);
   const about = {
     staffName: boss.fullName,
     estate: null,

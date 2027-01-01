@@ -36,6 +36,7 @@ export async function setStaffScope(
                set_config('app.company_id', ${companyId}, true),
                set_config('app.user_id', '', true),
                set_config('app.member_id', '', true),
+               set_config('app.chosen_user_id', '', true),
                set_config('app.company_code', '', true)`,
   );
 }

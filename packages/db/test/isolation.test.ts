@@ -18,8 +18,8 @@ import * as schema from "../src/schema.ts";
 import { createCompany, createEstate, testPhone, testUrls } from "../src/testing.ts";
 
 const urls = testUrls("db");
-const app = connect(urls.app);
-const platform = connect(urls.platform);
+const app = connect(urls.app, { max: 6 });
+const platform = connect(urls.platform, { max: 3 });
 const owner = new pg.Client({ connectionString: urls.owner });
 
 const newEstate = (phone = testPhone()) =>
@@ -273,11 +273,12 @@ describe("one company and another", () => {
   test.each(tables)("$name: a company sees its own estates at most", async ({ name, key }) => {
     const mayList = ["estates", "management_appointments", "company_estate_access"];
     expect(await readAs(scopeOf(companyA), name, key)).toEqual(mayList.includes(name) ? [a] : []);
-    // With an estate chosen, that estate only.
-    for (const estate of [a, b]) {
-      const seen = await readAs(scopeOf(companyA, estate), name, key);
-      expect(new Set(seen)).toEqual(new Set([estate]));
-    }
+    // With an estate chosen: that estate's name, and only the company's own links to it. Never its
+    // homes, roles, people or history.
+    expect(await readAs(scopeOf(companyA, a), name, key)).toEqual(
+      mayList.includes(name) ? [a] : [],
+    );
+    expect(await readAs(scopeOf(companyA, b), name, key)).toEqual(name === "estates" ? [b] : []);
   });
 
   test.each(["management_companies", "company_members"])(

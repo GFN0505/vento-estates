@@ -17,12 +17,24 @@ export type CompanyAccess = {
 /** Not a current admin of that company, or it doesn't exist. We never say which. */
 export class NoCompanyAccess extends Error {}
 
+async function findAdmin(
+  tx: Transaction,
+  { userId, companyId }: { userId: string; companyId: string },
+): Promise<string> {
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    select id from company_members
+    where company_id = ${companyId} and user_id = ${userId} and is_admin and ended_at is null`);
+  if (!rows[0]) throw new NoCompanyAccess();
+  return rows[0].id;
+}
+
 /**
  * The only way for a company admin to reach their company. `claim.companyId` is what the client
  * asked for and is not trusted, so we look for the person's own current admin row first.
  *
- * A `change` takes the company's lock, so changes happen one at a time, and an admin who was
- * removed while waiting is refused.
+ * A `change` takes the company's lock, so changes happen one at a time. We check the person before
+ * it, so a stranger can't make anyone wait, and again after it, so an admin who was removed while
+ * waiting is refused. It gives up with `busy` after two seconds.
  */
 export async function withCompany<T>(
   db: Database,
@@ -30,18 +42,19 @@ export async function withCompany<T>(
   work: (access: CompanyAccess) => Promise<T>,
   { change = false } = {},
 ): Promise<T> {
+  const scope = scopeSettings({ userId: claim.userId });
   try {
+    if (change) {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`select ${scope}`);
+        await findAdmin(tx, claim);
+      });
+    }
     return await db.transaction(async (tx) => {
       await tx.execute(sql`
-        select ${scopeSettings({ userId: claim.userId })}
-        ${change ? sql`, pg_advisory_xact_lock(company_lock_key(${claim.companyId}))` : sql``}`);
+        select ${scope} ${change ? sql`, take_company(${claim.companyId})` : sql``}`);
       // A separate statement, so it sees what whoever held the lock has saved.
-      const { rows } = await tx.execute<{ id: string }>(sql`
-        select id from company_members
-        where company_id = ${claim.companyId} and user_id = ${claim.userId}
-          and is_admin and ended_at is null`);
-      const memberId = rows[0]?.id;
-      if (!memberId) throw new NoCompanyAccess();
+      const memberId = await findAdmin(tx, claim);
       await setScope(tx, { companyId: claim.companyId, memberId });
       return work({ tx, companyId: claim.companyId, memberId });
     });
@@ -64,27 +77,33 @@ export async function listMyCompanies(db: Database, userId: string) {
 }
 
 /**
- * Work in one estate that has appointed this company. Not an `EstateAccess`, so functions that
- * read homes, people or history can't be called with it.
+ * Work in one estate that has appointed this company, about one of its people. The database hides
+ * the estate's homes, roles, history and everyone else. This isn't an `EstateAccess`, so functions
+ * that read them can't be called with it either.
  */
-type AppointedEstate = CompanyAccess & { appointedEstateId: string; appointmentId: string };
+type AppointedEstate = CompanyAccess & {
+  appointedEstateId: string;
+  appointmentId: string;
+  chosenUserId: string;
+};
 
 /** Does nothing, and answers with null, if the estate has no current appointment with them. */
 async function inAppointedEstate<T>(
   access: CompanyAccess,
   estateId: string,
+  chosenUserId: string,
   work: (estate: AppointedEstate) => Promise<T>,
 ): Promise<T | null> {
   const { tx, companyId, memberId } = access;
   await tx.execute(sql`
-    select ${scopeSettings({ companyId, memberId, estateId })},
-           pg_advisory_xact_lock_shared(estate_lock_key(${estateId}))`);
+    select ${scopeSettings({ companyId, memberId, estateId, chosenUserId })},
+           share_estate(${estateId})`);
   const { rows } = await tx.execute<{ id: string }>(sql`
     select id from management_appointments
     where estate_id = ${estateId} and company_id = ${companyId} and ended_at is null`);
   const appointmentId = rows[0]?.id;
   const result = appointmentId
-    ? await work({ ...access, appointedEstateId: estateId, appointmentId })
+    ? await work({ ...access, appointedEstateId: estateId, appointmentId, chosenUserId })
     : null;
   await setScope(tx, { companyId, memberId });
   return result;
@@ -160,11 +179,12 @@ export async function addCompanyPerson(
 export async function removeCompanyPerson(access: CompanyAccess, id: string): Promise<void> {
   const { tx, companyId, memberId } = access;
   if (id === memberId) throw new Refused("not_yourself");
-  const { rows } = await tx.execute<{ ended: boolean }>(sql`
-    select ended_at is not null as ended from company_members
+  const { rows } = await tx.execute<{ ended: boolean; userId: string }>(sql`
+    select ended_at is not null as ended, user_id as "userId" from company_members
     where company_id = ${companyId} and id = ${id}`);
-  if (!rows[0]) throw new Refused("not_found");
-  if (rows[0].ended) throw new Refused("changed");
+  const person = rows[0];
+  if (!person) throw new Refused("not_found");
+  if (person.ended) throw new Refused("changed");
 
   // In id order, so this and a change to several estates can't block each other. Nobody can be
   // chosen meanwhile, because that needs the company's lock. An appointment that ends before we
@@ -173,7 +193,9 @@ export async function removeCompanyPerson(access: CompanyAccess, id: string): Pr
     select id, estate_id as "estateId" from company_estate_access
     where member_id = ${id} and ended_at is null order by estate_id`);
   for (const { id: accessId, estateId } of open) {
-    await inAppointedEstate(access, estateId, (estate) => endAccess(estate, accessId));
+    await inAppointedEstate(access, estateId, person.userId, (estate) =>
+      endAccess(estate, accessId),
+    );
   }
   await tx.execute(sql`update company_members set ended_at = now() where id = ${id}`);
 }
@@ -184,14 +206,14 @@ export async function removeCompanyPerson(access: CompanyAccess, id: string): Pr
  * company must not learn who an estate already knows.
  */
 async function personInEstate(
-  { tx, appointedEstateId }: AppointedEstate,
+  { tx, appointedEstateId, chosenUserId }: AppointedEstate,
   person: { fullName: string; phone: string },
 ): Promise<string> {
   const added = await insertPerson(tx, appointedEstateId, person);
   if (added) return added;
   const { rows } = await tx.execute<{ id: string }>(sql`
     select id from estate_people
-    where estate_id = ${appointedEstateId} and phone = ${person.phone}`);
+    where estate_id = ${appointedEstateId} and user_id = ${chosenUserId}`);
   if (!rows[0]) throw new Error("Person was not added");
   return rows[0].id;
 }
@@ -211,7 +233,11 @@ const recordAccess = (
 
 export async function giveCompanyAccess(access: CompanyAccess, memberId: string, estateId: string) {
   const person = await getPerson(access, memberId);
-  const given = await inAppointedEstate(access, estateId, async (estate) => {
+  const { rows: users } = await access.tx.execute<{ id: string }>(
+    sql`select user_id as id from company_members where id = ${memberId}`,
+  );
+  const userId = users[0]?.id ?? "";
+  const given = await inAppointedEstate(access, estateId, userId, async (estate) => {
     const personId = await personInEstate(estate, person);
     const { rows } = await estate.tx.execute<{ id: string }>(sql`
       insert into company_estate_access
@@ -239,11 +265,14 @@ async function endAccess(estate: AppointedEstate, accessId: string): Promise<str
 }
 
 export async function endCompanyAccess(access: CompanyAccess, accessId: string): Promise<void> {
-  const { rows } = await access.tx.execute<{ estateId: string }>(sql`
-    select estate_id as "estateId" from company_estate_access
-    where id = ${accessId} and company_id = ${access.companyId}`);
-  const estateId = rows[0]?.estateId;
-  if (!estateId) throw new Refused("not_found");
-  const ended = await inAppointedEstate(access, estateId, (estate) => endAccess(estate, accessId));
+  const { rows } = await access.tx.execute<{ estateId: string; userId: string }>(sql`
+    select x.estate_id as "estateId", m.user_id as "userId"
+    from company_estate_access x join company_members m on m.id = x.member_id
+    where x.id = ${accessId} and x.company_id = ${access.companyId}`);
+  const found = rows[0];
+  if (!found) throw new Refused("not_found");
+  const ended = await inAppointedEstate(access, found.estateId, found.userId, (estate) =>
+    endAccess(estate, accessId),
+  );
   if (!ended) throw new Refused("changed");
 }

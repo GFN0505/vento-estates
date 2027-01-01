@@ -1,6 +1,6 @@
 import { type EstateRole, tidyText } from "@vento-living/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { companyAccessNow, type EstateAccess } from "./access.ts";
+import { companyManagersNow, type EstateAccess } from "./access.ts";
 import { type Actor, actorOf, recordAudit } from "./audit.ts";
 import type { Transaction } from "./client.ts";
 import { Refused } from "./refused.ts";
@@ -63,6 +63,11 @@ export async function findPerson({ tx, estateId }: EstateAccess, person: PersonI
   return found ?? null;
 }
 
+/** The id settles equal names, so the order never changes between two answers. */
+const nameOrder = new Intl.Collator("en");
+const byName = (a: { fullName: string; id: string }, b: { fullName: string; id: string }) =>
+  nameOrder.compare(a.fullName, b.fullName) || (a.id < b.id ? -1 : 1);
+
 const sameName = (a: string, b: string) => {
   const plain = (name: string) => tidyText(name).toLowerCase();
   return plain(a) === plain(b);
@@ -110,31 +115,58 @@ export async function renamePerson(
   return renamed;
 }
 
-/** People who hold a role now or come from the company. Residents are reached through their homes. */
+/**
+ * People who hold a role now or come from the company. Residents are reached through their homes.
+ * Two queries that each start from a short list. One query over everyone in the estate took
+ * seconds in a big one.
+ */
 export async function listPeople({ tx, estateId }: EstateAccess) {
-  const { rows } = await tx.execute<{
+  const fromRoles = await tx
+    .select({
+      id: estatePeople.id,
+      fullName: estatePeople.fullName,
+      phone: estatePeople.phone,
+      roleId: estateRoles.id,
+      role: estateRoles.role,
+    })
+    .from(estatePeople)
+    .innerJoin(
+      estateRoles,
+      and(
+        eq(estateRoles.estateId, estatePeople.estateId),
+        eq(estateRoles.personId, estatePeople.id),
+        isNull(estateRoles.endedAt),
+      ),
+    )
+    .where(eq(estatePeople.estateId, estateId))
+    .orderBy(asc(estateRoles.id));
+  const { rows: fromCompany } = await tx.execute<{
+    id: string;
+    fullName: string;
+    phone: string;
+    companyName: string;
+  }>(sql`
+    select p.id, p.full_name as "fullName", p.phone, c.name as "companyName"
+    from ${companyManagersNow(estateId)}
+    join estate_people p on p.estate_id = x.estate_id and p.id = x.person_id
+    join management_companies c on c.id = x.company_id`);
+
+  type Person = {
     id: string;
     fullName: string;
     phone: string;
     roles: { id: string; role: EstateRole }[];
-    companyName: string | null;
-  }>(sql`
-    select * from (
-      select p.id, p.full_name as "fullName", p.phone,
-        coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'role', r.role) order by r.id)
-                  from estate_roles r
-                  where r.estate_id = p.estate_id and r.person_id = p.id and r.ended_at is null),
-                 '[]') as roles,
-        (select c.name from management_companies c
-         where c.id = (select x.company_id from ${companyAccessNow})) as "companyName"
-      from estate_people p where p.estate_id = ${estateId}
-    ) everyone
-    where jsonb_array_length(roles) > 0 or "companyName" is not null
-    order by "fullName", id`);
-  return rows.map(({ companyName, ...person }) => ({
-    ...person,
-    company: companyName === null ? null : { name: companyName },
-  }));
+    company: { name: string } | null;
+  };
+  const people = new Map<string, Person>();
+  const find = ({ id, fullName, phone }: Omit<Person, "roles" | "company">) => {
+    const person = people.get(id) ?? { id, fullName, phone, roles: [], company: null };
+    people.set(id, person);
+    return person;
+  };
+  for (const row of fromRoles) find(row).roles.push({ id: row.roleId, role: row.role });
+  for (const row of fromCompany) find(row).company = { name: row.companyName };
+  return [...people.values()].sort(byName);
 }
 
 export async function giveRole(access: EstateAccess, person: PersonInput, role: EstateRole) {

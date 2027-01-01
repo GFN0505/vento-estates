@@ -18,15 +18,23 @@ export class NoEstateAccess extends Error {}
 export type Scope =
   | { estateId: string }
   | { userId: string }
-  | { companyId: string; memberId: string; estateId?: string };
+  /** In an estate, `chosenUserId` is the only person there that the company can see. */
+  | { companyId: string; memberId: string; estateId?: string; chosenUserId?: string };
 
 /** Sets or clears every value, so nothing is left over from an earlier scope. */
 export const scopeSettings = (scope: Scope) => {
-  const all: { estateId?: string; userId?: string; companyId?: string; memberId?: string } = scope;
+  const all: {
+    estateId?: string;
+    userId?: string;
+    companyId?: string;
+    memberId?: string;
+    chosenUserId?: string;
+  } = scope;
   return sql`set_config('app.estate_id', ${all.estateId ?? ""}, true),
              set_config('app.user_id', ${all.userId ?? ""}, true),
              set_config('app.company_id', ${all.companyId ?? ""}, true),
              set_config('app.member_id', ${all.memberId ?? ""}, true),
+             set_config('app.chosen_user_id', ${all.chosenUserId ?? ""}, true),
              set_config('app.company_code', '', true)`;
 };
 
@@ -43,6 +51,12 @@ export const companyAccessNow = sql`
   join management_appointments a on a.id = x.appointment_id and a.ended_at is null
   join company_members m on m.id = x.member_id and m.ended_at is null
   where x.estate_id = p.estate_id and x.person_id = p.id and x.ended_at is null`;
+/** The same rule for everyone in an estate at once, starting from the few who were chosen. */
+export const companyManagersNow = (estateId: string) => sql`(
+  select x.estate_id, x.person_id, x.company_id from company_estate_access x
+  join management_appointments a on a.id = x.appointment_id and a.ended_at is null
+  join company_members m on m.id = x.member_id and m.ended_at is null
+  where x.estate_id = ${estateId} and x.ended_at is null) x`;
 /** A company person is a manager only while that holds. It is never saved as a role. */
 const rolesNow = sql`array(
   select role from (
@@ -57,45 +71,60 @@ const hasHomeNow = sql`exists (
   select 1 from occupancies o
   where o.estate_id = p.estate_id and o.person_id = p.id and is_current(o.starts_at, o.ends_at))`;
 
+async function readAccess(
+  tx: Transaction,
+  { userId, estateId }: { userId: string; estateId: string },
+): Promise<EstateAccess> {
+  const { rows } = await tx.execute<{
+    personId: string;
+    roles: EstateRole[];
+    hasHome: boolean;
+  }>(sql`
+    select p.id as "personId", ${rolesNow} as roles, ${hasHomeNow} as "hasHome"
+    from estate_people p
+    where p.estate_id = ${estateId} and p.user_id = ${userId}`);
+  const person = rows[0];
+  if (!person || (person.roles.length === 0 && !person.hasHome)) throw new NoEstateAccess();
+  return { tx, estateId, personId: person.personId, roles: person.roles };
+}
+
 /**
  * The only way for a signed-in person to reach estate data.
  *
  * `claim.estateId` is what the client asked for and is not trusted. We look for the person's
  * current roles and homes there first, in the same transaction, and stop if there are none.
+ * `check` is for their permission, and throws if they don't have it.
  *
  * Every request shares the estate's lock. `exclusive` is for changing the company: it waits for
  * requests already running, and later ones wait for it. So nobody from the old company can save
- * anything after the change.
+ * anything after the change. Because it holds others up, we check the person before it and again
+ * after it, and it gives up with `busy` after two seconds.
  */
 export async function withEstate<T>(
   db: Database,
   claim: { userId: string; estateId: string },
   work: (access: EstateAccess) => Promise<T>,
-  { exclusive = false } = {},
+  {
+    exclusive = false,
+    check = () => {},
+  }: { exclusive?: boolean; check?: (access: EstateAccess) => void } = {},
 ): Promise<T> {
+  const scope = scopeSettings({ estateId: claim.estateId });
   try {
-    return await db.transaction(async (tx) => {
-      const key = sql`estate_lock_key(${claim.estateId})`;
-      await tx.execute(sql`
-        select ${scopeSettings({ estateId: claim.estateId })},
-               ${exclusive ? sql`pg_advisory_xact_lock(${key})` : sql`pg_advisory_xact_lock_shared(${key})`}`);
-      // A separate statement, so it sees what whoever held the lock has saved.
-      const { rows } = await tx.execute<{
-        personId: string;
-        roles: EstateRole[];
-        hasHome: boolean;
-      }>(sql`
-        select p.id as "personId", ${rolesNow} as roles, ${hasHomeNow} as "hasHome"
-        from estate_people p
-        where p.estate_id = ${claim.estateId} and p.user_id = ${claim.userId}`);
-      const person = rows[0];
-      if (!person || (person.roles.length === 0 && !person.hasHome)) throw new NoEstateAccess();
-      return work({
-        tx,
-        estateId: claim.estateId,
-        personId: person.personId,
-        roles: person.roles,
+    if (exclusive) {
+      // Its own transaction, and no lock, so a stranger can't make anyone wait.
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`select ${scope}`);
+        check(await readAccess(tx, claim));
       });
+    }
+    return await db.transaction(async (tx) => {
+      const lock = exclusive ? sql`take_estate` : sql`share_estate`;
+      await tx.execute(sql`select ${scope}, ${lock}(${claim.estateId})`);
+      // A separate statement, so it sees what whoever held the lock has saved.
+      const access = await readAccess(tx, claim);
+      check(access);
+      return work(access);
     });
   } catch (error) {
     throw asRefused(error);

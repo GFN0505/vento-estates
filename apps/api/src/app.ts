@@ -134,15 +134,10 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     const estateId = idParam.safeParse(c.req.header("x-estate-id"));
     if (!estateId.success) throw new NoEstateAccess();
     const claim = { userId: c.var.session.userId, estateId: estateId.data };
-    return withEstate(
-      db,
-      claim,
-      async (access) => {
-        if (permission && !can(access.roles, permission)) throw notAllowed();
-        return work(access);
-      },
-      options,
-    );
+    const check = ({ roles }: EstateAccess) => {
+      if (permission && !can(roles, permission)) throw notAllowed();
+    };
+    return withEstate(db, claim, work, { ...options, check });
   };
 
   const app = startApp<Env>();

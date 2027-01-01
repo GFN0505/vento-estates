@@ -7,7 +7,7 @@ import { mine, newCompany, peopleOf } from "./company-helpers.ts";
 import { call, signIn } from "./helpers.ts";
 import {
   activityBy,
-  activityPage,
+  allActivity,
   newAdmin,
   newStaff,
   owner,
@@ -49,7 +49,7 @@ describe("adding a company", () => {
     });
     const people = (await call("GET", `/companies/${body.id}/people`, { token })).body.people;
     expect(people).toMatchObject([{ fullName: "First Company Admin", isAdmin: true }]);
-    expect((await activityPage(admin)).find((e) => e.company?.id === body.id)).toMatchObject({
+    expect((await allActivity(admin)).find((e) => e.company?.id === body.id)).toMatchObject({
       action: "company.created",
       staffId: operations.id,
       company: { id: body.id, name: body.name },

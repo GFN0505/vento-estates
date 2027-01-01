@@ -1,11 +1,18 @@
 -- Stage 1b, part 3: management companies, which estates they run, and who from them can open each.
 -- Access is worked out from these rows at each request and never copied into estate_roles.
 
+-- This changes estates, estate_roles and audit_log, which every request uses. If one is busy, give
+-- up with nothing changed instead of holding up every request behind us. Then run it again.
+set local lock_timeout = '5s';
+
 -- The company, and the company person acting, in this transaction. Empty means none.
 create function current_company_id() returns uuid language sql stable
   return nullif(current_setting('app.company_id', true), '')::uuid;
 create function current_member_id() returns uuid language sql stable
   return nullif(current_setting('app.member_id', true), '')::uuid;
+-- The one person a company is choosing for an estate, or whose access it is ending.
+create function current_chosen_user_id() returns uuid language sql stable
+  return nullif(current_setting('app.chosen_user_id', true), '')::uuid;
 -- Set only while looking up the company a contact typed the code of.
 create function current_company_code() returns text language sql stable
   return nullif(current_setting('app.company_code', true), '');
@@ -15,6 +22,25 @@ create function company_lock_key(company uuid) returns bigint language sql immut
   return hashtextextended('company:' || company::text, 0);
 create function estate_lock_key(estate uuid) returns bigint language sql immutable
   return hashtextextended('estate:' || estate::text, 0);
+
+-- Requests share an estate. Changing its company needs it alone: that waits for requests already
+-- running, and later ones wait behind it. So it waits only briefly, and a slow request can't keep
+-- everyone else out. The limits end with each function, so waiting for a row works as before.
+create function share_estate(estate uuid) returns void language plpgsql
+set lock_timeout = '4s' set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock_shared(estate_lock_key(estate));
+end $$;
+create function take_estate(estate uuid) returns void language plpgsql
+set lock_timeout = '2s' set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock(estate_lock_key(estate));
+end $$;
+create function take_company(company uuid) returns void language plpgsql
+set lock_timeout = '2s' set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock(company_lock_key(company));
+end $$;
 
 create table management_companies (
   id          uuid primary key default uuidv7(),
@@ -76,7 +102,8 @@ create table company_estate_access (
 );
 create unique index company_estate_access_one_current
   on company_estate_access (appointment_id, member_id) where ended_at is null;
-create index company_estate_access_person on company_estate_access (estate_id, person_id);
+create index company_estate_access_person on company_estate_access (person_id, estate_id);
+create index company_estate_access_estate on company_estate_access (estate_id);
 create index company_estate_access_member on company_estate_access (member_id);
 
 -- Triggers --------------------------------------------------------------------
@@ -192,6 +219,30 @@ end $$;
 create trigger company_estate_access_rules before insert or update on company_estate_access
   for each row execute function company_access_rules();
 
+-- A role's times come from the clock too. Otherwise a role given by a request that waited for a
+-- replacement would seem to start before it, and the access review would name the wrong company.
+create function role_starts_now() returns trigger language plpgsql
+set search_path = pg_catalog, public, pg_temp as $$
+begin
+  new.started_at := clock_timestamp();
+  return new;
+end $$;
+create trigger estate_roles_start_now before insert on estate_roles
+  for each row execute function role_starts_now();
+
+-- As in 0002, except that it ends by the clock, so never before it started.
+create or replace function role_ends_once() returns trigger language plpgsql
+set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if new.ended_at is distinct from old.ended_at then
+    if old.ended_at is not null or new.ended_at is distinct from now() then
+      raise exception 'a role can only be ended once, now' using errcode = 'insufficient_privilege';
+    end if;
+    new.ended_at := clock_timestamp();
+  end if;
+  return new;
+end $$;
+
 -- Row-level security ----------------------------------------------------------
 -- PostgreSQL refuses a query when two tables' policies read each other. So each may read only
 -- tables further along: estates and management_companies, then management_appointments and
@@ -287,6 +338,29 @@ create policy company_chooses on company_estate_access as restrictive for insert
 create policy company_ends on company_estate_access as restrictive for update to vento_app
   using (company_id = current_company_id());
 
+-- While a company is set, the estate's own records are closed: no homes, no roles, no history, and
+-- of its people only the one being chosen. So a mistake in the server can't show a company an
+-- estate, or let it give itself more than access.
+create policy not_for_companies on homes as restrictive to vento_app
+  using (current_company_id() is null);
+create policy not_for_companies on occupancies as restrictive to vento_app
+  using (current_company_id() is null);
+create policy not_for_companies on estate_roles as restrictive to vento_app
+  using (current_company_id() is null);
+create policy not_for_companies on audit_log as restrictive for select to vento_app
+  using (current_company_id() is null);
+create policy companies_rename_nobody on estate_people as restrictive for update to vento_app
+  using (current_company_id() is null);
+create policy companies_see_who_they_choose on estate_people as restrictive to vento_app
+  using (current_company_id() is null or user_id = current_chosen_user_id());
+create policy companies_rename_no_estates on estates as restrictive for update to vento_app
+  using (current_company_id() is null);
+-- Nor the companies that were there before it.
+create policy companies_see_their_own on management_appointments as restrictive for select
+  to vento_app using (current_company_id() is null or company_id = current_company_id());
+create policy companies_see_their_own on company_estate_access as restrictive for select
+  to vento_app using (current_company_id() is null or company_id = current_company_id());
+
 grant select on management_companies, company_members, management_appointments,
   company_estate_access to vento_app;
 grant insert (company_id, user_id, full_name, is_admin) on company_members to vento_app;
@@ -310,7 +384,12 @@ create policy app_acts_as_people on audit_log as restrictive for insert to vento
     (actor_kind = 'person' and current_company_id() is null)
     or (actor_kind = 'company' and actor_id = current_member_id()
         and exists (select 1 from company_members m
-                    where m.id = actor_id and m.company_id = current_company_id())));
+                    where m.id = actor_id and m.company_id = current_company_id())
+        -- Only about itself, and only while it is there.
+        and details ->> 'companyId' = current_company_id()::text
+        and exists (select 1 from management_appointments a
+                    where a.estate_id = audit_log.estate_id
+                      and a.company_id = current_company_id() and a.ended_at is null)));
 
 -- What platform staff can reach -----------------------------------------------
 -- Every company's name and code. Never its people, or which estates it runs.

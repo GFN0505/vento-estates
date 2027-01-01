@@ -15,7 +15,7 @@ import type { z } from "zod";
 
 // What the estate API and the staff server share.
 
-type Status = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 500;
+type Status = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429 | 500 | 503;
 /** Says no with a code for the site and a message for the person. */
 export class Refusal extends Error {
   status: Status;
@@ -30,6 +30,7 @@ export class Refusal extends Error {
 /** What to say when a rule in the database package says no. */
 const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   changed: [409, "Someone else changed this first. Here is the latest."],
+  busy: [503, "This is busy with other changes. Nothing was changed. Try again."],
   not_found: [404, "We couldn't find that."],
   duplicate_homes: [409, "Some of these homes are repeated or already here."],
   home_occupied: [409, "People still have this home. Move them out first."],

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { addPerson, askForCode, call, newEstate, origin, sent, signIn } from "./helpers.ts";
 import {
   activityBy,
-  activityPage,
+  allActivity,
   estateDetails,
   memberNow,
   newAdmin,
@@ -285,7 +285,7 @@ test("two corrections of the contact's name at once: one wins, and each is accou
     );
   const results = await Promise.all([correct("Ada Obi", operations), correct("Bola Ade", admin)]);
   expect(codes(results)).toEqual(["done", "name_differs"]);
-  const about = (await activityPage(admin)).filter((entry) => entry.estate?.id === estate.id);
+  const about = (await allActivity(admin)).filter((entry) => entry.estate?.id === estate.id);
   expect(about.map(({ action }) => action).sort()).toEqual([
     "estate.created",
     "person.rename_refused",

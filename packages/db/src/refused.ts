@@ -1,6 +1,8 @@
 type Refusals = {
   /** Someone changed it first, or it has already ended. */
   changed: undefined;
+  /** Waited too long for other changes. */
+  busy: undefined;
   not_found: undefined;
   duplicate_homes: { repeated: string[]; existing: string[] };
   home_occupied: undefined;
@@ -71,10 +73,11 @@ export function constraintOf(error: unknown): string | undefined {
 
 /** Turns a broken database rule into the matching refusal, and leaves other errors alone. */
 export function asRefused(error: unknown): unknown {
+  const code = (error as { cause?: { code?: string } }).cause?.code;
   // Two changes waiting for each other, such as swapping two names. PostgreSQL stops one.
-  if ((error as { cause?: { code?: string } }).cause?.code === "40P01") {
-    return new Refused("changed");
-  }
+  if (code === "40P01") return new Refused("changed");
+  // Waited longer than `lock_timeout`, which only the functions for these locks set.
+  if (code === "55P03") return new Refused("busy");
   const constraint = constraintOf(error) ?? "";
   return constraint in byConstraint
     ? new Refused(byConstraint[constraint as keyof typeof byConstraint])

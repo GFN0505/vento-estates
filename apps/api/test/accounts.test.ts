@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { addPerson, askForCode, call, newEstate, sent, signIn } from "./helpers.ts";
 import {
   activityBy,
-  activityPage,
+  allActivity,
   estateDetails,
   newAdmin,
   newStaff,
@@ -63,7 +63,7 @@ describe("setting up an estate", () => {
       { action: "estate.created", actorId: null, actorName: null },
     ]);
     expect(JSON.stringify(entries)).not.toContain(operations.id);
-    expect((await activityPage(admin)).find((e) => e.estate?.id === estate.id)).toMatchObject({
+    expect((await allActivity(admin)).find((e) => e.estate?.id === estate.id)).toMatchObject({
       action: "estate.created",
       staffId: operations.id,
       staffName: operations.fullName,
@@ -250,7 +250,7 @@ describe("one estate's trial", () => {
     for (const secret of [operations.id, operations.fullName]) {
       expect(JSON.stringify(answer.body)).not.toContain(secret);
     }
-    expect((await activityPage(admin)).find((e) => e.estate?.id === estate.id)).toMatchObject({
+    expect((await allActivity(admin)).find((e) => e.estate?.id === estate.id)).toMatchObject({
       action: "trial.changed",
       staffName: operations.fullName,
       details,
@@ -329,7 +329,7 @@ describe("the contact's name", () => {
     const entries = await history(manager);
     expect(actions(entries).filter((action) => action === "person.renamed")).toHaveLength(1);
     expect(entries[0]).toMatchObject({ actorName: null, actorId: null, personName: "Ada Obi" });
-    const mine = (await activityPage(admin)).filter((e) => e.estate?.id === estate.id);
+    const mine = (await allActivity(admin)).filter((e) => e.estate?.id === estate.id);
     expect(new Set(mine.map(({ staffName }) => staffName))).toEqual(new Set([operations.fullName]));
     expect(actions(mine)).toEqual([
       "person.rename_refused",
@@ -407,7 +407,7 @@ describe("the contact's name", () => {
     expect((await correct(estate.id, "Owner Contact", "Ada Obi", staff)).code).toBe(
       "too_many_tries",
     );
-    const mine = (await activityPage(admin)).filter(({ staffId }) => staffId === staff.id);
+    const mine = (await allActivity(admin)).filter(({ staffId }) => staffId === staff.id);
     expect(mine.filter(({ action }) => action === "person.rename_refused")).toHaveLength(10);
     expect(mine[0]).toMatchObject({
       action: "person.rename_refused",
@@ -489,7 +489,7 @@ describe("blocking a phone number", () => {
       { action: "staff.passkey_set_up" },
     ]);
     const { rows } = await owner.query("select id from users where phone = $1", [phone]);
-    const page = JSON.stringify(await activityPage(admin));
+    const page = JSON.stringify(await allActivity(admin));
     expect(page).toContain("phone.blocked");
     expect(page).not.toContain(rows[0].id);
     expect(page).not.toContain(phone);

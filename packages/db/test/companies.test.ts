@@ -17,6 +17,7 @@ import {
   NoEstateAccess,
   readAudit,
   removeCompanyPerson,
+  reviewAccess,
   withCompany,
   withEstate,
 } from "../src/index.ts";
@@ -25,8 +26,8 @@ import { createCompany, createEstate, testPhone, testUrls } from "../src/testing
 // What the database refuses by itself, whatever the server sends. The API's tests cover the rest.
 
 const urls = testUrls("db");
-const app = connect(urls.app);
-const platform = connect(urls.platform);
+const app = connect(urls.app, { max: 6 });
+const platform = connect(urls.platform, { max: 3 });
 const owner = new pg.Client({ connectionString: urls.owner });
 beforeAll(() => owner.connect());
 afterAll(() => Promise.all([app.close(), platform.close(), owner.end()]));
@@ -46,10 +47,10 @@ async function newEstate() {
 }
 type Estate = Awaited<ReturnType<typeof newEstate>>;
 
-async function newCompany() {
+async function newCompany(name = "Test Company") {
   const phone = testPhone();
   const admin = { fullName: "First Admin", phone };
-  const made = await createCompany(platform.db, { name: "Test Company", admin });
+  const made = await createCompany(platform.db, { name, admin });
   const userId = await userWith(phone);
   const claim = { userId, companyId: made.companyId };
   const memberId = await withCompany(app.db, claim, async (access) => access.memberId);
@@ -108,10 +109,15 @@ async function run(scope: Scope, query: ReturnType<typeof sql>) {
     return { rows: [], count: 0, refused: cause?.constraint ?? cause?.message ?? String(error) };
   }
 }
-const asCompany = ({ companyId, memberId }: Company, estate?: Estate): Scope => ({
+const asCompany = (
+  { companyId, memberId }: Company,
+  estate?: Estate,
+  chosenUserId?: string,
+): Scope => ({
   companyId,
   memberId,
   ...(estate && { estateId: estate.estateId }),
+  ...(chosenUserId && { chosenUserId }),
 });
 
 describe("an estate from before this migration", () => {
@@ -339,9 +345,11 @@ describe("access to an estate", () => {
     const personId = await personOf(estate, accessId);
     const fresh = await addPerson(company);
     const row = { estate, appointmentId, company, memberId: fresh.id, personId };
-    expect((await run(asCompany(company, estate), insert(row))).refused).toBe(
-      "company_estate_access_same_user",
-    );
+    // Whether or not the company is allowed to see that person.
+    for (const phone of [fresh.phone, colleague.phone]) {
+      const scope = asCompany(company, estate, await userWith(phone));
+      expect((await run(scope, insert(row))).refused).toBe("company_estate_access_same_user");
+    }
     const notAdmin = {
       estateId: estate.estateId,
       companyId: company.companyId,
@@ -359,9 +367,8 @@ describe("access to an estate", () => {
     const { estate, company, appointmentId, colleague, accessId } = await setUp();
     const personId = await personOf(estate, accessId);
     const row = { estate, appointmentId, company, memberId: colleague.id, personId };
-    expect((await run(asCompany(company, estate), insert(row))).refused).toBe(
-      "company_estate_access_one_current",
-    );
+    const scope = asCompany(company, estate, await userWith(colleague.phone));
+    expect((await run(scope, insert(row))).refused).toBe("company_estate_access_one_current");
     await change(company, (access) => endCompanyAccess(access, accessId));
     const back = sql`update company_estate_access set ended_at = null where id = ${accessId}`;
     expect((await run(asCompany(company, estate), back)).refused).toBe(
@@ -409,13 +416,18 @@ describe("access to an estate", () => {
 });
 
 describe("history", () => {
-  const write = (estate: Estate, kind: string, actorId: string) =>
-    sql`insert into audit_log (estate_id, actor_kind, actor_id, action)
-        values (${estate.estateId}, ${kind}, ${actorId}, 'company_access.given')`;
+  const writeFor =
+    (companyId: string) =>
+    ({ estateId }: Estate, kind: string, actorId: string) =>
+      sql`insert into audit_log (estate_id, actor_kind, actor_id, action, details)
+          values (${estateId}, ${kind}, ${actorId}, 'company_access.given',
+                  jsonb_build_object('companyId', ${companyId}::text))`;
 
   test("a company writes only as the admin who is acting", async () => {
     const { estate, company, colleague } = await setUp();
     const scope = asCompany(company, estate);
+    const { companyId } = company;
+    const write = writeFor(companyId);
     expect((await run(scope, write(estate, "company", company.memberId))).refused).toBeNull();
     for (const [kind, id] of [
       ["company", colleague.id],
@@ -427,7 +439,7 @@ describe("history", () => {
     // Someone else's id as the acting member.
     const other = await newCompany();
     const mixed = {
-      companyId: company.companyId,
+      companyId,
       memberId: other.memberId,
       estateId: estate.estateId,
     };
@@ -439,10 +451,143 @@ describe("history", () => {
   test("nobody in the estate writes as a company", async () => {
     const { estate, company } = await setUp();
     const scope = { estateId: estate.estateId };
+    const write = writeFor(company.companyId);
     expect((await run(scope, write(estate, "company", company.memberId))).refused).toContain(
       '"app_acts_as_people"',
     );
     expect((await run(scope, write(estate, "person", estate.principalId))).refused).toBeNull();
+  });
+});
+
+describe("a company working inside an estate", () => {
+  const open = async () => {
+    const all = await setUp();
+    const { estateId, principalId, userId } = all.estate;
+    const scope = { estateId };
+    const home = await run(
+      scope,
+      sql`insert into homes (estate_id, label) values (${estateId}, 'House 1') returning id`,
+    );
+    const homeId = home.rows[0]?.id as string;
+    const lives = sql`insert into occupancies (estate_id, home_id, person_id, kind, lives_here)
+                      values (${estateId}, ${homeId}, ${principalId}, 'owner', true)`;
+    expect((await run(scope, lives)).refused).toBeNull();
+    const chosenUserId = await userWith(all.colleague.phone);
+    const working = asCompany(all.company, all.estate, chosenUserId);
+    return { ...all, homeId, contactUser: userId, principalId, working };
+  };
+
+  test("reads no homes, roles or history, and only the person it is choosing", async () => {
+    const { working, colleague } = await open();
+    for (const table of ["homes", "occupancies", "estate_roles", "audit_log"]) {
+      expect((await run(working, sql`select 1 from ${sql.identifier(table)}`)).count, table).toBe(
+        0,
+      );
+    }
+    const people = await run(working, sql`select phone from estate_people`);
+    expect(people.rows).toEqual([{ phone: colleague.phone }]);
+  });
+
+  test("gives no role, adds no home or resident, and changes no name", async () => {
+    const { working, estate, homeId, principalId, company } = await open();
+    const { estateId } = estate;
+    const { rows } = await run(working, sql`select id from estate_people`);
+    const personId = rows[0]?.id as string;
+    for (const add of [
+      sql`insert into estate_roles (estate_id, person_id, role)
+          values (${estateId}, ${personId}, 'manager')`,
+      sql`insert into homes (estate_id, label) values (${estateId}, 'House 2')`,
+      sql`insert into occupancies (estate_id, home_id, person_id, kind, lives_here)
+          values (${estateId}, ${homeId}, ${personId}, 'tenant', true)`,
+      // Someone other than the person being chosen.
+      sql`insert into estate_people (estate_id, user_id, full_name, phone)
+          values (${estateId}, ${company.userId}, 'X', '+2348011111111')`,
+    ]) {
+      expect((await run(working, add)).refused).toContain("row-level security");
+    }
+    for (const edit of [
+      sql`update estate_roles set ended_at = now() where person_id = ${principalId}`,
+      sql`update homes set label = 'X'`,
+      sql`update occupancies set own_ends_at = now()`,
+      sql`update estate_people set full_name = 'X'`,
+      sql`update estates set name = 'X'`,
+    ]) {
+      expect(await run(working, edit)).toMatchObject({ count: 0, refused: null });
+    }
+  });
+
+  test("writes history only about itself, and only where it is appointed", async () => {
+    const { working, company, estate, appointmentId } = await open();
+    const other = await setUp();
+    const write = (estateId: string, companyId: string | null) =>
+      sql`insert into audit_log (estate_id, actor_kind, actor_id, action, details)
+          values (${estateId}, 'company', ${company.memberId}, 'company_access.given',
+                  jsonb_build_object('companyId', ${companyId}::text))`;
+    expect((await run(working, write(estate.estateId, company.companyId))).refused).toBeNull();
+    for (const about of [other.company.companyId, null]) {
+      expect((await run(working, write(estate.estateId, about))).refused).toContain(
+        '"app_acts_as_people"',
+      );
+    }
+    const elsewhere = asCompany(company, other.estate);
+    expect(
+      (await run(elsewhere, write(other.estate.estateId, company.companyId))).refused,
+    ).toContain('"app_acts_as_people"');
+    await end(estate, appointmentId);
+    expect((await run(working, write(estate.estateId, company.companyId))).refused).toContain(
+      '"app_acts_as_people"',
+    );
+  });
+});
+
+describe("when a role starts and ends", () => {
+  const give = (estate: Estate) => sql`
+    insert into estate_roles (estate_id, person_id, role)
+    values (${estate.estateId}, ${estate.principalId}, 'committee') returning id`;
+
+  test("given and ended in one transaction, and its start is never the transaction's", async () => {
+    const estate = await newEstate();
+    await app.db.transaction(async (tx) => {
+      await setScope(tx, estate);
+      const { rows } = await tx.execute(give(estate));
+      const id = rows[0]?.id;
+      const ended = await tx.execute(sql`
+        update estate_roles set ended_at = now() where id = ${id}
+        returning started_at > now() as later, ended_at >= started_at as ordered`);
+      expect(ended.rows).toEqual([{ later: true, ordered: true }]);
+    });
+  });
+
+  test("ended by a request that began before the role was given", async () => {
+    const estate = await newEstate();
+    await app.db.transaction(async (tx) => {
+      await setScope(tx, estate);
+      await tx.execute(sql`select now()`);
+      const given = await run({ estateId: estate.estateId }, give(estate));
+      const ended = await tx.execute(
+        sql`update estate_roles set ended_at = now() where id = ${given.rows[0]?.id}`,
+      );
+      expect(ended.rowCount).toBe(1);
+    });
+  });
+
+  test("a role given by a request that waited for a replacement belongs to the new company", async () => {
+    const { estate, company } = await setUp();
+    const later = await newCompany("Later Company");
+    await app.db.transaction(async (tx) => {
+      // This request starts first and gets its turn second.
+      await setScope(tx, estate);
+      await tx.execute(sql`select now()`);
+      const { rows } = await run(
+        { estateId: estate.estateId },
+        sql`select id from management_appointments where ended_at is null`,
+      );
+      await appoint(estate, later, rows[0]?.id as string);
+      await tx.execute(give(estate));
+    });
+    const { roles } = await withEstate(app.db, estate, reviewAccess);
+    expect(company.companyId).not.toBe(later.companyId);
+    expect(roles).toMatchObject([{ role: "committee", givenUnder: { name: "Later Company" } }]);
   });
 });
 

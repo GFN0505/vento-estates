@@ -140,8 +140,16 @@ export async function activityBy(staff: { id: string }) {
   }[];
 }
 
-export async function activityPage(by: Staff): Promise<ActivityEntry[]> {
-  const page = await staffCall("GET", "/activity", by);
-  expect(page.status).toBe(200);
-  return page.body.entries;
+/** Every page of Activity. Other test files add entries meanwhile, so one page isn't enough. */
+export async function allActivity(by: Staff): Promise<ActivityEntry[]> {
+  const entries: ActivityEntry[] = [];
+  let before: string | null = null;
+  do {
+    const path: string = before ? `/activity?before=${before}` : "/activity";
+    const page = await staffCall("GET", path, by);
+    expect(page.status).toBe(200);
+    entries.push(...page.body.entries);
+    before = page.body.next;
+  } while (before);
+  return entries;
 }
