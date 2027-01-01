@@ -24,6 +24,9 @@ export async function resetTestDatabase(suite: Suite): Promise<void> {
   await migrate(owner);
 }
 
+// Test files run at the same time, each in its own worker, so the number includes the worker's.
+const worker = Number(process.env.VITEST_WORKER_ID ?? process.env.TEST_WORKER_INDEX ?? 0) % 100;
 let counter = 0;
 /** A valid number that no other test uses. */
-export const testPhone = () => `+23480${String(10_000_000 + counter++)}`;
+export const testPhone = () =>
+  `+23480${String(worker).padStart(2, "0")}${String(counter++).padStart(6, "0")}`;

@@ -48,8 +48,6 @@ export const verifyCodeBody = z.strictObject({
   client: z.enum(["web", "mobile"]),
 });
 export const editEstateBody = z.strictObject({ name });
-export const addPersonBody = z.strictObject({ fullName: name, phone, role: z.enum(estateRoles) });
-export const giveRoleBody = z.strictObject({ role: z.enum(estateRoles) });
 
 export const addHomesBody = z.strictObject({
   labels: z

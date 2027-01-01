@@ -1,8 +1,11 @@
-import type { EstateRole } from "@vento-estates/domain";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import type { EstateRole, LagosDate, OccupancyKind } from "@vento-estates/domain";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { EstateAccess } from "./access.ts";
 import type { Transaction } from "./client.ts";
-import { auditLog } from "./schema.ts";
+import { auditLog, estatePeople, homes } from "./schema.ts";
+
+type RoleDetails = { personId: string; role: EstateRole };
+type OccupancyDetails = { homeId: string; personId: string; kind: OccupancyKind };
 
 /**
  * Everything we record. The types keep names, phone numbers and free text out:
@@ -11,11 +14,35 @@ import { auditLog } from "./schema.ts";
 export type AuditEvent =
   | { action: "estate.created" }
   | { action: "estate.renamed" }
-  | { action: "person.added"; targetId: string }
-  | { action: "role.given"; targetId: string; details: { personId: string; role: EstateRole } }
-  | { action: "role.ended"; targetId: string; details: { personId: string; role: EstateRole } };
+  | { action: "person.renamed"; targetId: string }
+  | { action: "role.given"; targetId: string; details: RoleDetails }
+  | { action: "role.ended"; targetId: string; details: RoleDetails }
+  | { action: "homes.added"; details: { count: number } }
+  | { action: "home.renamed"; targetId: string }
+  | { action: "home.archived"; targetId: string }
+  | { action: "occupancy.added"; targetId: string; details: OccupancyDetails }
+  | {
+      action: "occupancy.ended";
+      targetId: string;
+      details: OccupancyDetails & { lastDay: LagosDate; household: number };
+    }
+  | { action: "occupancy.end_cancelled"; targetId: string; details: OccupancyDetails }
+  | {
+      action: "occupancy.lives_here_changed";
+      targetId: string;
+      details: OccupancyDetails & { livesHere: boolean; household: number };
+    };
+
+/** Older entries also say when a person was added. Now the role or home entry covers that. */
+type AuditAction = AuditEvent["action"] | "person.added";
+export type AuditDetails = Partial<
+  RoleDetails &
+    OccupancyDetails & { count: number; lastDay: LagosDate; household: number; livesHere: boolean }
+>;
 
 export type Actor = { kind: "person"; id: string } | { kind: "platform" };
+
+export const actorOf = (access: EstateAccess): Actor => ({ kind: "person", id: access.personId });
 
 /** Call this in the same transaction as the change, so neither can exist without the other. */
 export async function recordAudit(
@@ -32,22 +59,48 @@ export async function recordAudit(
             ${JSON.stringify("details" in event ? event.details : {})}::jsonb)`);
 }
 
-/** Newest first. `next` is set only when there is another page. */
+/** Newest first, with today's names looked up. `next` is set only when there is another page. */
 export async function readAudit({ tx, estateId }: EstateAccess, before?: string, limit = 50) {
   const rows = await tx
-    .select({
-      id: auditLog.id,
-      actorKind: auditLog.actorKind,
-      actorId: auditLog.actorId,
-      action: auditLog.action,
-      targetId: auditLog.targetId,
-      details: auditLog.details,
-      createdAt: auditLog.createdAt,
-    })
+    .select()
     .from(auditLog)
     .where(and(eq(auditLog.estateId, estateId), before ? lt(auditLog.id, before) : undefined))
     .orderBy(desc(auditLog.id))
     .limit(limit + 1);
-  const entries = rows.slice(0, limit);
+  const page = rows.slice(0, limit).map((row) => ({
+    ...row,
+    personId: row.details.personId ?? (row.action.startsWith("person.") ? row.targetId : null),
+    homeId: row.details.homeId ?? (row.action.startsWith("home.") ? row.targetId : null),
+  }));
+
+  const ids = (values: (string | null)[]) => [...new Set(values.filter((id) => id !== null))];
+  const people = await tx
+    .select({ id: estatePeople.id, name: estatePeople.fullName })
+    .from(estatePeople)
+    .where(
+      and(
+        eq(estatePeople.estateId, estateId),
+        inArray(estatePeople.id, ids(page.flatMap((row) => [row.actorId, row.personId]))),
+      ),
+    );
+  const places = await tx
+    .select({ id: homes.id, name: homes.label })
+    .from(homes)
+    .where(and(eq(homes.estateId, estateId), inArray(homes.id, ids(page.map((r) => r.homeId)))));
+  const names = new Map([...people, ...places].map(({ id, name }) => [id, name]));
+  const nameOf = (id: string | null) => (id && names.get(id)) || null;
+
+  const entries = page.map(({ id, createdAt, action, actorId, personId, homeId, details }) => {
+    const { personId: _person, homeId: _home, ...rest } = details;
+    return {
+      id,
+      createdAt: createdAt.toISOString(),
+      action: action as AuditAction,
+      actorName: nameOf(actorId),
+      personName: nameOf(personId),
+      homeLabel: nameOf(homeId),
+      details: rest,
+    };
+  });
   return { entries, next: rows.length > limit ? (entries.at(-1)?.id ?? null) : null };
 }

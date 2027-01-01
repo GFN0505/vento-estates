@@ -47,12 +47,31 @@ const { rows: tables } = await owner.query<{ name: string; key: string }>(`
       select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'estate_id'))
   order by 1`);
 
+/** Platform staff never see homes or who lives in them. */
+const hiddenFromPlatform = ["homes", "occupancies"];
+
+/** One row in every estate table, added as the API would. */
+async function seed(estateId: string) {
+  const home = sql`insert into homes (estate_id, label) values (${estateId}, 'House 1')`;
+  expect(await runIn(estateId, home)).toMatchObject({ count: 1, refused: null });
+  const added = await runIn(
+    estateId,
+    sql`insert into occupancies (estate_id, home_id, person_id, kind, lives_here)
+        select h.estate_id, h.id, p.id, 'owner', true
+        from homes h join estate_people p on p.estate_id = h.estate_id
+        where h.estate_id = ${estateId}`,
+  );
+  expect(added).toMatchObject({ count: 1, refused: null });
+}
+
 const phoneA = testPhone();
 let a: string;
 let b: string;
 beforeAll(async () => {
   a = (await newEstate(phoneA)).estateId;
   b = (await newEstate()).estateId;
+  await seed(a);
+  await seed(b);
 });
 afterAll(async () => {
   await Promise.all([app.close(), platform.close(), owner.end()]);
@@ -60,7 +79,14 @@ afterAll(async () => {
 
 test("the estate tables are found", () => {
   expect(tables.map((t) => t.name)).toEqual(
-    expect.arrayContaining(["audit_log", "estate_people", "estate_roles", "estates"]),
+    expect.arrayContaining([
+      "audit_log",
+      "estate_people",
+      "estate_roles",
+      "estates",
+      "homes",
+      "occupancies",
+    ]),
   );
 });
 
@@ -101,10 +127,15 @@ describe.each(tables)("$name", ({ name, key }) => {
   });
 
   test("shows platform tools only the estate they are working on", async () => {
-    const rows = await platform.db.transaction(async (tx) => {
+    const read = platform.db.transaction(async (tx) => {
       await setScope(tx, { estateId: a });
       return (await tx.execute(sql`select ${column} as estate from ${table}`)).rows;
     });
+    if (hiddenFromPlatform.includes(name)) {
+      await expect(read).rejects.toMatchObject({ cause: { code: refusedByPermission } });
+      return;
+    }
+    const rows = await read;
     expect(rows.filter((row) => row.estate !== a)).toEqual([]);
   });
 

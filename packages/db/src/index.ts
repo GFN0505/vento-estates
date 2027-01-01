@@ -1,17 +1,19 @@
 export { type EstateAccess, listMyEstates, NoEstateAccess, withEstate } from "./access.ts";
 export { readAudit } from "./audit.ts";
 export { assertSafeRole, connect, type Database } from "./client.ts";
+export { createEstate, getEstate, renameEstate } from "./estates.ts";
+export { addHomes, archiveHome, getHome, listHomes, renameHome } from "./homes.ts";
+export { addOccupancy, cancelEnd, changeLivesHere, endOccupancy } from "./occupancies.ts";
 export {
-  addPerson,
-  createEstate,
   currentRolesOf,
   endRole,
-  findCurrentRole,
-  getEstate,
+  findPerson,
+  findRole,
   giveRole,
   listPeople,
-  renameEstate,
-} from "./estates.ts";
+  renamePerson,
+} from "./people.ts";
+export { Refused, type RefusedCode } from "./refused.ts";
 export {
   endAllSessions,
   endSession,
