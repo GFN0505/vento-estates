@@ -50,6 +50,12 @@ The migration briefly needs `estates`, `estate_roles`, `homes`, `occupancies`, `
 
 It changes only how the rules about who can see what are written, so that requests are quick. Apply it before the version that came with it, which needs it. The older version works with it too. It gives up after five seconds like `0006`. Run it again at a quieter time.
 
+## Applying migration `0008`
+
+Stop the API, migrate, then start the new version. An old version left running after the migration doesn't say who is adding people. Their homes would be listed as added by someone unknown, and the contact or a manager would have to check each one. The new version fails without the migration.
+
+The migration needs `occupancies`, `audit_log`, `estate_roles`, `company_estate_access` and `estate_people` while it fills in who added each person from the history. If the API is still running, its requests wait until it ends. On a laptop it took about 2 seconds for 27,600 links between people and homes, and 16 seconds for 120,000. It gives up after five seconds if it can't get a table, with nothing changed. Run it again when nothing else is using the database.
+
 ## If `AUTH_SECRET` leaks
 
 Replace it and restart the API. Codes already sent stop working, and people ask for a new one. Sessions don't depend on it. End them separately if they may be at risk.
