@@ -19,6 +19,7 @@ import {
   messageOf,
   Notice,
   Page,
+  problemOf,
   RadioGroup,
   StackedList,
   StackedRow,
@@ -27,8 +28,10 @@ import {
   useDialogs,
   useGone,
 } from "@vento-estates/ui-web";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { useBlocker, useLocation } from "react-router";
 import { useMe, useStaff } from "../data.ts";
+import { paths } from "../paths.ts";
 import { showMoment, staffRoleHints, staffRoleNames, staffStatusNames } from "../words.ts";
 
 type Dialog = { kind: "invite" } | { kind: "role" | "link" | "remove"; member: StaffMember };
@@ -159,13 +162,16 @@ function MemberActions({
   return (
     <>
       <Button look="quiet" onClick={() => onOpen({ kind: "link", member })}>
-        New link
+        {member.status === "active" ? "Replace passkey" : "New link"}
+        <span className="visually-hidden"> for {member.fullName}</span>
       </Button>
       <Button look="quiet" onClick={() => onOpen({ kind: "role", member })}>
         Change role
+        <span className="visually-hidden"> for {member.fullName}</span>
       </Button>
       <Button look="quiet" onClick={() => onOpen({ kind: "remove", member })}>
         Remove
+        <span className="visually-hidden"> {member.fullName}</span>
       </Button>
     </>
   );
@@ -180,6 +186,19 @@ function LinkToSend({
   onDone: () => void;
 }) {
   const [copied, setCopied] = useState<boolean>();
+  const [leaving, setLeaving] = useState(false);
+  // The Staff menu leads to this same address, so a new visit to it means they want the list.
+  const { key } = useLocation();
+  const [openedAt] = useState(key);
+  const blocker = useBlocker(
+    ({ nextLocation }) => !copied && nextLocation.pathname !== paths.signIn,
+  );
+  const isBlocked = blocker.state === "blocked";
+  const returnsToList = key !== openedAt;
+  const done = useEffectEvent(onDone);
+  useEffect(() => {
+    if (returnsToList) done();
+  }, [returnsToList]);
   return (
     <Page
       title={`Send this link to ${member.fullName}`}
@@ -196,11 +215,12 @@ function LinkToSend({
           value={link}
           onValue={() => undefined}
           onFocus={(event) => event.target.select()}
+          onCopy={() => setCopied(true)}
         />
         {copied === true && <Notice tone="good">Link copied.</Notice>}
         {copied === false && (
           <Notice tone="danger">
-            We couldn't copy it. Press and hold the link above to copy it yourself.
+            We couldn't copy it. Select the link above and copy it yourself.
           </Notice>
         )}
         <div className="actions">
@@ -217,14 +237,34 @@ function LinkToSend({
           >
             Copy link
           </Button>
-          <Button look="secondary" onClick={onDone}>
+          <Button look="secondary" onClick={() => (copied ? onDone() : setLeaving(true))}>
             Done
           </Button>
         </div>
       </div>
+      {(leaving || isBlocked) && (
+        <ConfirmDialog
+          title="Leave without copying the link?"
+          confirmLabel="Leave without copying"
+          onConfirm={() => (isBlocked ? blocker.proceed() : onDone())}
+          onClose={() => {
+            setLeaving(false);
+            if (isBlocked) blocker.reset();
+          }}
+        >
+          <p>We can't show it again. You would have to make a new one for {member.fullName}.</p>
+        </ConfirmDialog>
+      )}
     </Page>
   );
 }
+
+/** Only when it is a new choice, so it isn't shown for someone who is an admin already. */
+const AdminWarning = () => (
+  <Notice tone="warning">
+    Admins can do everything here, including adding and removing staff.
+  </Notice>
+);
 
 const roleOptions = staffRoles.map((value) => ({
   value,
@@ -281,6 +321,7 @@ function InviteDialog({
         onValue={setRole}
         error={checked && !role ? "Choose a role." : undefined}
       />
+      {role === "admin" && <AdminWarning />}
     </ConfirmDialog>
   );
 }
@@ -318,6 +359,11 @@ function RoleDialog({ member, onClose, onGone }: MemberDialogProps) {
       onClose={() => onClose()}
     >
       <p>It changes what they can do straight away.</p>
+      {problemOf(error)?.code === "changed" && (
+        <p>
+          <strong>Their role now: {staffRoleNames[member.role]}</strong>
+        </p>
+      )}
       <RadioGroup
         legend="Role"
         options={roleOptions}
@@ -325,6 +371,7 @@ function RoleDialog({ member, onClose, onGone }: MemberDialogProps) {
         onValue={setRole}
         error={same && role === member.role ? "That's their role now. Choose another." : undefined}
       />
+      {role === "admin" && member.role !== "admin" && <AdminWarning />}
     </ConfirmDialog>
   );
 }
@@ -342,9 +389,13 @@ function NewLinkDialog({
   const hasPasskey = member.status === "active";
   return (
     <ConfirmDialog
-      title={`Make a new link for ${member.fullName}?`}
+      title={
+        hasPasskey
+          ? `Replace the passkey for ${member.fullName}?`
+          : `Make a new link for ${member.fullName}?`
+      }
       look={hasPasskey ? "danger" : "primary"}
-      confirmLabel={hasPasskey ? "End passkey and make link" : "Make new link"}
+      confirmLabel={hasPasskey ? "Replace passkey" : "Make new link"}
       busy={busy}
       error={messageOf(error)}
       onConfirm={() => send({ version: member.version }, onLink)}
@@ -379,6 +430,12 @@ function RemoveDialog({ member, onClose, onGone }: MemberDialogProps) {
         They're signed out straight away and can't sign in again. What they did stays in Activity.
         You can't undo this, but you can invite them again.
       </p>
+      {member.role === "admin" && (
+        <p>
+          Any unused links they made stop working. Check Activity for anyone they invited who has
+          already joined.
+        </p>
+      )}
     </ConfirmDialog>
   );
 }

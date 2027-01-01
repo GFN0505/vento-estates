@@ -36,6 +36,7 @@ test("from the first admin to an estate with its own manager", async ({
   await expect(admin.getByText("We only show this link once")).toBeVisible();
   const operationsLink = await admin.getByLabel("Set-up link").inputValue();
   await admin.getByRole("button", { name: "Done" }).click();
+  await admin.getByRole("button", { name: "Leave without copying" }).click();
   await expect(admin.getByRole("listitem").filter({ hasText: "Olu Operations" })).toContainText(
     "Invited",
   );

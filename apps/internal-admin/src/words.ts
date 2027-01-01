@@ -34,6 +34,11 @@ export const managementNames: Record<ManagementType, string> = {
   manager: "A manager",
 };
 
+export const managementHints: Record<ManagementType, string> = {
+  association: "The residents' association runs it",
+  manager: "A hired manager or the developer runs it",
+};
+
 export const blockReasonNames: Record<BlockReason, string> = {
   lost_phone: "The phone was lost or stolen",
   number_changed_hands: "Someone else has the number now",
@@ -71,6 +76,8 @@ export function describeActivity({ action, estate, member, details }: ActivityEn
       return `Turned the electricity switch ${onOrOff} for ${where}`;
     case "person.renamed":
       return `Corrected the contact's name at ${where}`;
+    case "person.rename_refused":
+      return `Gave a wrong name for the contact at ${where}. Nothing was changed.`;
     case "staff.invited":
       return `Invited ${person}. Role: ${role}`;
     case "staff.invited_by_command":

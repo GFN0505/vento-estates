@@ -1,3 +1,4 @@
+import type { Page, Route } from "@playwright/test";
 import { lagosDate } from "@vento-estates/domain";
 import {
   codeFor,
@@ -16,6 +17,13 @@ import {
   signInWithPasskey,
 } from "../staff-helpers.ts";
 
+/** The server does the work, but its answer never arrives. */
+const loseAnswer = async (route: Route) => {
+  await route.fetch();
+  await route.abort();
+};
+const showLocal = (phone: string) => phone.replace(/^\+234(\d{3})(\d{3})(\d{4})$/, "0$1 $2 $3");
+
 const daysAhead = (days: number) => lagosDate(new Date(Date.now() + days * 86_400_000));
 
 test("a trial change and a corrected name show in the estate as Platform staff", async ({
@@ -24,7 +32,7 @@ test("a trial change and a corrected name show in the estate as Platform staff",
   platform,
   estate,
 }) => {
-  await signInAsStaff(page, platform, "operations", "Hidden Helper");
+  await signInAsStaff(page, platform, "admin", "Hidden Helper");
   await page.goto(`/estates/${estate.id}`);
 
   await page.getByRole("button", { name: "Change trial end" }).click();
@@ -37,6 +45,9 @@ test("a trial change and a corrected name show in the estate as Platform staff",
 
   await page.getByRole("button", { name: "Correct contact's name" }).click();
   await page.getByLabel("Name as the estate sees it now").fill("Chidi Wrong");
+  await page.getByLabel("Correct full name").fill("Chidi  Wrong ");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("alert")).toContainText("the same as the name now");
   await page.getByLabel("Correct full name").fill("Chidi Okoro");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByRole("alert")).toContainText("Nothing was changed");
@@ -58,6 +69,12 @@ test("a trial change and a corrected name show in the estate as Platform staff",
     "Platform staff",
   );
   await expect(contact.getByText("Hidden Helper")).toHaveCount(0);
+  await expect(contact.getByText(/wrong name/)).toHaveCount(0);
+
+  // Only our own record has the wrong guess.
+  await page.getByRole("link", { name: "Activity" }).click();
+  const guess = page.getByRole("listitem").filter({ hasText: "Gave a wrong name for the contact" });
+  await expect(guess.filter({ hasText: "Hidden Helper" })).toHaveCount(1);
   await contact.close();
 });
 
@@ -67,11 +84,14 @@ test("electricity is on only when both switches are", async ({ page, platform, e
   await page.goto(`/estates/${estate.id}`);
   await expect(electricity).toHaveText(/Off$/);
   await page.getByRole("button", { name: "Turn on for this estate" }).click();
-  await expect(page.getByText("the master switch in Settings is off")).toBeVisible();
+  await expect(page.getByText("Electricity stays off until an admin turns on")).toBeVisible();
   await expect(electricity).toHaveText(/Off$/);
 
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Turn on master switch" }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("every estate whose own switch is on");
+  await ask.getByRole("button", { name: "Turn on master switch" }).click();
   await expect(page.getByText("The electricity master switch is on.")).toBeVisible();
   await page.goto(`/estates/${estate.id}`);
   await expect(electricity).toHaveText(/On$/);
@@ -114,7 +134,12 @@ test("blocking a number signs it out and unblocking needs a new sign-in", async 
   await page.getByLabel("Phone number to block").fill(phone);
   await page.getByLabel("The phone was lost or stolen").check();
   await page.getByRole("button", { name: "Block number", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Block number" }).click();
+  const ask = page.getByRole("dialog");
+  await page.route("**/api/phones/block", loseAnswer);
+  await ask.getByRole("button", { name: "Block number" }).click();
+  await expect(ask.getByRole("alert")).toContainText("Block it again. Doing it twice is safe.");
+  await page.unroute("**/api/phones/block");
+  await ask.getByRole("button", { name: "Block number" }).click();
   await expect(page.getByText(/ is blocked\.$/)).toBeVisible();
 
   await manager.getByRole("link", { name: "Homes", exact: true }).click();
@@ -126,7 +151,8 @@ test("blocking a number signs it out and unblocking needs a new sign-in", async 
 
   await page.getByLabel("Phone number to unblock").fill(phone);
   await page.getByRole("button", { name: "Unblock number" }).click();
-  await expect(page.getByText(/ is not blocked\.$/)).toBeVisible();
+  await expect(page.getByText(/ is not blocked\.$/)).toBeInViewport();
+  await expect(page.getByText(/ is blocked\.$/)).toHaveCount(0);
   await manager.goto("/estates");
   await expect(manager.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await signIn(manager, phone);
@@ -152,7 +178,8 @@ test("support can look but not change, on the site and on the server", async ({
   }
   for (const path of ["/estates/add", "/blocked-numbers", "/staff", "/activity"]) {
     await page.goto(path);
-    await expect(page.getByText("You can't open this")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("You can't open this");
+    await expect(page.getByRole("link", { name: "Go to estates" })).toBeVisible();
   }
   const refused = await page.evaluate(async (phone) => {
     const answer = await fetch("/api/phones/block", {
@@ -178,13 +205,19 @@ test("an admin changes a role, then removes the person", async ({ page, browser,
 
   const row = people.filter({ hasText: name });
   await row.getByRole("button", { name: "Change role" }).click();
-  await page.getByRole("radio", { name: /^Operations/ }).check();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: /^Support/ })).toBeFocused();
+  const warning = dialog.getByText("Admins can do everything here, including adding");
+  await expect(warning).toHaveCount(0);
+  await dialog.getByRole("radio", { name: /^Admin/ }).check();
+  await expect(warning).toBeVisible();
+  await dialog.getByRole("radio", { name: /^Operations/ }).check();
   await page.getByRole("button", { name: "Save role" }).click();
   await expect(page.getByText(`${name} now has the role: operations.`)).toBeVisible();
   await member.reload();
   await expect(member.getByRole("link", { name: "Set up estate" })).toBeVisible();
 
-  await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByRole("button", { name: `Remove ${name}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText(`${name} was removed.`)).toBeVisible();
   await member.getByRole("link", { name: "Settings" }).click();
@@ -203,10 +236,7 @@ test("a lost answer at the end of passkey set-up still lets them sign in", async
   await addPasskeyDevice(page);
   await page.goto(link);
   await expect(page.getByText("This link is for Lara Lost")).toBeVisible();
-  await page.route("**/api/auth/setup/finish", async (route) => {
-    await route.fetch();
-    await route.abort();
-  });
+  await page.route("**/api/auth/setup/finish", loseAnswer);
   await page.getByRole("button", { name: "Set up passkey" }).click();
   await expect(page.getByRole("alert")).toContainText("we can't tell if your passkey was saved");
   await page.getByRole("button", { name: "Set up passkey" }).click();
@@ -214,6 +244,27 @@ test("a lost answer at the end of passkey set-up still lets them sign in", async
   await page.getByRole("link", { name: "Go to sign in" }).click();
   await signInWithPasskey(page);
 });
+
+/** Fills the form in and opens the review. */
+async function reviewEstate(page: Page, name: string, phone: string) {
+  await page.getByRole("link", { name: "Set up estate" }).click();
+  await page.getByLabel("Estate name").fill(name);
+  await page.getByLabel("State", { exact: true }).selectOption("Oyo");
+  await page.getByLabel("A manager").check();
+  await page.getByLabel("contact's full name").fill("Ngozi Contact");
+  await page.getByLabel("contact's phone number").fill(phone);
+  await page.getByRole("button", { name: "Check the details" }).click();
+  await expect(page.getByText(showLocal(phone))).toBeVisible();
+}
+
+async function loseSetUpAnswer(page: Page) {
+  await page.route("**/api/estates", (route) =>
+    route.request().method() === "POST" ? loseAnswer(route) : route.fallback(),
+  );
+  await page.getByRole("button", { name: "Set up estate" }).click();
+  await expect(page.getByRole("alert")).toContainText("You won't get two estates.");
+  await page.unroute("**/api/estates");
+}
 
 test("setting up an estate survives no internet and a lost answer", async ({
   page,
@@ -225,13 +276,7 @@ test("setting up an estate survives no internet and a lost answer", async ({
   page.on("request", (request) => {
     if (request.method() !== "GET") sent++;
   });
-  await page.getByRole("link", { name: "Set up estate" }).click();
-  await page.getByLabel("Estate name").fill("Lantana Close");
-  await page.getByLabel("State", { exact: true }).selectOption("Oyo");
-  await page.getByLabel("A manager").check();
-  await page.getByLabel("contact's full name").fill("Ngozi Contact");
-  await page.getByLabel("contact's phone number").fill(testPhone());
-  await page.getByRole("button", { name: "Check the details" }).click();
+  await reviewEstate(page, "Lantana Close", testPhone());
   const save = page.getByRole("button", { name: "Set up estate" });
 
   await context.setOffline(true);
@@ -243,30 +288,109 @@ test("setting up an estate survives no internet and a lost answer", async ({
   await reloaded;
   expect(sent).toBe(0);
 
-  await page.route("**/api/estates", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    await route.fetch();
-    await route.abort();
-  });
-  await save.click();
-  await expect(page.getByRole("alert")).toContainText("You won't get two estates.");
-  await page.unroute("**/api/estates");
-
-  // Changing a detail now would hide which one was saved, so the server refuses it.
+  // Nothing was sent, so the details can still change.
   await page.getByRole("button", { name: "Change the details" }).click();
   await expect(page.getByLabel("Estate name")).toHaveValue("Lantana Close");
-  await page.getByLabel("Estate name").fill("Lantana Road");
   await page.getByRole("button", { name: "Check the details" }).click();
-  await save.click();
-  await expect(page.getByText("This estate was saved the first time")).toBeVisible();
 
-  await page.goBack();
-  await page.getByLabel("Estate name").fill("Lantana Close");
-  await page.getByRole("button", { name: "Check the details" }).click();
+  await loseSetUpAnswer(page);
+  await expect(page.getByRole("button", { name: "Change the details" })).toHaveCount(0);
   await save.click();
   await expect(page.getByText("Lantana Close is set up.")).toBeVisible();
   await page.goto("/estates");
-  await expect(page.getByRole("link", { name: /Lantana/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Lantana Close/ })).toHaveCount(1);
+});
+
+test("a number changed after a lost answer is never shown as the saved one", async ({
+  page,
+  platform,
+}) => {
+  const saved = testPhone();
+  const later = testPhone();
+  await signInAsStaff(page, platform, "operations");
+  await reviewEstate(page, "Hibiscus Road", saved);
+  await loseSetUpAnswer(page);
+
+  await page.goBack();
+  await page.getByLabel("contact's phone number").fill(later);
+  await page.getByRole("button", { name: "Check the details" }).click();
+  await page.getByRole("button", { name: "Set up estate" }).click();
+  await expect(page.getByRole("heading", { name: "This estate is already saved" })).toBeFocused();
+  await expect(page.getByText(showLocal(saved))).toBeVisible();
+  await expect(page.getByText(showLocal(later))).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Set up estate" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Go to Blocked numbers" })).toBeVisible();
+  await page.getByRole("link", { name: "Open the estate" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Hibiscus Road" })).toBeVisible();
+});
+
+test("a lost answer to a corrected name is never called unchanged", async ({
+  page,
+  platform,
+  estate,
+}) => {
+  await signInAsStaff(page, platform, "operations");
+  await page.goto(`/estates/${estate.id}`);
+  await page.getByRole("button", { name: "Correct contact's name" }).click();
+  await page.getByLabel("Name as the estate sees it now").fill("Chidi Contact");
+  await page.getByLabel("Correct full name").fill("Chidi Okoro");
+  await page.route("**/contact-name", loseAnswer);
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("alert")).toContainText("we can't tell if this was saved");
+  await page.unroute("**/contact-name");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your first try may have worked");
+  await expect(page.getByRole("alert")).not.toContainText("Nothing was changed");
+});
+
+test("a new link replaces a passkey, and isn't lost by accident", async ({
+  page,
+  context,
+  browser,
+  platform,
+}) => {
+  const name = "Pat Passkey";
+  const member = await browser.newPage();
+  await signInAsStaff(member, platform, "support", name);
+  await signInAsStaff(page, platform, "admin");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const staff = page.getByRole("link", { name: "Staff", exact: true });
+  await staff.click();
+  const ask = page.getByRole("dialog");
+  await page.getByRole("button", { name: `Replace passkey for ${name}` }).click();
+  await ask.getByRole("button", { name: "Replace passkey" }).click();
+  const link = page.getByLabel("Set-up link");
+  const first = await link.inputValue();
+
+  // The passkey stopped at once.
+  await member.getByRole("link", { name: "Settings" }).click();
+  await expect(member.getByText("You've been signed out.")).toBeVisible();
+
+  // Both ways out ask first, until the link is copied.
+  await staff.click();
+  await expect(ask).toContainText("We can't show it again.");
+  await ask.getByRole("button", { name: "Go back" }).click();
+  await expect(link).toHaveValue(first);
+  await page.getByRole("button", { name: "Done" }).click();
+  await ask.getByRole("button", { name: "Leave without copying" }).click();
+
+  await page.getByRole("button", { name: `New link for ${name}` }).click();
+  await ask.getByRole("button", { name: "Make new link" }).click();
+  await expect(link).not.toHaveValue(first);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied.")).toBeVisible();
+  const second = await page.evaluate(() => navigator.clipboard.readText());
+  await staff.click();
+  await expect(page.getByRole("button", { name: `New link for ${name}` })).toBeVisible();
+  await expect(link).toHaveCount(0);
+
+  await member.goto(first);
+  await expect(member.getByText("This link doesn't work any more")).toBeVisible();
+  await member.goto(second);
+  await member.getByRole("button", { name: "Set up passkey" }).click();
+  await expect(member.getByText("Your passkey is saved.")).toBeVisible();
+  await signInWithPasskey(member);
+  await member.close();
 });
 
 test("shows loading, an error with Try again, and the empty state", async ({ page, platform }) => {

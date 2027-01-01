@@ -1,5 +1,5 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ApiFailure } from "./api.ts";
 
 /**
@@ -13,13 +13,16 @@ export function useChange<Input, Answer>(
 ) {
   const client = useQueryClient();
   const sending = useRef(false);
+  const [maybeSaved, setMaybeSaved] = useState(false);
   const mutation = useMutation({
     mutationFn: change,
     onSuccess: () => {
+      setMaybeSaved(false);
       void client.invalidateQueries({ queryKey: affects });
     },
     onError: async (error) => {
       const code = error instanceof ApiFailure ? error.problem.code : undefined;
+      if (code === "unreachable") setMaybeSaved(true);
       if (code === "offline" || code === "signed_out" || code === "no_estate_access") return;
       const latest = client.invalidateQueries({ queryKey: affects });
       // Stay busy until the new version is here, or the next try would fail as well.
@@ -33,6 +36,8 @@ export function useChange<Input, Answer>(
     busy: mutation.isPending,
     error: mutation.error,
     reset: mutation.reset,
+    /** An earlier try got no answer, and none has worked since. It may have been saved. */
+    maybeSaved,
     send(input: Input, done?: (answer: Answer) => unknown) {
       if (sending.current) return;
       sending.current = true;

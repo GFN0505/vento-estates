@@ -1,3 +1,4 @@
+import type { EstateAccount } from "@vento-estates/contracts";
 import {
   ButtonLink,
   count,
@@ -13,6 +14,10 @@ import {
 import { useState } from "react";
 import { useEstates, useMay } from "../data.ts";
 import { paths } from "../paths.ts";
+
+/** "Phase 2" comes before "Phase 10". */
+const inOrder = (estates: EstateAccount[]) =>
+  estates.toSorted((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
 export function Estates() {
   const canEdit = useMay("accounts.edit");
@@ -32,7 +37,7 @@ export function Estates() {
               </EmptyState>
             );
           }
-          const shown = estates.filter(({ name, state }) =>
+          const shown = inOrder(estates).filter(({ name, state }) =>
             matchesSearch(`${name} ${state}`, search),
           );
           const all = count(estates.length, "estate", "estates");

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Link } from "react-router";
 
 export function StackedList({ label, children }: { label: string; children: ReactNode }) {
@@ -16,12 +16,15 @@ export function StackedRow({
   children,
   to,
   actions,
+  ref,
 }: {
   title: ReactNode;
   badges?: ReactNode;
   children?: ReactNode;
   to?: string;
   actions?: ReactNode;
+  /** For moving focus to this row. */
+  ref?: Ref<HTMLLIElement> | undefined;
 }) {
   const text = (
     <span className="row-text">
@@ -33,7 +36,7 @@ export function StackedRow({
   );
   if (to) {
     return (
-      <li>
+      <li ref={ref} tabIndex={ref ? -1 : undefined}>
         <Link className="row" to={to}>
           {text}
           <span className="row-arrow" aria-hidden="true">
@@ -44,7 +47,7 @@ export function StackedRow({
     );
   }
   return (
-    <li className="row">
+    <li className="row" ref={ref} tabIndex={ref ? -1 : undefined}>
       {text}
       {actions && <span className="row-actions">{actions}</span>}
     </li>

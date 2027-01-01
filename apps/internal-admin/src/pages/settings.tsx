@@ -12,7 +12,6 @@ import {
   ConfirmDialog,
   DateField,
   Field,
-  FormProblem,
   Loaded,
   messageOf,
   Page,
@@ -45,7 +44,7 @@ export function Settings() {
 
 function SettingsDetails({ settings, canEdit }: { settings: AllSettings; canEdit: boolean }) {
   const client = useQueryClient();
-  const { dialog, banner, open, close, clear, say } = useDialogs<"trial" | "electricityOff">();
+  const { dialog, banner, open, close } = useDialogs<"trial" | "turnOn" | "turnOff">();
   const show = (latest: AllSettings) => client.setQueryData(keys.settings, latest);
   const electricity = useChange((on: boolean) =>
     api.post<SettingsAnswer>("/settings/electricity", { on } satisfies SwitchElectricityBody),
@@ -53,11 +52,9 @@ function SettingsDetails({ settings, canEdit }: { settings: AllSettings; canEdit
   const { trial } = settings;
   const isOn = settings.electricity.on;
   const switchTo = (on: boolean) => {
-    clear();
     electricity.send(on, ({ settings: latest }) => {
       show(latest);
-      close();
-      say(`The electricity master switch is ${latest.electricity.on ? "on" : "off"}.`);
+      close(`The electricity master switch is ${latest.electricity.on ? "on" : "off"}.`);
     });
   };
   return (
@@ -95,18 +92,9 @@ function SettingsDetails({ settings, canEdit }: { settings: AllSettings; canEdit
         </h2>
         <p>Electricity counts as on for an estate only when this and its own switch are both on.</p>
         <p className="quiet-text">Residents see no change from this switch yet.</p>
-        {dialog !== "electricityOff" && <FormProblem error={electricity.error} />}
         {canEdit && (
           <div className="actions">
-            <Button
-              look="secondary"
-              busy={electricity.busy}
-              onClick={() => {
-                if (!isOn) return switchTo(true);
-                electricity.reset();
-                open("electricityOff");
-              }}
-            >
+            <Button look="secondary" onClick={() => open(isOn ? "turnOff" : "turnOn")}>
               {isOn ? "Turn off for every estate" : "Turn on master switch"}
             </Button>
           </div>
@@ -116,21 +104,29 @@ function SettingsDetails({ settings, canEdit }: { settings: AllSettings; canEdit
       {dialog === "trial" && (
         <TrialLengthDialog latestId={trial.latestId} onSaved={show} onClose={close} />
       )}
-      {dialog === "electricityOff" && (
+      {(dialog === "turnOn" || dialog === "turnOff") && (
         <ConfirmDialog
-          title="Turn electricity off for every estate?"
-          confirmLabel="Turn off for every estate"
+          title={
+            dialog === "turnOff"
+              ? "Turn electricity off for every estate?"
+              : "Turn on the electricity master switch?"
+          }
+          look={dialog === "turnOff" ? "danger" : "primary"}
+          confirmLabel={
+            dialog === "turnOff" ? "Turn off for every estate" : "Turn on master switch"
+          }
           busy={electricity.busy}
           error={messageOf(electricity.error)}
-          onConfirm={() => switchTo(false)}
+          onConfirm={() => switchTo(dialog === "turnOn")}
           onClose={() => {
             electricity.reset();
             close();
           }}
         >
           <p>
-            It counts as off everywhere straight away. Each estate's own switch stays as it is, for
-            when you turn this on again.
+            {dialog === "turnOff"
+              ? "It counts as off everywhere straight away. Each estate's own switch stays as it is, for when you turn this on again."
+              : "It will count as on for every estate whose own switch is on."}
           </p>
         </ConfirmDialog>
       )}

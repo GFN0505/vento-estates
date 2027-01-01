@@ -28,7 +28,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { keys } from "../data.ts";
 import { paths } from "../paths.ts";
-import { managementNames } from "../words.ts";
+import { managementHints, managementNames } from "../words.ts";
 
 type Typed = {
   name: string;
@@ -69,23 +69,37 @@ export function SetUpEstate() {
   const { state } = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const setUp = useChange((body: SetUpEstateBody) =>
-    api.post<EstateAccountAnswer>("/estates", body),
-  );
+  // The contact's number in each try that got no answer. One of those tries may have been saved.
+  const [triedPhones, setTriedPhones] = useState<string[]>([]);
+  const setUp = useChange(async (body: SetUpEstateBody) => {
+    try {
+      return await api.post<EstateAccountAnswer>("/estates", body);
+    } catch (error) {
+      if (problemOf(error)?.code === "unreachable") {
+        setTriedPhones((before) => [...new Set([...before, body.contact.phone])]);
+      }
+      throw error;
+    }
+  });
   const body = toBody(id, typed);
+  if (problemOf(setUp.error)?.code === "already_set_up") {
+    const [phone, ...others] = triedPhones;
+    return <AlreadySaved id={id} phone={others.length === 0 ? phone : undefined} />;
+  }
   if (body && state?.reviewing === id) {
     return (
       <Review
         body={body}
         busy={setUp.busy}
         error={setUp.error}
+        maybeSaved={setUp.maybeSaved}
         onSave={() =>
           setUp.send(body, ({ estate }) => {
             client.setQueryData(keys.estate(estate.id), estate);
             navigate(paths.estate(estate.id), {
               replace: true,
               state: {
-                notice: `${estate.name} is set up. We don't text the contact, so tell ${body.contact.fullName} they can sign in to the estate site with their phone number.`,
+                notice: `${estate.name} is set up. We don't text the contact, so tell ${body.contact.fullName} they can sign in to the estate site with their phone number. Their first step is to add a manager.`,
               },
             });
           })
@@ -145,7 +159,11 @@ function Details({
         />
         <RadioGroup
           legend="Who manages the estate?"
-          options={managementTypes.map((value) => ({ value, label: managementNames[value] }))}
+          options={managementTypes.map((value) => ({
+            value,
+            label: managementNames[value],
+            hint: managementHints[value],
+          }))}
           value={typed.managementType}
           onValue={(managementType) => onType({ managementType })}
           error={missing(!typed.managementType, "Choose who manages the estate.")}
@@ -178,20 +196,53 @@ function Details({
   );
 }
 
+/**
+ * The estate was saved by an earlier try, or by someone else. What is typed here now isn't what was
+ * saved, so it isn't shown. `phone` is the saved number, only when it came from a try made here.
+ */
+function AlreadySaved({ id, phone }: { id: string; phone: string | undefined }) {
+  return (
+    <Page title="This estate is already saved">
+      {phone ? (
+        <p>
+          It was saved with the contact's number <strong>{showPhone(phone)}</strong>. Your later
+          changes were not saved. If that number is wrong, block it under Blocked numbers, then set
+          up the estate again.
+        </p>
+      ) : (
+        <p>
+          It was saved with different details, and what you typed here was not saved. If the
+          contact's number was wrong when it was saved, block that number under Blocked numbers,
+          then set up the estate again.
+        </p>
+      )}
+      <div className="actions">
+        <ButtonLink to={paths.estate(id)}>Open the estate</ButtonLink>
+        <ButtonLink look="secondary" to={paths.blockedNumbers}>
+          Go to Blocked numbers
+        </ButtonLink>
+      </div>
+    </Page>
+  );
+}
+
 function Review({
   body,
   busy,
   error,
+  maybeSaved,
   onSave,
 }: {
   body: SetUpEstateBody;
   busy: boolean;
   error: unknown;
+  maybeSaved: boolean;
   onSave: () => void;
 }) {
   const navigate = useNavigate();
   const code = problemOf(error)?.code;
-  const maybeSaved = code === "unreachable" || code === "already_set_up";
+  /** Until a try gets a clear answer, changing anything could hide what was saved. */
+  const isUnclear = maybeSaved && (!code || code === "unreachable" || code === "offline");
   return (
     <Page
       title="Check the details"
@@ -202,8 +253,8 @@ function Review({
           <h2 id="contact-number">{body.contact.fullName}'s phone number</h2>
           <p className="big-number">{showPhone(body.contact.phone)}</p>
           <Notice tone="warning">
-            Read this number back to {body.contact.fullName}. Whoever has it can open the estate,
-            and it can't be changed yet.
+            Ask {body.contact.fullName} to confirm this number. Whoever has it can open the estate,
+            and we can't change it after you save.
           </Notice>
         </section>
         <dl className="facts">
@@ -224,18 +275,10 @@ function Review({
             <dd>{managementNames[body.managementType]}</dd>
           </div>
         </dl>
-        {code === "unreachable" ? (
+        {isUnclear && code ? (
           <Notice tone="danger">
             We lost the connection, so we can't tell if this was saved. Check your internet, then
             set it up again with the same details. You won't get two estates.
-          </Notice>
-        ) : code === "already_set_up" ? (
-          <Notice tone="danger" title="This estate was saved the first time">
-            It has the details you sent then, and nothing you changed since. If that phone number
-            was wrong, block it under Blocked numbers, then start again from Estates.{" "}
-            <ButtonLink look="quiet" to={paths.estate(body.id)}>
-              Open the estate
-            </ButtonLink>
           </Notice>
         ) : (
           <FormProblem error={error} />
@@ -244,9 +287,11 @@ function Review({
           <Button type="submit" busy={busy}>
             Set up estate
           </Button>
-          <Button look="secondary" disabled={busy} onClick={() => navigate(-1)}>
-            Change the details
-          </Button>
+          {!isUnclear && (
+            <Button look="secondary" disabled={busy} onClick={() => navigate(-1)}>
+              Change the details
+            </Button>
+          )}
         </div>
       </Form>
     </Page>

@@ -22,25 +22,39 @@ export function Page({
 /** Loading, failed, or the data. If only a refresh failed, what we had stays with a warning. */
 export function Loaded<T>({
   query,
+  asPage = false,
   children,
 }: {
   query: { data: T | undefined; error: unknown; refetch: () => unknown };
+  /** When there is no page heading yet, so a failure brings its own. */
+  asPage?: boolean;
   children: (data: T) => ReactNode;
 }) {
   const problem = problemOf(query.error);
   const final = problem?.code === "not_found" || problem?.code === "not_allowed";
   if (problem && (final || query.data === undefined)) {
+    const title =
+      problem.code === "not_found"
+        ? "We couldn't find this"
+        : problem.code === "not_allowed"
+          ? "You can't open this"
+          : "We couldn't load this";
+    const message =
+      problem.code === "not_found"
+        ? "It may have moved, or the link may be wrong."
+        : problem.message;
+    const onRetry = final ? undefined : () => query.refetch();
+    if (!asPage) return <ErrorState title={title} message={message} onRetry={onRetry} />;
     return (
-      <ErrorState
-        {...(problem.code === "not_found" ? { title: "We couldn't find this" } : {})}
-        {...(problem.code === "not_allowed" ? { title: "You can't open this" } : {})}
-        message={
-          problem.code === "not_found"
-            ? "It may have moved, or the link may be wrong."
-            : problem.message
-        }
-        onRetry={final ? undefined : () => query.refetch()}
-      />
+      <Page title={title} intro={message}>
+        {onRetry && (
+          <div className="actions">
+            <Button look="secondary" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        )}
+      </Page>
     );
   }
   if (query.data === undefined) return <Loading />;

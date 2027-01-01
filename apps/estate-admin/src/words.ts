@@ -75,7 +75,7 @@ export function describeEntry({ action, personName, homeLabel, details }: Histor
         details.to ? ` to ${showDay(details.to)}` : ""
       }${details.reason ? `. Reason: ${lower(trialReasonNames[details.reason])}` : ""}`;
     case "electricity.changed":
-      return `Turned the electricity feature ${details.on ? "on" : "off"}`;
+      return `Turned ${details.on ? "on" : "off"} this estate's electricity switch`;
     default:
       return "Made a change";
   }

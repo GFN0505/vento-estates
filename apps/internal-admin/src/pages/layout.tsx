@@ -1,6 +1,6 @@
 import { brand } from "@vento-estates/config/brand";
 import { type StaffPermission, staffCan } from "@vento-estates/domain";
-import { AppShell, ErrorState, Loaded, type NavItem, SignOut } from "@vento-estates/ui-web";
+import { AppShell, ButtonLink, Loaded, type NavItem, Page, SignOut } from "@vento-estates/ui-web";
 import { Outlet } from "react-router";
 import { useMay, useMe, useMeQuery } from "../data.ts";
 import { paths } from "../paths.ts";
@@ -22,9 +22,21 @@ export function StaffLayout() {
       brand={brand.displayName}
       context="Internal admin"
       nav={me ? sections.filter(({ needs }) => staffCan(me.role, needs)) : []}
-      account={<SignOut />}
+      account={
+        <>
+          {me && (
+            <span className="shell-person">
+              <span title={me.fullName}>{me.fullName}</span>
+              <span>{staffRoleNames[me.role]}</span>
+            </span>
+          )}
+          <SignOut />
+        </>
+      }
     >
-      <Loaded query={query}>{(person) => <Outlet context={person} />}</Loaded>
+      <Loaded query={query} asPage>
+        {(person) => <Outlet context={person} />}
+      </Loaded>
     </AppShell>
   );
 }
@@ -34,9 +46,15 @@ export function Needs({ permission }: { permission: StaffPermission }) {
   const me = useMe();
   if (useMay(permission)) return <Outlet context={me} />;
   return (
-    <ErrorState
+    <Page
       title="You can't open this"
-      message={`Your role, ${staffRoleNames[me.role]}, doesn't include this page. Ask an admin if you need it.`}
-    />
+      intro={`Your role, ${staffRoleNames[me.role]}, doesn't include this page. Ask an admin if you need it.`}
+    >
+      <div className="actions">
+        <ButtonLink look="secondary" to={paths.estates}>
+          Go to estates
+        </ButtonLink>
+      </div>
+    </Page>
   );
 }

@@ -1,18 +1,18 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { problemOf } from "./api.ts";
 import { usePassedNotice } from "./page.tsx";
-import { Notice } from "./states.tsx";
+import { Banner, type Message } from "./states.tsx";
 
 /** One open dialog and the message about the last change. A new change clears the old message. */
 export function useDialogs<Dialog>() {
   const passed = usePassedNotice();
-  const [notice, setNotice] = useState<{ tone: "good" | "warning"; text: string } | undefined>(
+  const [notice, setNotice] = useState<Message | undefined>(
     passed ? { tone: "good", text: passed } : undefined,
   );
   const [dialog, setDialog] = useState<Dialog>();
   return {
     dialog,
-    banner: notice && <Notice tone={notice.tone}>{notice.text}</Notice>,
+    banner: notice && <Banner message={notice} />,
     clear: () => setNotice(undefined),
     say: (text: string) => setNotice({ tone: "good", text }),
     open(next: Dialog) {

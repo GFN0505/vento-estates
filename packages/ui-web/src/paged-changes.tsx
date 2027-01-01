@@ -1,4 +1,5 @@
 import { type QueryKey, useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api.ts";
 import { Button } from "./button.tsx";
 import { StackedList, StackedRow } from "./list.tsx";
@@ -31,6 +32,16 @@ export function PagedChanges<Entry extends { id: string; createdAt: string }>({
     getNextPageParam: (page) => page.next,
   });
   const { isFetchNextPageError, isFetchingNextPage, hasNextPage } = query;
+  // The button goes once the last page is here, so focus moves to the first row it brought.
+  const [firstNew, setFirstNew] = useState<number>();
+  const newRow = useRef<HTMLLIElement>(null);
+  const waiting = useRef(false);
+  const total = query.data?.pages.reduce((sum, { entries }) => sum + entries.length, 0) ?? 0;
+  useEffect(() => {
+    if (!waiting.current || hasNextPage || firstNew === undefined || total <= firstNew) return;
+    waiting.current = false;
+    newRow.current?.focus();
+  }, [total, hasNextPage, firstNew]);
   return (
     <Loaded query={{ ...query, error: isFetchNextPageError ? null : query.error }}>
       {({ pages }) => {
@@ -41,8 +52,12 @@ export function PagedChanges<Entry extends { id: string; createdAt: string }>({
         return (
           <>
             <StackedList label="Changes, newest first">
-              {entries.map((entry) => (
-                <StackedRow key={entry.id} title={describe(entry)}>
+              {entries.map((entry, index) => (
+                <StackedRow
+                  key={entry.id}
+                  title={describe(entry)}
+                  ref={index === firstNew ? newRow : undefined}
+                >
                   <span>
                     {who(entry)}, {showDate(entry.createdAt)} at {showTime(entry.createdAt)}
                   </span>
@@ -56,7 +71,11 @@ export function PagedChanges<Entry extends { id: string; createdAt: string }>({
                   look="secondary"
                   busy={isFetchingNextPage}
                   busyLabel="Loading…"
-                  onClick={() => query.fetchNextPage()}
+                  onClick={() => {
+                    waiting.current = true;
+                    setFirstNew(entries.length);
+                    query.fetchNextPage();
+                  }}
                 >
                   Show older changes
                 </Button>
