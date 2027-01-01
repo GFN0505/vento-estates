@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, inject, test } from "vitest";
 import { scopeSettings } from "../src/access.ts";
 import {
   addHomes,
   addHouseholdMember,
   addOccupancy,
+  changeGateAnswers,
   changeLivesHere,
   checkHomes,
   connect,
@@ -130,6 +131,47 @@ async function direct(estateId: string, personId: string | null, query: ReturnTy
 const typed = (by: Resident, personId: string, name: string | null = "Typed Name") => sql`
   insert into occupancies (estate_id, home_id, person_id, kind, lives_here, under_id, typed_name)
   values (${by.estateId}, ${by.homeId}, ${personId}, 'household', true, ${by.linkId}, ${name})`;
+
+describe("households from before residents could add anyone", () => {
+  const { before, after } = inject("householdsBeforeResidents");
+
+  test("keep everything they had, and nobody answers gate requests yet", () => {
+    expect(before.map(({ checked_by }) => checked_by !== null)).toEqual([true, true, false, false]);
+    expect(before[0]).not.toHaveProperty("typed_name");
+    expect(after).toEqual(
+      before.map((link) => ({ ...link, typed_name: null, answers_gate: false })),
+    );
+  });
+
+  test("can be changed by the tenant, and whoever checked the tenant stands behind a new member", async () => {
+    for (const [main, member] of [after.slice(0, 2), after.slice(2)]) {
+      const { rows } = await past.query("select user_id from estate_people where id = $1", [
+        main?.person_id,
+      ]);
+      const tenant = {
+        userId: rows[0].user_id as string,
+        estateId: main?.estate_id as string,
+        personId: main?.person_id as string,
+        homeId: main?.home_id as string,
+        linkId: main?.id as string,
+      };
+      expect(await add(tenant)).toMatchObject({
+        added_by: main?.checked_by ?? main?.added_by,
+        checked_by: null,
+      });
+      const memberId = member?.id as string;
+      const { people } = await as(tenant, (access) =>
+        withHome(access, tenant.homeId, "household.manage", (home) =>
+          changeGateAnswers(home, memberId, true),
+        ),
+      );
+      expect(people).toMatchObject([
+        { id: memberId, addedByEstate: true, mine: { phone: null, answersGate: true } },
+        { name: "Typed Name", addedByEstate: false, mine: { answersGate: false } },
+      ]);
+    }
+  });
+});
 
 describe("who stands behind someone a resident added", () => {
   test("is whoever added the resident, from the same moment, and never a check", async () => {

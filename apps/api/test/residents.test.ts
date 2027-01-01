@@ -333,6 +333,25 @@ describe("criterion 6: nothing says whether the estate knows a number", () => {
     expect((await add(tenant, homeId)).status).toBe(201);
   });
 
+  test("asking who is already in the home, or asking when it is full, uses a try too", async () => {
+    const { homeId, tenant } = await withTenant();
+    const { phone } = (await addMember(tenant)).person;
+    for (let n = 0; n < 9; n++) {
+      const answer = await add(tenant, homeId, { fullName: `Guess ${n}`, phone });
+      expect(errorOf(answer)).toEqual([409, "already_in_home"]);
+    }
+    const refused = [429, "too_many_tries"];
+    expect(errorOf(await add(tenant, homeId, { fullName: "Guess", phone }))).toEqual(refused);
+
+    const full = await withTenant();
+    const owner = await moveIn(full.manager, full.homeId, { kind: "owner", livesHere: true });
+    for (let n = 0; n < 10; n++) expect((await add(owner, full.homeId)).status).toBe(201);
+    for (let n = 0; n < 10; n++) {
+      expect(errorOf(await add(full.tenant, full.homeId))).toEqual([409, "household_full"]);
+    }
+    expect(errorOf(await add(full.tenant, full.homeId))).toEqual(refused);
+  });
+
   test("what it does say: their own number, and someone already linked to this home", async () => {
     const { manager, homeId, tenant } = await withTenant();
     const away = await moveIn(
