@@ -11,7 +11,7 @@ import {
   StackedRow,
 } from "@vento-living/ui-web";
 import { useAppointedCompany, useEstate, useHomes, usePaths, usePeople } from "../estate.ts";
-import { rolesOf } from "../parts.tsx";
+import { HomesToCheckLink, rolesOf } from "../parts.tsx";
 import { roleNames } from "../words.ts";
 
 export function Overview() {
@@ -48,13 +48,16 @@ function EstateOverview() {
           const empty = open.filter(({ owner, tenant }) => !owner && !tenant).length;
           if (open.length === 0) return <NoHomes />;
           return (
-            <StackedList label="Homes">
-              <StackedRow to={paths.homes} title={count(open.length, "home", "homes")}>
-                {empty === 0
-                  ? "Every home has an owner or tenant"
-                  : `${empty.toLocaleString("en-NG")} with no owner or tenant`}
-              </StackedRow>
-            </StackedList>
+            <>
+              <StackedList label="Homes">
+                <StackedRow to={paths.homes} title={count(open.length, "home", "homes")}>
+                  {empty === 0
+                    ? "Every home has an owner or tenant"
+                    : `${empty.toLocaleString("en-NG")} with no owner or tenant`}
+                </StackedRow>
+              </StackedList>
+              {can(roles, "homes.check") && <HomesToCheckLink />}
+            </>
           );
         }}
       </Loaded>

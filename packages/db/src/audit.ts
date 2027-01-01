@@ -34,6 +34,8 @@ export type AuditEvent =
       targetId: string;
       details: OccupancyDetails & { livesHere: boolean; household: number };
     }
+  /** The links that were checked, for our own records. Screens don't get them. */
+  | { action: "home.checked"; targetId: string; details: { occupancyIds: string[] } }
   // From the owner contact.
   | { action: "company.appointed" | "company.ended"; targetId: string; details: CompanyDetails }
   | {
@@ -59,6 +61,7 @@ export type AuditDetails = Partial<
     TrialDetails &
     CompanyDetails & {
       previousCompanyId: string;
+      occupancyIds: string[];
       count: number;
       lastDay: LagosDate;
       household: number;
@@ -75,20 +78,30 @@ export type Actor = { kind: "person" | "platform" | "company"; id: string };
 
 export const actorOf = (access: EstateAccess): Actor => ({ kind: "person", id: access.personId });
 
-/** Call this in the same transaction as the change, so neither can exist without the other. */
-export async function recordAudit(
+/** Call these in the same transaction as the change, so neither can exist without the other. */
+export async function recordAudits(
+  tx: Transaction,
+  estateId: string,
+  actor: Actor,
+  events: AuditEvent[],
+): Promise<void> {
+  const rows = events.map(
+    (event) => sql`(${estateId}, ${actor.kind}, ${actor.id},
+      ${event.action}, ${"targetId" in event ? event.targetId : null},
+      ${JSON.stringify("details" in event ? event.details : {})}::jsonb)`,
+  );
+  // Plain SQL, because Drizzle names every column and we aren't allowed to set the time.
+  await tx.execute(sql`
+    insert into audit_log (estate_id, actor_kind, actor_id, action, target_id, details)
+    values ${sql.join(rows, sql`, `)}`);
+}
+
+export const recordAudit = (
   tx: Transaction,
   estateId: string,
   actor: Actor,
   event: AuditEvent,
-): Promise<void> {
-  // Plain SQL, because Drizzle names every column and we aren't allowed to set the time.
-  await tx.execute(sql`
-    insert into audit_log (estate_id, actor_kind, actor_id, action, target_id, details)
-    values (${estateId}, ${actor.kind}, ${actor.id},
-            ${event.action}, ${"targetId" in event ? event.targetId : null},
-            ${JSON.stringify("details" in event ? event.details : {})}::jsonb)`);
-}
+): Promise<void> => recordAudits(tx, estateId, actor, [event]);
 
 /** Newest first, with today's names looked up. `next` is set only when there is another page. */
 export async function readAudit({ tx, estateId }: EstateAccess, before?: string, limit = 50) {
@@ -131,7 +144,8 @@ export async function readAudit({ tx, estateId }: EstateAccess, before?: string,
 
   const entries = page.map((row) => {
     const { id, createdAt, action, actorId, personId, homeId, details } = row;
-    const { personId: _person, homeId: _home, companyId, previousCompanyId, ...rest } = details;
+    const { companyId, previousCompanyId, ...others } = details;
+    const { personId: _person, homeId: _home, occupancyIds: _links, ...rest } = others;
     const companyName = nameOf(companyId);
     return {
       id,

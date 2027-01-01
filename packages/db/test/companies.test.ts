@@ -684,3 +684,19 @@ describe("waiting for a lock", () => {
     await expect(change(company, async () => "still here")).resolves.toBe("still here");
   });
 });
+
+test("a company change waits only briefly for a row, from its first look at the person", async () => {
+  const company = await newCompany();
+  const claim = { userId: company.userId, companyId: company.companyId };
+  const limits: unknown[] = [];
+  const watched = {
+    transaction: (work: Parameters<typeof app.db.transaction>[0]) =>
+      app.db.transaction(async (tx) => {
+        const answer = await work(tx);
+        limits.push((await tx.execute("show lock_timeout")).rows[0]);
+        return answer;
+      }),
+  } as typeof app.db;
+  await withCompany(watched, claim, async () => {}, { change: true });
+  expect(limits).toEqual([{ lock_timeout: "500ms" }, { lock_timeout: "500ms" }]);
+});

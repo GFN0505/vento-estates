@@ -32,16 +32,16 @@ export function PagedChanges<Entry extends { id: string; createdAt: string }>({
     getNextPageParam: (page) => page.next,
   });
   const { isFetchNextPageError, isFetchingNextPage, hasNextPage } = query;
-  // The button goes once the last page is here, so focus moves to the first row it brought.
+  // Focus moves to the first row the button brought, or people would have to go back up to it.
   const [firstNew, setFirstNew] = useState<number>();
   const newRow = useRef<HTMLLIElement>(null);
   const waiting = useRef(false);
   const total = query.data?.pages.reduce((sum, { entries }) => sum + entries.length, 0) ?? 0;
   useEffect(() => {
-    if (!waiting.current || hasNextPage || firstNew === undefined || total <= firstNew) return;
+    if (!waiting.current || firstNew === undefined || total <= firstNew) return;
     waiting.current = false;
     newRow.current?.focus();
-  }, [total, hasNextPage, firstNew]);
+  }, [total, firstNew]);
   return (
     <Loaded query={{ ...query, error: isFetchNextPageError ? null : query.error }}>
       {({ pages }) => {

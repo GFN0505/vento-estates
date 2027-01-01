@@ -12,5 +12,13 @@ export { Crashed, FormProblem, Loaded, Page, usePassedNotice } from "./page.tsx"
 export { PagedChanges } from "./paged-changes.tsx";
 export { SignOut } from "./sign-out.tsx";
 export { startSite } from "./site.tsx";
-export { Banner, EmptyState, ErrorState, Loading, type Message, Notice } from "./states.tsx";
+export {
+  Banner,
+  BottomBar,
+  EmptyState,
+  ErrorState,
+  Loading,
+  type Message,
+  Notice,
+} from "./states.tsx";
 export * from "./words.ts";

@@ -19,7 +19,7 @@ const record = (access: EstateAccess, event: AuditEvent) =>
 /** A last day ends at midnight, which is already the next day. */
 export const lastDayOf = (endsAt: Date): LagosDate => lagosDate(new Date(endsAt.getTime() - 1));
 
-const kindOrder: Record<OccupancyKind, number> = { owner: 0, tenant: 1, household: 2 };
+export const kindOrder: Record<OccupancyKind, number> = { owner: 0, tenant: 1, household: 2 };
 
 /** Uses the clock, not the start of the transaction, so a change just made shows its result. */
 const notEnded = sql<boolean>`is_current(${occupancies.startsAt}, ${occupancies.endsAt}, clock_timestamp())`;

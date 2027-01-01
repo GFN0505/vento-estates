@@ -13,7 +13,13 @@ type Suite = "db" | "api" | "e2e";
 /** Each suite has its own database, so suites can run at the same time. */
 export function testUrls(suite: Suite) {
   const url = (role: string) => `postgres://${role}:local-only@${host}/vento_test_${suite}`;
-  return { owner: url("vento_owner"), app: url("vento_app"), platform: url("vento_platform") };
+  return {
+    owner: url("vento_owner"),
+    app: url("vento_app"),
+    platform: url("vento_platform"),
+    /** Can skip triggers, to make things that happened months ago. Never for checking a rule. */
+    superuser: url("postgres"),
+  };
 }
 
 /** Empties the test database and builds it again from the migrations, up to `last` if given. */

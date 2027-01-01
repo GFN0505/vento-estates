@@ -42,6 +42,8 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   ends_with_main: [409, "They stop with the person they live under. Cancel that move-out instead."],
   move_out_pending: [409, "Cancel their move-out first."],
   only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
+  check_one_by_one: [409, "Check this home by itself."],
+  own_home: [409, "You can't check your own home. Ask the owner contact or another manager."],
   already_has_role: [409, "This person already has that role."],
   already_appointed: [409, "This company already manages this estate."],
   already_in_company: [409, "Someone in this company already uses this phone number."],

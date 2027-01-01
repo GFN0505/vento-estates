@@ -36,6 +36,7 @@ export {
   withCompany,
 } from "./companies.ts";
 export { getEstate, renameEstate } from "./estates.ts";
+export { checkHomes, listHomesToCheck } from "./home-checks.ts";
 export { addHomes, archiveHome, getHome, listHomes, renameHome } from "./homes.ts";
 export { addOccupancy, cancelEnd, changeLivesHere, endOccupancy } from "./occupancies.ts";
 export {

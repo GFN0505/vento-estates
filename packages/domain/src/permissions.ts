@@ -11,6 +11,8 @@ export type Permission =
   | "homes.edit"
   /** See residents' phone numbers. */
   | "homes.phones"
+  /** See the homes to check, and say that one has been checked. */
+  | "homes.check"
   | "people.view"
   | "people.edit"
   /** Appoint, replace or end the management company, and review who has access. */
@@ -23,6 +25,7 @@ const grants: Record<EstateRole, readonly Permission[]> = {
     "trial.view",
     "homes.view",
     "homes.phones",
+    "homes.check",
     "people.view",
     "people.edit",
     "company.manage",
@@ -35,6 +38,7 @@ const grants: Record<EstateRole, readonly Permission[]> = {
     "homes.view",
     "homes.edit",
     "homes.phones",
+    "homes.check",
     "people.view",
     "people.edit",
     "audit.view",

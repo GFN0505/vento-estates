@@ -12,19 +12,20 @@ Inside an estate, every address starts with `/e/:estateId`. All screens have loa
 |---|---|---|---|---|
 | Sign in | `/sign-in` | Anyone | Phone number, then a 6-digit code | Built |
 | Choose estate | `/estates` | Signed in | Every estate this person is linked to, then any company they are an admin of. People land here if they lose access to an estate or company | Checked |
-| Overview | `/e/:estateId` | Contact, manager, committee | Number of homes and people, when the trial ends, the management company (contact only), and the first steps for a new estate | Checked |
+| Overview | `/e/:estateId` | Contact, manager, committee | Number of homes and people, when the trial ends, homes to check (contact and manager), the management company (contact only), and the first steps for a new estate | Checked |
 | Nothing for you here yet | `/e/:estateId` | Residents, staff, guards | Says so, and leads back to Choose estate | Built |
 | Homes | `/homes` | Contact, manager, committee | Find a home by its name, owner or tenant. Archived homes are at the end | Built |
 | Add homes | `/homes/add` | Manager | Paste one name on each line. Repeated names are listed and nothing is saved | Built |
+| Homes to check | `/homes-to-check` | Contact, manager | Homes where someone lost manager access or their last role, or where the manager who added or last checked someone has stopped managing. Adding yourself doesn't list a home, but once listed it is checked alone, as is one with a former role. These ask first, an agreed exception to confirming only what ends access or moves money. The rest are ticked, up to 50 at a time. Ticks stay after opening a home, and after a refusal unless that home changed. What happened stays in a bar at the bottom. Opens from Overview and Review access | Built |
 | Home | `/homes/:homeId` | Contact, manager, committee | People now and past people. The manager can cancel a move-out, change whether the owner lives there, rename and archive. The contact and manager can correct names | Built |
 | Add person | `/homes/:homeId/add-person` | Manager | Owner, main tenant or household member. Asks first if the number is saved under another name | Built |
 | Move out | `/homes/:homeId/move-out/:occupancyId` | Manager | End now, or at the end of a chosen day in Lagos. Says who else stops. Called "End ownership" for an owner who lives elsewhere | Built |
-| People and roles | `/people` | Contact, manager, committee | Who has a role, and who is a manager for the company. End roles and correct names. Only the company can end its own people's access | Checked |
+| People and roles | `/people` | Contact, manager, committee | Who has a role, and who is a manager for the company. End roles, which says if the person also has a home, and correct names. Only the company can end its own people's access | Checked |
 | Add role | `/people/add-role` | Contact, manager | Only the roles this person may give | Built |
 | History | `/history` | Contact, manager, committee | Every change, newest first | Checked |
 | Management company | `/company` | Contact | Who it is and whom it has chosen. Replace it or end it. Empty: appoint one | Checked |
 | Appoint or replace a company | `/company/change` | Contact | Type the company's code, then check its name, who loses access straight away and who stays. After a lost answer it looks at what was saved before offering anything again | Built |
-| Review access | `/review-access` | Contact | Everyone with a role and the company here when it was given. End roles. Former managers with a home are view only. Opens after appointing, replacing or ending | Checked |
+| Review access | `/review-access` | Contact | Everyone with a role and the company here when it was given. End roles. Links to Homes to check with the count. Opens after appointing, replacing or ending | Checked |
 
 A company's own addresses start with `/c/:companyId` and are only for its admins. Its other people use Choose estate.
 

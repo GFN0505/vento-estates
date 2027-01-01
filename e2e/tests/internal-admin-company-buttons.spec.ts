@@ -100,6 +100,50 @@ test("someone signed out while adding a company saves nothing", async ({ page, p
   expect(rows).toEqual([]);
 });
 
+test("a form dialog that scrolls starts in its first field", async ({ page, platform }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signInAsStaff(page, platform, "admin", "Ada Types First");
+  await page.goto("/staff");
+  await press(page, "Invite staff");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("Nneka New");
+  await expect(dialog.getByLabel("Full name")).toHaveValue("Nneka New");
+  // Only the middle scrolls.
+  await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "Make the link" })).toBeInViewport({ ratio: 1 });
+});
+
+test("with text twice the size, dialogs never scroll sideways or squeeze what they say", async ({
+  page,
+  platform,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signInAsStaff(page, platform, "admin", "Oluwaseun-Adebayo ".repeat(3).trim());
+  for (const [path, button] of [
+    ["/settings", "Change trial length"],
+    ["/staff", "Invite staff"],
+  ] as const) {
+    await page.goto(path);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await press(page, button);
+    const sideways = await page
+      .getByRole("dialog")
+      .evaluate(
+        (dialog) =>
+          [dialog, ...dialog.querySelectorAll("*")]
+            .filter((part) => part.matches(".dialog, .dialog-body, form, fieldset"))
+            .filter((part) => part.scrollWidth > part.clientWidth).length,
+      );
+    expect(sideways, button).toBe(0);
+    // Everything scrolls together, with nothing left behind in a smaller box.
+    const hidden = await page
+      .locator(".dialog-body")
+      .evaluate((body) => body.scrollHeight - body.clientHeight);
+    expect(hidden, button).toBe(0);
+  }
+});
+
 // Not a company screen, but the same mistake as in "End appointment" on the estate admin.
 test("Go back closes the dialog for inviting staff", async ({ page, platform }) => {
   await signInAsStaff(page, platform, "admin", "Ada Goes Back");

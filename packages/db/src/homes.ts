@@ -7,7 +7,7 @@ import { estatePeople, homes, occupancies } from "./schema.ts";
 
 /** Puts "House 2" before "House 10". */
 const byLabel = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-const inLabelOrder = <T extends { label: string }>(list: T[]) =>
+export const inLabelOrder = <T extends { label: string }>(list: T[]) =>
   list.sort((a, b) => byLabel.compare(a.label, b.label));
 
 const record = (access: EstateAccess, event: AuditEvent) =>

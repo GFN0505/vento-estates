@@ -79,6 +79,7 @@ export function People() {
                 {...dialog}
                 fullName={dialog.person.fullName}
                 company={dialog.person.company?.name}
+                homes={(people.find(({ id }) => id === dialog.person.id) ?? dialog.person).homes}
                 isGone={
                   !people.some(({ roles: held }) =>
                     held.some(({ id }) => dialog.ending.some((ending) => ending.id === id)),
@@ -104,6 +105,7 @@ function PersonActions({
 }) {
   const mine = useEstate().roles;
   const endable = person.roles.filter(({ role }) => canEndRole(mine, role));
+  const forPerson = <span className="visually-hidden"> for {person.fullName}</span>;
   const single = person.roles.length === 1 && !person.company;
   return (
     <>
@@ -116,6 +118,7 @@ function PersonActions({
           }
         >
           {single ? "End role" : `End role: ${roleNames[held.role]}`}
+          {forPerson}
         </Button>
       ))}
       {person.roles.length > 1 && endable.length === person.roles.length && (
@@ -131,11 +134,13 @@ function PersonActions({
           }
         >
           End all roles
+          {forPerson}
         </Button>
       )}
       {mayCorrectName(mine, rolesOf(person)) && (
         <Button look="quiet" onClick={() => onOpen({ kind: "name", person })}>
           Correct name
+          {forPerson}
         </Button>
       )}
     </>

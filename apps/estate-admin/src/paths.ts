@@ -16,6 +16,7 @@ export function pathsOf(estateId: string) {
     history: `${base}/history`,
     company,
     changeCompany: `${company}/change`,
+    homesToCheck: `${base}/homes-to-check`,
     reviewAccess: `${base}/review-access`,
   };
 }

@@ -30,6 +30,10 @@ export type ErrorCode =
   /** A household member who would still stop then, because their owner or tenant does. */
   | "ends_with_main"
   | "move_out_pending"
+  /** More than one home was sent, and one of them must be checked alone. */
+  | "check_one_by_one"
+  /** Nobody but the owner contact checks a home they have themselves. */
+  | "own_home"
   | "already_has_role"
   /** No company has that code, or not the one that was shown. */
   | "company_not_found"
@@ -152,6 +156,59 @@ export type Home = {
 /** GET /estate/homes/:id, and the answer to every change to a home or the people in it */
 export type HomeAnswer = { home: Home };
 
+// Homes to check --------------------------------------------------------------
+
+/** GET /estate/homes-to-check?limit=100. By group, then in name order. */
+export type HomesToCheck = {
+  /** All of them, however many are in `homes`. */
+  total: number;
+  homes: HomeToCheck[];
+};
+export type HomeToCheck = {
+  homeId: string;
+  label: string;
+  /** What this line showed. Send it back unchanged to check the home. */
+  seen: string;
+  /**
+   * `one_by_one`: checked alone. Someone here used to be a manager or have a role, or added
+   * themselves. `recent`: added or checked in the 90 days before the person behind it stopped
+   * managing.
+   */
+  group: "one_by_one" | "recent" | "other";
+  /** False for your own home, unless you are the owner contact. */
+  mayCheck: boolean;
+  /** Everyone there now, household members included, whether or not they are a reason. */
+  people: PersonToCheck[];
+};
+export type PersonToCheck = {
+  /** The occupancy. */
+  id: string;
+  fullName: string;
+  kind: OccupancyKind;
+  livesHere: boolean;
+  /** For a household member, the occupancy they are under. */
+  underId: string | null;
+  /** The last day of access in Lagos. */
+  lastDay: LagosDate | null;
+  /**
+   * What is true of them, also if it was true at an earlier check. Empty for someone who is only
+   * in the same home. Someone who was a manager has `was_manager` and not `had_role` as well.
+   */
+  reasons: ("was_manager" | "had_role" | "added_themselves" | "nobody_stands_behind")[];
+  /** Whoever last checked them here, or else whoever added them. Null if we don't know. */
+  standsBehind: {
+    did: "added" | "checked";
+    name: string;
+    at: string;
+    /**
+     * The company that managed the estate then. It comes only from the date, and says nothing
+     * about where anyone works. Null if there was none, or if the person did it themselves.
+     */
+    companyThen: { name: string } | null;
+  } | null;
+};
+// POST /estate/homes-to-check/check answers 204. All the homes are checked or none.
+
 // People and roles ------------------------------------------------------------
 
 export type RoleHolder = {
@@ -165,6 +222,11 @@ export type RoleHolder = {
    * or the contact ends the appointment.
    */
   company: { name: string } | null;
+  /**
+   * The homes they have now, in name order, for the warning before ending a role. Null for anyone
+   * who may not check homes, and for a person with no role given here, who has none to end.
+   */
+  homes: { id: string; label: string }[] | null;
 };
 /** GET /estate/people. Only people who hold a role now, or are managers from the company. */
 export type RoleHolders = { people: RoleHolder[] };
@@ -206,33 +268,10 @@ export type ReviewedRole = {
   /** The company appointed when it was given, which may be the one here now. */
   givenUnder: { name: string } | null;
 };
-/**
- * One home of someone who was manager here, through a company or by role, and isn't now. The home
- * still opens the estate for them. View only.
- */
-export type ReviewedHome = {
-  /** The occupancy. */
-  id: string;
-  personId: string;
-  fullName: string;
-  phone: string;
-  homeId: string;
-  homeLabel: string;
-  kind: OccupancyKind;
-  /** The last day of access in Lagos, when one is set. */
-  lastDay: LagosDate | null;
-  /**
-   * The company that chose them, which may be the one here now. The latest, if several did. Null
-   * for someone who only ever held the manager role itself.
-   */
-  company: { name: string } | null;
-};
-/** GET /estate/access-review. Both are in name order. */
+/** GET /estate/access-review. In name order. */
 export type AccessReview = {
   /** Every current role but the contact's own `principal`. Not the company's own managers. */
   roles: ReviewedRole[];
-  /** Nobody who is a manager now, by role or through the company. */
-  homes: ReviewedHome[];
 };
 
 // Company pages, for a company admin ------------------------------------------
@@ -298,6 +337,7 @@ export type HistoryAction =
   | "occupancy.ended"
   | "occupancy.end_cancelled"
   | "occupancy.lives_here_changed"
+  | "home.checked"
   /** From the contact. */
   | "company.appointed"
   | "company.replaced"

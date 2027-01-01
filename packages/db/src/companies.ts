@@ -46,7 +46,7 @@ export async function withCompany<T>(
   try {
     if (change) {
       await db.transaction(async (tx) => {
-        await tx.execute(sql`select ${scope}`);
+        await tx.execute(sql`select ${scope}, ${limitRowWaits}`);
         await findAdmin(tx, claim);
       });
     }

@@ -14,6 +14,8 @@ type Refusals = {
   ends_with_main: undefined;
   move_out_pending: undefined;
   only_owners_live_elsewhere: undefined;
+  check_one_by_one: undefined;
+  own_home: undefined;
   already_has_role: undefined;
   already_appointed: undefined;
   already_in_company: undefined;
@@ -46,6 +48,7 @@ const byConstraint = {
   occupancies_ended: "changed",
   occupancies_under_who_lives_here: "changed",
   occupancies_under_same_home: "not_found",
+  occupancies_not_own_check: "own_home",
   homes_archived: "changed",
   homes_archive_when_empty: "home_occupied",
   // A role given and ended at the same moment by two people.
@@ -71,13 +74,33 @@ export function constraintOf(error: unknown): string | undefined {
   return (error as { cause?: { constraint?: string } } | undefined)?.cause?.constraint;
 }
 
+export const codeOf = (error: unknown): string | undefined =>
+  (error as { cause?: { code?: string } } | undefined)?.cause?.code;
+
+/**
+ * So a slow query isn't hidden behind `busy`. The query's text has $1 in place of each value. The
+ * error's own message has the values, so it stays out.
+ */
+function logIfTooSlow(error: unknown) {
+  const { query, cause } = error as { query?: string; cause?: { message?: string } };
+  // PostgreSQL also gives this code when a wait for a lock runs out just as the lock comes free.
+  if (cause?.message?.includes("user request")) return;
+  const text = query?.replace(/\s+/g, " ").trim().slice(0, 300);
+  console.error(JSON.stringify({ error: "statement_timeout", code: "57014", query: text }));
+}
+
 /** Turns a broken database rule into the matching refusal, and leaves other errors alone. */
 export function asRefused(error: unknown): unknown {
-  const code = (error as { cause?: { code?: string } }).cause?.code;
+  const code = codeOf(error);
   // Two changes waiting for each other, such as swapping two names. PostgreSQL stops one.
   if (code === "40P01") return new Refused("changed");
   // Waited longer than `lock_timeout`, for a row or for a whole estate or company.
   if (code === "55P03") return new Refused("busy");
+  // Stopped half way, so nothing was saved.
+  if (code === "57014") {
+    logIfTooSlow(error);
+    return new Refused("busy");
+  }
   const constraint = constraintOf(error) ?? "";
   return constraint in byConstraint
     ? new Refused(byConstraint[constraint as keyof typeof byConstraint])

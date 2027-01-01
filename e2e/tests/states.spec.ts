@@ -1,4 +1,4 @@
-import type { HomeAnswer, HomeList } from "@vento-living/contracts";
+import type { HistoryEntry, HomeAnswer, HomeList } from "@vento-living/contracts";
 import {
   codeFor,
   expect,
@@ -95,6 +95,30 @@ test("shows loading, an error with Try again, and the empty state", async ({ pag
   answer = "real";
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No homes yet")).toBeVisible();
+});
+
+test("older changes take focus to the first of them, even when there are more", async ({
+  page,
+  estate,
+}) => {
+  await signIn(page, estate.manager.phone);
+  await page.route("**/api/estate/audit*", (route) => {
+    const from = Number(new URL(route.request().url()).searchParams.get("before") ?? 0);
+    const entries = Array.from({ length: 10 }, (_, index) => ({
+      id: `entry-${from + index}`,
+      createdAt: "2027-01-04T09:00:00.000Z",
+      action: "home.archived",
+      actorName: "Mary Manager",
+      homeLabel: `Flat ${from + index}`,
+      details: {},
+    })) as unknown as HistoryEntry[];
+    return route.fulfill({ json: { entries, next: from < 20 ? String(from + 10) : null } });
+  });
+  await page.goto(`/e/${estate.id}/history`);
+  for (const first of ["Archived Flat 10", "Archived Flat 20"]) {
+    await page.getByRole("button", { name: "Show older changes" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: first })).toBeFocused();
+  }
 });
 
 test("a session ended elsewhere leads to Sign in", async ({ page, estate }) => {

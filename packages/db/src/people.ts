@@ -1,8 +1,9 @@
-import { type EstateRole, tidyText } from "@vento-living/domain";
+import { can, type EstateRole, tidyText } from "@vento-living/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { companyManagersNow, type EstateAccess } from "./access.ts";
 import { type Actor, actorOf, recordAudit } from "./audit.ts";
 import type { Transaction } from "./client.ts";
+import { inLabelOrder } from "./homes.ts";
 import { Refused } from "./refused.ts";
 import { companyEstateAccess, estatePeople, estateRoles, users } from "./schema.ts";
 
@@ -120,7 +121,7 @@ export async function renamePerson(
  * Two queries that each start from a short list. One query over everyone in the estate took
  * seconds in a big one.
  */
-export async function listPeople({ tx, estateId }: EstateAccess) {
+export async function listPeople({ tx, estateId, roles }: EstateAccess) {
   const fromRoles = await tx
     .select({
       id: estatePeople.id,
@@ -157,15 +158,38 @@ export async function listPeople({ tx, estateId }: EstateAccess) {
     phone: string;
     roles: { id: string; role: EstateRole }[];
     company: { name: string } | null;
+    homes: { id: string; label: string }[] | null;
   };
   const people = new Map<string, Person>();
-  const find = ({ id, fullName, phone }: Omit<Person, "roles" | "company">) => {
-    const person = people.get(id) ?? { id, fullName, phone, roles: [], company: null };
+  const find = ({ id, fullName, phone }: Pick<Person, "id" | "fullName" | "phone">) => {
+    const person = people.get(id) ?? {
+      id,
+      fullName,
+      phone,
+      roles: [],
+      company: null,
+      homes: null,
+    };
     people.set(id, person);
     return person;
   };
   for (const row of fromRoles) find(row).roles.push({ id: row.roleId, role: row.role });
   for (const row of fromCompany) find(row).company = { name: row.companyName };
+  if (can(roles, "homes.check")) {
+    const { rows } = await tx.execute<{ personId: string; id: string; label: string }>(sql`
+      select distinct r.person_id as "personId", h.id, h.label from estate_roles r
+      join occupancies o on o.estate_id = r.estate_id and o.person_id = r.person_id
+        and is_current(o.starts_at, o.ends_at)
+      join homes h on h.estate_id = o.estate_id and h.id = o.home_id
+      where r.estate_id = ${estateId} and r.ended_at is null`);
+    // Only for people with a role to end here. Someone who is here only for the company has none,
+    // so we don't say that a resident works there. Someone with both does show a company and a
+    // home, on purpose: whoever ends that role must see that the home still opens the estate.
+    for (const person of people.values()) if (person.roles.length > 0) person.homes = [];
+    for (const { personId, id, label } of inLabelOrder(rows)) {
+      people.get(personId)?.homes?.push({ id, label });
+    }
+  }
   return [...people.values()].sort(byName);
 }
 

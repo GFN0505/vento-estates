@@ -30,18 +30,16 @@ A request that waits for a row holds the estate's lock meanwhile. So it waits ha
 - **Hard to reverse:** history can't be edited, so for a company's entry `actor_id` is the admin's `company_members` id for good.
 - Nobody can remove themselves, so a company always keeps an admin. If that person disappears, we add a new company and each estate's contact appoints it.
 - If the first admin's number was wrong, block that number, then add the company again. Don't give out the first code.
-- Roles and homes given by a company's people stay when it leaves, because removing guards would stop the gate. The contact reviews them.
+- Roles and homes given by a company's people stay when it leaves, because removing guards would stop the gate. The contact reviews the roles, and the contact and managers check the homes.
 - While an estate has a slow request running, its company can't be changed. The contact is told it is busy and tries again. Requests that arrive meanwhile wait up to two seconds.
 
 **Risks that remain**
 
 The phone number is the key. Whoever takes over an admin's number can open that company's estates until the number is blocked.
 
-A home that a company person added under another number looks like any resident's. Only History shows who added it.
+A home that a company person added under another number, or for a colleague who was never chosen for the estate, looks like any resident's. When that company person stops managing, the home goes on the list of homes to check (decision 0020). The list doesn't say anyone belongs to the company, because the estate must not learn who else works there.
 
-A home given to a company colleague who was never chosen for the estate looks like any resident's too. The review doesn't say they belong to the company, because the estate must not learn who else works there.
-
-Former committee members, estate staff and guards who have a home also keep opening the estate, as residents. The review lists homes only for former managers, so it doesn't show them.
+Anyone who lost a role but has a home keeps opening the estate, as a resident. Their home is on the same list until someone checks it.
 
 A contact who keeps trying to change the company while a slow request runs can delay others. Requests that wait hold a database connection, so a busy estate can slow the others by about two seconds each time.
 

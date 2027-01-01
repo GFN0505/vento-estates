@@ -6,6 +6,15 @@ import { returnFocus } from "./return-focus.ts";
 import { Notice } from "./states.tsx";
 
 /**
+ * Left alone, the browser would pick the box that scrolls, or the first choice instead of the one
+ * that is set.
+ */
+const firstField = (dialog: HTMLElement) =>
+  dialog.querySelector<HTMLElement>(".dialog-body input[type=radio]:checked") ??
+  dialog.querySelector<HTMLElement>(".dialog-body :is(input, select, textarea):not(:disabled)") ??
+  dialog.querySelector<HTMLElement>("button[type=submit]");
+
+/**
  * Mount it to open it. It asks before something that matters, and may hold one small field.
  * Say what will happen, not just "Are you sure?".
  */
@@ -15,6 +24,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Go back",
   look = "danger",
+  startOnCancel = look === "danger",
   busy = false,
   error,
   onConfirm,
@@ -25,6 +35,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel?: string;
   look?: "primary" | "danger";
+  /** So a stray Enter changes nothing. */
+  startOnCancel?: boolean;
   busy?: boolean;
   error?: string | undefined;
   onConfirm: () => void;
@@ -33,20 +45,20 @@ export function ConfirmDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const isDangerous = look === "danger";
   useLayoutEffect(() => {
     const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
-    // So a stray Enter can't end anyone's access.
-    if (isDangerous) cancel.current?.focus();
-    // The browser would pick the first choice, which isn't the one that is set.
-    else element?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
+    // With very large text the button may be off screen, and the title has to be read first.
+    if (startOnCancel) {
+      cancel.current?.focus({ preventScroll: true });
+      element?.scrollTo(0, 0);
+    } else if (element) firstField(element)?.focus();
     return () => {
       element?.close();
       returnFocus(opener);
     };
-  }, [isDangerous]);
+  }, [startOnCancel]);
   const problem = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) problem.current?.scrollIntoView({ block: "nearest" });
@@ -74,10 +86,16 @@ export function ConfirmDialog({
         }}
       >
         <h2 id={titleId}>{title}</h2>
-        {children}
-        {error && (
-          <div ref={problem}>
-            <Notice tone="danger">{error}</Notice>
+        {(children || error) && (
+          <div className="dialog-middle">
+            <div className="dialog-body">
+              {children}
+              {error && (
+                <div ref={problem}>
+                  <Notice tone="danger">{error}</Notice>
+                </div>
+              )}
+            </div>
           </div>
         )}
         <div className="actions">
