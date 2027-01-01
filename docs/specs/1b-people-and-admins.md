@@ -29,7 +29,7 @@
 - **Choice:** if that number is saved under a different name, the manager confirms before the saved person is used. It catches typing mistakes.
 - **Choice:** names can be corrected, phone numbers can't, because a new number hands over access. End the link and add the new number.
 - Nobody corrects their own name. Managers can't correct anyone who is or ever was contact, manager or committee. The contact can correct anyone else. Otherwise history could blame the wrong person.
-- **Choice:** the committee doesn't see residents' phone numbers, until the owner decides.
+- The committee doesn't see residents' phone numbers. Agreed by the owner.
 - **Choice:** no SMS when someone is added. It costs money, and the manager can tell them.
 
 **Roles (PR 1)**
