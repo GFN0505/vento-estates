@@ -48,6 +48,10 @@ export function constraintOf(error: unknown): string | undefined {
 
 /** Turns a broken database rule into the matching refusal, and leaves other errors alone. */
 export function asRefused(error: unknown): unknown {
+  // Two changes waiting for each other, such as swapping two names. PostgreSQL stops one.
+  if ((error as { cause?: { code?: string } }).cause?.code === "40P01") {
+    return new Refused("changed");
+  }
   const constraint = constraintOf(error) ?? "";
   return constraint in byConstraint
     ? new Refused(byConstraint[constraint as keyof typeof byConstraint])

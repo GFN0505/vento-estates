@@ -1,4 +1,5 @@
 import {
+  can,
   endOfLagosDay,
   type LagosDate,
   lagosDate,
@@ -23,7 +24,7 @@ const kindOrder: Record<OccupancyKind, number> = { owner: 0, tenant: 1, househol
 /** Uses the clock, not the start of the transaction, so a change just made shows its result. */
 const notEnded = sql<boolean>`is_current(${occupancies.startsAt}, ${occupancies.endsAt}, clock_timestamp())`;
 
-export async function readOccupancies({ tx, estateId }: EstateAccess, homeId: string) {
+export async function readOccupancies({ tx, estateId, roles }: EstateAccess, homeId: string) {
   const rows = await tx
     .select({
       id: occupancies.id,
@@ -35,7 +36,6 @@ export async function readOccupancies({ tx, estateId }: EstateAccess, homeId: st
       underId: occupancies.underId,
       startsAt: occupancies.startsAt,
       endsAt: occupancies.endsAt,
-      ownEndsAt: occupancies.ownEndsAt,
       isCurrent: notEnded,
     })
     .from(occupancies)
@@ -48,12 +48,16 @@ export async function readOccupancies({ tx, estateId }: EstateAccess, homeId: st
     )
     .where(and(eq(occupancies.estateId, estateId), eq(occupancies.homeId, homeId)))
     .orderBy(asc(occupancies.id));
-  const people = rows.map(({ startsAt, endsAt, ownEndsAt, ...row }) => ({
+  const showPhones = can(roles, "homes.phones");
+  const ends = new Map(rows.map(({ id, endsAt }) => [id, endsAt?.getTime()]));
+  const people = rows.map(({ startsAt, endsAt, phone, ...row }) => ({
     ...row,
+    phone: showPhones ? phone : null,
     startsAt: startsAt.toISOString(),
     endsAt: endsAt?.toISOString() ?? null,
     lastDay: endsAt && lastDayOf(endsAt),
-    endsWithMain: endsAt !== null && ownEndsAt === null,
+    endsWithMain:
+      row.underId !== null && endsAt !== null && ends.get(row.underId) === endsAt.getTime(),
   }));
   const pick = (wanted: boolean) =>
     people.filter((p) => p.isCurrent === wanted).map(({ isCurrent: _, ...person }) => person);
@@ -71,7 +75,6 @@ async function currentLink({ tx, estateId }: EstateAccess, homeId: string, id: s
       personId: occupancies.personId,
       kind: occupancies.kind,
       livesHere: occupancies.livesHere,
-      ownEndsAt: occupancies.ownEndsAt,
       endsAt: occupancies.endsAt,
       isCurrent: notEnded,
       household: sql<number>`(
@@ -163,7 +166,8 @@ export async function endOccupancy(
   await record(access, {
     action: "occupancy.ended",
     targetId: id,
-    details: { homeId, personId, kind, lastDay: lastDay ?? lastDayOf(endsAt), household },
+    // Not the day asked for: a household member may stop sooner, with their main person.
+    details: { homeId, personId, kind, lastDay: lastDayOf(endsAt), household },
   });
   return getHome(access, homeId);
 }
@@ -175,9 +179,11 @@ export async function cancelEnd(
   { version }: { version: number },
 ) {
   await lockHome(access, homeId, version);
-  const { personId, kind, ownEndsAt, endsAt } = await currentLink(access, homeId, id);
-  if (!ownEndsAt) throw new Refused(endsAt ? "ends_with_main" : "changed");
-  await setEnd(access, id, null);
+  const { personId, kind, endsAt } = await currentLink(access, homeId, id);
+  if (!endsAt) throw new Refused("changed");
+  const after = await setEnd(access, id, null);
+  // They would still stop when their main person does. Refusing also keeps their own date.
+  if (after?.getTime() === endsAt.getTime()) throw new Refused("ends_with_main");
   await record(access, {
     action: "occupancy.end_cancelled",
     targetId: id,

@@ -27,7 +27,7 @@ export type ErrorCode =
   /** That phone number is saved here under another name. Confirm, then send `personId`. */
   | "person_exists"
   | "date_passed"
-  /** A household member who only stops because their owner or tenant does. */
+  /** A household member who would still stop then, because their owner or tenant does. */
   | "ends_with_main"
   | "move_out_pending"
   | "already_has_role"
@@ -89,7 +89,8 @@ export type HomePerson = {
   id: string;
   personId: string;
   fullName: string;
-  phone: string;
+  /** Null for committee members, who don't see residents' phone numbers. */
+  phone: string | null;
   kind: OccupancyKind;
   livesHere: boolean;
   /** For a household member, the occupancy they are under. */
@@ -98,7 +99,7 @@ export type HomePerson = {
   endsAt: string | null;
   /** The last day of access in Lagos. */
   lastDay: LagosDate | null;
-  /** They stop only because their owner or tenant does, so there is nothing to cancel here. */
+  /** They stop when their owner or tenant does, so cancelling their own date changes nothing. */
   endsWithMain: boolean;
 };
 export type Home = {
@@ -152,7 +153,9 @@ export type HistoryEntry = {
   id: string;
   createdAt: string;
   action: HistoryAction;
-  /** Who did it. Null means platform staff. */
+  /** Who did it. Stays the same when a name is corrected. Null means platform staff. */
+  actorId: string | null;
+  /** Their name as saved now. Null means platform staff. */
   actorName: string | null;
   /** Who it was about, by the name saved now. */
   personName: string | null;

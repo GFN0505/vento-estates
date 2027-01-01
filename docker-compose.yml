@@ -12,7 +12,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "PGPASSWORD=local-only psql -h 127.0.0.1 -U vento_app -d vento_test_api -c 'select 1'",
+          "PGPASSWORD=local-only psql -h 127.0.0.1 -U vento_app -d vento_test_e2e -c 'select 1'",
         ]
       interval: 1s
       timeout: 3s

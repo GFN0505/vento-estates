@@ -16,16 +16,17 @@ const phone = z
     return z.NEVER;
   });
 
-const name = z
+/**
+ * No control characters, broken Unicode, or invisible characters that make two names look the
+ * same. Accents and dots under letters are separate marks, and are allowed.
+ */
+const visibleText = z
   .string()
-  .regex(/^\P{Cc}*$/u, "Use letters, numbers and normal punctuation.")
-  .trim()
-  .min(1, "Enter a name.")
-  .max(120, "Use 120 letters or fewer.");
+  .regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, "Use letters, numbers and normal punctuation.");
 
-const homeLabel = z
-  .string()
-  .regex(/^\P{Cc}*$/u, "Use letters, numbers and normal punctuation.")
+const name = visibleText.trim().min(1, "Enter a name.").max(120, "Use 120 letters or fewer.");
+
+const homeLabel = visibleText
   .transform((value) => value.trim().replace(/\s+/g, " "))
   .pipe(z.string().min(1, "Enter a home name.").max(60, "Use 60 letters or fewer for a home."));
 
@@ -68,6 +69,7 @@ export const endOccupancyBody = z.strictObject({
   /** Access lasts to the end of this day in Lagos. Null ends it now. */
   lastDay: z.iso
     .date("Enter a date.")
+    .refine((date) => date >= "2000-01-01", "Choose a later date.")
     .refine((date) => date < "2200-01-01", "Choose an earlier date.")
     .nullable(),
 });
@@ -78,7 +80,11 @@ export const addRoleBody = z.strictObject({ role: z.enum(estateRoles), person })
 export const renamePersonBody = z.strictObject({
   fullName: name,
   /** The name as the person saw it. If it has changed since, the answer is `changed`. */
-  previousName: z.string().max(120),
+  // Invisible characters are allowed here, so an older name that has one can still be corrected.
+  previousName: z
+    .string()
+    .regex(/^[^\p{Cc}\p{Cs}]*$/u, "Use letters, numbers and normal punctuation.")
+    .max(120),
 });
 
 // What each body looks like before checking, for the code that sends it.

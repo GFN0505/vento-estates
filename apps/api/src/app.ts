@@ -58,10 +58,18 @@ import {
   renameEstate,
   renameHome,
   renamePerson,
+  rolesEverHeld,
   saveLoginCode,
   withEstate,
 } from "@vento-estates/db";
-import { can, canEndRole, canGiveRole, canGiveSelf, type Permission } from "@vento-estates/domain";
+import {
+  can,
+  canEndRole,
+  canGiveRole,
+  canGiveSelf,
+  canRename,
+  type Permission,
+} from "@vento-estates/domain";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -405,9 +413,13 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.patch("/estate/people/:personId", async (c) => {
     const personId = readId(c.req.param("personId"));
     const names = await readBody(c, renamePersonBody);
-    const person = await inEstate(c, "people.edit", (access) =>
-      renamePerson(access, personId, names),
-    );
+    const person = await inEstate(c, "people.edit", async (access) => {
+      if (!(await findPerson(access, { personId }))) throw notFound();
+      const everHeld = await rolesEverHeld(access, personId);
+      const isSelf = personId === access.personId;
+      if (!canRename(access.roles, { isSelf, everHeld })) throw notAllowed();
+      return renamePerson(access, personId, names);
+    });
     return c.json({ person } satisfies PersonRenamed);
   });
 

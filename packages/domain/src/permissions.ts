@@ -7,17 +7,27 @@ export type Permission =
   | "estate.edit"
   | "homes.view"
   | "homes.edit"
+  /** See residents' phone numbers. */
+  | "homes.phones"
   | "people.view"
   | "people.edit"
   | "audit.view";
 
 const grants: Record<EstateRole, readonly Permission[]> = {
-  principal: ["estate.view", "homes.view", "people.view", "people.edit", "audit.view"],
+  principal: [
+    "estate.view",
+    "homes.view",
+    "homes.phones",
+    "people.view",
+    "people.edit",
+    "audit.view",
+  ],
   manager: [
     "estate.view",
     "estate.edit",
     "homes.view",
     "homes.edit",
+    "homes.phones",
     "people.view",
     "people.edit",
     "audit.view",
@@ -56,4 +66,18 @@ export function canGiveSelf(roles: readonly EstateRole[], target: EstateRole): b
 export function canEndRole(roles: readonly EstateRole[], target: EstateRole): boolean {
   if (roles.includes("principal")) return target !== "principal";
   return canGiveRole(roles, target);
+}
+
+/**
+ * Who may correct a name. History shows names, so nobody can change their own, and a manager
+ * can't change the name of anyone who has ever run the estate. `everHeld` includes ended roles.
+ */
+export function canRename(
+  roles: readonly EstateRole[],
+  target: { isSelf: boolean; everHeld: readonly EstateRole[] },
+): boolean {
+  if (target.isSelf) return false;
+  if (roles.includes("principal")) return true;
+  const ranTheEstate = target.everHeld.some((role) => role !== "staff" && role !== "guard");
+  return can(roles, "people.edit") && !ranTheEstate;
 }

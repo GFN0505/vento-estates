@@ -59,7 +59,15 @@ Only the **estate owner contact** can add or remove committee members and appoin
 
 The owner contact can also end any staff or guard role, and may be the manager too. That is the only role anyone can give themselves. Otherwise a manager could keep a spare role after being replaced.
 
-The owner contact, managers and committee can see homes and who is in them. Only managers change them. The owner contact and managers can correct a person's name. Nobody can change a phone number, because that would hand over access.
+The owner contact, managers and committee can see homes and who is in them. Only managers change them. Committee members don't see residents' phone numbers, until the owner decides ([open question](open-questions.md#for-the-owner)).
+
+History shows names, so a changed name could blame the wrong person. The server checks these rules:
+
+- Nobody can correct their own name.
+- The owner contact can correct anyone else's.
+- A manager can correct residents, staff and guards, but nobody who is or ever was the owner contact, a manager or on the committee.
+
+Nobody can change a phone number, because that would hand over access.
 
 Someone whose only link is a home can open the estate but has no estate role, so every check above refuses them. What residents can do is added in stage 2a.
 

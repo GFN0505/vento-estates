@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { type EstateAccess, setScope } from "./access.ts";
 import { actorOf, recordAudit } from "./audit.ts";
 import type { Database } from "./client.ts";
@@ -45,7 +45,14 @@ export async function getEstate({ tx, estateId, roles }: EstateAccess) {
 }
 
 export async function renameEstate(access: EstateAccess, name: string) {
-  await access.tx.update(estates).set({ name }).where(eq(estates.id, access.estateId));
-  await recordAudit(access.tx, access.estateId, actorOf(access), { action: "estate.renamed" });
+  const renamed = await access.tx
+    .update(estates)
+    .set({ name })
+    .where(and(eq(estates.id, access.estateId), ne(estates.name, name)))
+    .returning({ id: estates.id });
+  // Empty when nothing changed, as in the second half of a double tap.
+  if (renamed.length > 0) {
+    await recordAudit(access.tx, access.estateId, actorOf(access), { action: "estate.renamed" });
+  }
   return getEstate(access);
 }

@@ -6,12 +6,14 @@ import {
   addHomes,
   addOccupancy,
   cancelEnd,
+  changeLivesHere,
   connect,
   createEstate,
   endOccupancy,
   getHome,
   listMyEstates,
   NoEstateAccess,
+  renameHome,
   withEstate,
 } from "../src/index.ts";
 import { testPhone, testUrls } from "../src/testing.ts";
@@ -247,15 +249,18 @@ describe("last days", () => {
 
     const inEstate = <T>(work: Parameters<typeof withEstate<T>>[2]) =>
       withEstate(app.db, { userId, estateId }, work);
-    await expect(
-      inEstate((access) => cancelEnd(access, homeId, none, { version: 1 })),
-    ).rejects.toMatchObject({ code: "ends_with_main" });
+    for (const id of [none, later]) {
+      await expect(
+        inEstate((access) => cancelEnd(access, homeId, id, { version: 1 })),
+      ).rejects.toMatchObject({ code: "ends_with_main" });
+    }
     const { current } = await inEstate((access) => getHome(access, homeId));
     expect(Object.fromEntries(current.map((p) => [p.id, p.endsWithMain]))).toEqual({
       [tenant]: false,
       [none]: true,
       [earlier]: false,
-      [later]: false,
+      // Their own date comes after the tenant's, so it isn't what stops them.
+      [later]: true,
     });
     await inEstate((access) => cancelEnd(access, homeId, tenant, { version: 1 }));
     expect(await ends()).toEqual([null, null, two, nine]);
@@ -331,6 +336,85 @@ describe("two changes to one home at once, straight to the database", () => {
     await isWaiting(other);
     await db.query("commit");
     await expect(next).resolves.toEqual(expect.any(String));
+  });
+});
+
+test("swapping two home names at once is refused, not an error", async () => {
+  const { estateId, homeId, addHome, addUser, link } = await setUp();
+  const second = await addHome("House 2");
+  const { userId, personId } = await addUser();
+  await link({ kind: "owner", person: personId });
+  // Both hold their own home before either asks for the other's name, so each waits for the other.
+  let ready = 0;
+  const rename = (id: string, label: string) =>
+    withEstate(app.db, { userId, estateId }, async (access) => {
+      await access.tx.execute(sql`update homes set version = 2 where id = ${id}`);
+      ready++;
+      await vi.waitFor(() => expect(ready).toBe(2), { interval: 5 });
+      return renameHome(access, id, { version: 2, label });
+    }).catch((error) => error.code);
+  const outcomes = await Promise.all([rename(homeId, "House 2"), rename(second, "House 1")]);
+  // PostgreSQL stops one. The other then finds the name still taken.
+  expect(outcomes.sort()).toEqual(["changed", "duplicate_homes"]);
+});
+
+test("changing where an owner lives leaves no gap between the two links", async () => {
+  const { estateId, homeId, db, link, addUser } = await setUp();
+  const { userId, personId } = await addUser();
+  const owner = await link({ kind: "owner", person: personId });
+  await withEstate(app.db, { userId, estateId }, (access) =>
+    changeLivesHere(access, homeId, owner, { version: 1, livesHere: false }),
+  );
+  const { rows } = await db.query(
+    `select new.starts_at = old.ends_at as joined from occupancies old, occupancies new
+     where old.id = $1 and new.id <> old.id`,
+    [owner],
+  );
+  expect(rows).toEqual([{ joined: true }]);
+  // Someone who comes back later starts then, not where they left off.
+  await db.query("update occupancies set own_ends_at = clock_timestamp() where ends_at is null");
+  const back = await link({ kind: "owner", person: personId });
+  const later = await db.query(
+    `select (select starts_at from occupancies where id = $1)
+       > (select max(ends_at) from occupancies) as later`,
+    [back],
+  );
+  expect(later.rows).toEqual([{ later: true }]);
+});
+
+describe("temporary tables can't fool the rules", () => {
+  test("the API's role can't make them", async () => {
+    const { db } = await setUp();
+    await expect(db.query("create temp table homes (id uuid)")).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+
+  test("even if it could, the rules still read the real tables", async () => {
+    const { db, homeId, link } = await setUp();
+    await link({ kind: "owner" });
+    await watcher.query("grant temporary on database vento_test_db to vento_app");
+    try {
+      await db.query("create temp table occupancies (like public.occupancies)");
+      const archive = db.query("update public.homes set archived_at = now() where id = $1", [
+        homeId,
+      ]);
+      await expect(archive).rejects.toMatchObject({ constraint: "homes_archive_when_empty" });
+    } finally {
+      await watcher.query("revoke temporary on database vento_test_db from vento_app");
+    }
+  });
+
+  test("every function of ours fixes where it looks", async () => {
+    const { rows } = await watcher.query(`
+      select proname as name,
+             coalesce('search_path=pg_catalog, public, pg_temp' = any(proconfig), false)
+               or prosqlbody is not null as fixed
+      from pg_proc p
+      where pronamespace = 'public'::regnamespace
+        and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`);
+    expect(rows.length).toBeGreaterThanOrEqual(8);
+    expect(rows.filter(({ fixed }) => !fixed)).toEqual([]);
   });
 });
 
