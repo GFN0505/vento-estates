@@ -10,6 +10,11 @@ test-results/
 *.tsbuildinfo
 .DS_Store
 
+# Made by Expo when needed
+apps/*/android/
+apps/*/ios/
+expo-env.d.ts
+
 # Secrets never enter the repository
 .env
 .env.*

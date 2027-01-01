@@ -11,6 +11,10 @@
     "test": {
       "cache": false,
       "passThroughEnv": ["TEST_*"]
+    },
+    "@vento-living/resident#test": {
+      "dependsOn": ["@vento-living/db#test", "@vento-living/api#test"],
+      "cache": false
     }
   }
 }
