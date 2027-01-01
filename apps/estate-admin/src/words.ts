@@ -1,5 +1,5 @@
 import type { HistoryEntry, HomePerson, PersonToCheck } from "@vento-living/contracts";
-import type { EstateRole } from "@vento-living/domain";
+import { type EstateRole, lagosDate } from "@vento-living/domain";
 import { count, listNames, lower, showDate, showDay, trialReasonNames } from "@vento-living/ui-web";
 
 export const roleNames: Record<EstateRole, string> = {
@@ -45,7 +45,10 @@ export function inHouseholds<Person extends Linked>(people: readonly Person[]): 
  * "added by Mary while Acme Homes managed the estate, 4 Jan 2027". The company named is the one
  * that managed the estate on that day. Never say or hint where anyone works.
  */
-function whoStandsBehind({ reasons, standsBehind }: PersonToCheck): string | undefined {
+function whoStandsBehind(person: PersonToCheck): string | undefined {
+  const { reasons, addedByResident, standsBehind } = person;
+  // `whyCheck` says who added them. Until someone checks them, there is nobody else to name.
+  if (addedByResident && standsBehind?.did !== "checked") return undefined;
   if (!standsBehind) return "";
   const { did, name, at, companyThen } = standsBehind;
   if (did === "added" && reasons.includes("added_themselves")) return undefined;
@@ -61,13 +64,13 @@ export function sameForEveryone(people: readonly PersonToCheck[]): string | unde
   return first ? `Everyone here was ${first}.` : "We don't know who added the people here.";
 }
 
-/** Why this person is on the list, for the contact and managers. */
-export function whyCheck(person: PersonToCheck): string[] {
-  const { reasons } = person;
+/** What to know about this person before checking them, for the contact and managers. */
+export function whyCheck({ reasons, addedByResident }: PersonToCheck): string[] {
   const why: string[] = [];
   if (reasons.includes("was_manager")) why.push("Was a manager here before");
   if (reasons.includes("had_role")) why.push("Had a role here before");
-  if (reasons.includes("added_themselves")) why.push("Added themselves");
+  if (addedByResident) why.push("Added by the owner or tenant");
+  else if (reasons.includes("added_themselves")) why.push("Added themselves");
   return why;
 }
 
@@ -88,6 +91,7 @@ const withHousehold = (size: number | undefined) => (size ? `, with ${householdO
 /** One plain sentence for each entry. Who did it is shown beside it. */
 export function describeEntry({
   action,
+  createdAt,
   personName,
   homeLabel,
   companyName,
@@ -120,8 +124,14 @@ export function describeEntry({
     case "home.checked":
       return `Checked the people at ${home}`;
     case "occupancy.added":
+      if (details.kind === "household") return `Added ${person} to ${home} as a household member`;
       return `Added ${person} to ${home}${details.kind ? ` as ${lower(kindNames[details.kind])}` : ""}`;
     case "occupancy.ended":
+      // A resident removes someone straight away, and never chooses a last day. The entry doesn't
+      // say which it was, and this is true of a manager choosing today as well.
+      if (details.kind === "household" && details.lastDay === lagosDate(new Date(createdAt))) {
+        return `Ended ${person}'s access to ${home} on ${showDay(details.lastDay)}`;
+      }
       return details.lastDay
         ? `Set ${person}'s last day at ${home} to ${showDay(details.lastDay)}${withHousehold(details.household)}`
         : `Ended ${person}'s access to ${home}${withHousehold(details.household)}`;
@@ -133,6 +143,10 @@ export function describeEntry({
         : `Changed ${person} to living away from ${home}${
             details.household ? `. Ended access for ${householdOf(details.household)}` : ""
           }`;
+    case "occupancy.gate_answers_changed":
+      return details.on
+        ? `Allowed ${person} to answer gate requests at ${home}`
+        : `Stopped ${person} from answering gate requests at ${home}`;
     case "company.appointed":
       return `Appointed ${company} to manage the estate`;
     case "company.replaced":

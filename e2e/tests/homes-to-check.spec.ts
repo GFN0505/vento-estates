@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
-import type { HomeAnswer, HomesToCheck, HomeToCheck } from "@vento-living/contracts";
+import type {
+  HistoryPage,
+  HomeAnswer,
+  HomesToCheck,
+  HomeToCheck,
+  MyHomeAnswer,
+} from "@vento-living/contracts";
 import { homeToCheck, mockReads, refuse } from "../company-mocks.ts";
 import {
   type Actor,
@@ -427,6 +433,64 @@ test.describe("with made-up homes", () => {
     await expect(row(page, "House 1").getByText(/added by/i)).toHaveCount(1);
   });
 
+  test("someone a resident added is never said to be unknown, or added by a manager", async ({
+    page,
+    estate,
+  }) => {
+    const [tenant] = recent(1).people;
+    if (!tenant) throw new Error("The mock has no people");
+    const bola: HomeToCheck["people"][number] = {
+      ...tenant,
+      id: "bola",
+      fullName: "Bola Brother",
+      kind: "household",
+      underId: tenant.id,
+      addedByResident: true,
+      standsBehind: null,
+    };
+    const unknown = { ...tenant, standsBehind: null };
+    const check = {
+      did: "checked" as const,
+      name: "Mary Manager",
+      at: "2027-01-05T09:00:00.000Z",
+      companyThen: null,
+    };
+    await openMocked(page, estate.id, [
+      { ...recent(1), people: [tenant, bola] },
+      { ...recent(2), people: [tenant, { ...bola, reasons: [] }] },
+      { ...recent(3), people: [unknown, bola] },
+      {
+        ...recent(4),
+        people: [
+          { ...tenant, standsBehind: check },
+          { ...bola, standsBehind: check },
+        ],
+      },
+    ]);
+    const person = (home: string, name: string) =>
+      row(page, home)
+        .getByRole("list", { name: `People at ${home}` })
+        .getByRole("listitem")
+        .filter({ has: page.getByText(name, { exact: true }) });
+    for (const home of ["House 1", "House 2", "House 3", "House 4"]) {
+      const member = person(home, "Bola Brother");
+      await expect(member).toContainText("Household of Person 1");
+      await expect(member.getByText("Added by the owner or tenant", { exact: true })).toBeVisible();
+      await expect(member).not.toContainText(/we don't know|added themselves|mary/i);
+      await expect(person(home, "Person 1")).not.toContainText("owner or tenant");
+    }
+    // Nothing is said about everyone when it isn't true of everyone.
+    for (const home of ["House 1", "House 2", "House 3"]) {
+      await expect(row(page, home)).not.toContainText(/everyone here|the people here/i);
+    }
+    await expect(person("House 1", "Person 1")).toContainText("Added by Mary Manager");
+    await expect(person("House 3", "Person 1")).toContainText("We don't know who added them");
+    await expect(row(page, "House 4")).toContainText(
+      "Everyone here was last checked by Mary Manager, 5 Jan 2027.",
+    );
+    await expectNoSidewaysScroll(page);
+  });
+
   test("many homes in the End role dialog leave its title and buttons in view", async ({
     page,
     estate,
@@ -559,6 +623,67 @@ test("replacing a company lists the homes it added, until each is checked", asyn
   for (const home of ["Flat 1", "Flat 2", "Flat 9"]) {
     await expect(history.getByText(`Checked the people at ${home}`, { exact: true })).toBeVisible();
   }
+});
+
+test("what a tenant does to their household reads well, by the estate's own names", async ({
+  page,
+  estate,
+}) => {
+  const { contact, manager } = estate;
+  const guardPhone = testPhone();
+  await manager.giveRole("guard", "Gabriel Guard", guardPhone);
+  const tenantPhone = testPhone();
+  const homeId = await moveIn(manager, "Flat 2", "Tola Tenant", tenantPhone);
+  const tenant = await actAs(tenantPhone, estate.id);
+  const household = `/estate/my-homes/${homeId}/household`;
+  const add = (fullName: string, phone: string) =>
+    tenant.send<MyHomeAnswer>("POST", household, { fullName, phone });
+  await add("Gabby", guardPhone);
+  const { home } = await add("Bola Brother", testPhone());
+  const idOf = (name: string) => home.people.find((person) => person.name === name)?.id;
+  for (const answersGate of [true, false]) {
+    await tenant.send("PATCH", `${household}/${idOf("Gabby")}`, { answersGate });
+  }
+  await tenant.send("POST", `${household}/${idOf("Bola Brother")}/remove`);
+  await contact.send("DELETE", `/estate/roles/${manager.roleId}`);
+
+  await open(page, contact.phone, estate, "/homes-to-check");
+  const flat = row(page, "Flat 2");
+  await expect(flat).toContainText("Added by Mary Manager");
+  await expect(flat.getByText("Added by the owner or tenant", { exact: true })).toHaveCount(1);
+  await expect(flat).toContainText("Gabriel Guard");
+  await expect(flat).toContainText("Household of Tola Tenant");
+  await expect(flat).not.toContainText(/gabby|we don't know|added themselves|everyone here/i);
+
+  await flat.getByRole("link", { name: "Open home Flat 2" }).click();
+  const now = page.getByRole("list", { name: "People now" });
+  await expect(now.getByRole("listitem").filter({ hasText: "Gabriel Guard" })).toContainText(
+    "Household of Tola Tenant",
+  );
+  await expect(
+    page
+      .getByRole("list", { name: "Past people" })
+      .getByRole("listitem")
+      .filter({ hasText: "Bola Brother" }),
+  ).toContainText("Household of Tola Tenant");
+  await expect(page.getByRole("main")).not.toContainText("Gabby");
+
+  const { entries } = await contact.send<HistoryPage>("GET", "/estate/audit");
+  expect(JSON.stringify(entries)).not.toContain("Gabby");
+  await page.getByRole("link", { name: "History" }).click();
+  const byTola = page
+    .getByRole("list", { name: "Changes, newest first" })
+    .getByRole("listitem")
+    .filter({ hasText: "Tola Tenant, " });
+  await expect(byTola).toContainText([
+    /^Ended Bola Brother's access to Flat 2 on \d+ \w+ \d{4} Tola Tenant, /,
+    /^Stopped Gabriel Guard from answering gate requests at Flat 2 Tola Tenant, /,
+    /^Allowed Gabriel Guard to answer gate requests at Flat 2 Tola Tenant, /,
+    /^Added Bola Brother to Flat 2 as a household member Tola Tenant, /,
+    /^Added Gabriel Guard to Flat 2 as a household member Tola Tenant, /,
+  ]);
+  await expect(byTola).toHaveCount(5);
+  await expectNoSidewaysScroll(page);
 });
 
 test("ending a role names their home, which is then listed", async ({ page, estate }) => {

@@ -51,13 +51,13 @@ const groups = [
     group: "recent",
     title: "Recently added or checked",
     intro:
-      "The manager who added or last checked these people stopped managing within 90 days of doing it.",
+      "The manager who added or last checked someone here stopped managing within 90 days of doing it.",
   },
   {
     group: "other",
     title: "Other homes",
     intro:
-      "The manager who added or last checked these people has since stopped managing, or we don't know who added them.",
+      "The manager who added or last checked someone here has since stopped managing, or we don't know who added them.",
   },
 ] as const;
 
