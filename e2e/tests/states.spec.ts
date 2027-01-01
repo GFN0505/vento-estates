@@ -156,3 +156,29 @@ test("an unknown address inside an estate keeps one header and one page", async 
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("main")).toHaveCount(1);
 });
+
+test("opens in light mode, and keeps a choice of dark or the device's own", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/sign-in");
+  const card = page.getByRole("main");
+  const light = "rgb(255, 255, 255)";
+  const dark = "rgb(20, 24, 51)";
+  await expect(page.getByText("Vento Living", { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle("Sign in · Vento Living");
+  await expect(card).toHaveCSS("background-color", light);
+
+  // Tall enough to tap. Safari's own lists are not.
+  const list = await page.getByLabel("Appearance").boundingBox();
+  expect(list?.height).toBeGreaterThanOrEqual(44);
+  await page.getByLabel("Appearance").selectOption("Dark");
+  await expect(card).toHaveCSS("background-color", dark);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  await expect(card).toHaveCSS("background-color", dark);
+
+  await page.getByLabel("Appearance").selectOption("Follow my device");
+  await expect(card).toHaveCSS("background-color", light);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(card).toHaveCSS("background-color", dark);
+});

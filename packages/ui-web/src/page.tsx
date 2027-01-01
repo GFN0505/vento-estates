@@ -105,7 +105,7 @@ export function usePassedNotice(): string | undefined {
 /** Shown when a screen breaks. Nothing about the fault is shown or sent. */
 export function Crashed() {
   return (
-    <AppShell brand={brand.displayName}>
+    <AppShell>
       <EmptyState
         title="Something went wrong on this page"
         action={<Button onClick={() => window.location.reload()}>Load the page again</Button>}

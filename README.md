@@ -1,8 +1,8 @@
-# Vento Estates
+# Vento Living
 
 An app for gated residential estates in Nigeria: visitor access, bills, electricity, estate accounts and daily operations.
 
-Residents see the name **Vento**. Inside the company and in code this product is **Vento Estates**. It is separate from Vento Real Estate ERP, with its own repository and database.
+**Vento Living** is separate from Vento Real Estate, with its own repository and database.
 
 | Document                                               | What it covers                                           |
 | ------------------------------------------------------ | -------------------------------------------------------- |
@@ -14,6 +14,7 @@ Residents see the name **Vento**. Inside the company and in code this product is
 | [Architecture](docs/ARCHITECTURE.md)                   | How the system fits together                             |
 | [Decision records](docs/decisions/README.md)           | Choices made and why                                     |
 | [Delivery plan](docs/delivery-plan.md)                 | Stages and their definition of done                      |
+| [Brand](docs/brand.md) | Name, logo, colours, type and layout |
 | [Documentation map](docs/README.md) | Every document and when to update it |
 | [Open questions](docs/open-questions.md)               | What the owner, a lawyer or a provider must still settle |
 | [CLAUDE.md](CLAUDE.md)                                 | Working rules for anyone writing code here               |

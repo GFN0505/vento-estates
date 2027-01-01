@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Link } from "react-router";
 
@@ -39,9 +40,7 @@ export function StackedRow({
       <li ref={ref} tabIndex={ref ? -1 : undefined}>
         <Link className="row" to={to}>
           {text}
-          <span className="row-arrow" aria-hidden="true">
-            ›
-          </span>
+          <ChevronRight className="row-arrow" size={20} />
         </Link>
       </li>
     );

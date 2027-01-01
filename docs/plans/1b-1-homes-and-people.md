@@ -103,7 +103,7 @@ This locks the home and detects conflicts together. The second request waits, ma
 - The estate id is in the URL and sent as `x-estate-id`. Query keys start with it.
 - **Set react-query mutations to `networkMode: "always"` and `retry: false`.** The default holds offline changes and sends them later, which the spec forbids.
 - `no_estate_access`: clear that estate's cache, go to **Choose estate**. `401`: clear everything, go to **Sign in**. `changed`: refetch, keep typed details, show a notice.
-- Import only types from `contracts`. Move `brand` to `@vento-estates/config/brand`, so server settings code isn't bundled.
+- Import only types from `contracts`. Move `brand` to `@vento-living/config/brand`, so server settings code isn't bundled.
 
 | Path | Screen |
 |---|---|

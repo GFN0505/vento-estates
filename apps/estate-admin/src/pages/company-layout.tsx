@@ -1,4 +1,3 @@
-import { brand } from "@vento-living/config/brand";
 import { AppShell, Loaded, SignOut } from "@vento-living/ui-web";
 import { Outlet, useParams } from "react-router";
 import { useCompanyQuery } from "../company.ts";
@@ -11,7 +10,6 @@ export function CompanyLayout() {
   const paths = companyPathsOf(companyId);
   return (
     <AppShell
-      brand={brand.displayName}
       context={query.data?.company.name}
       nav={
         query.data

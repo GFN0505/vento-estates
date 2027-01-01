@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-living/config/brand";
 import type { MyEstates } from "@vento-living/contracts";
 import {
   AppShell,
@@ -24,7 +23,7 @@ export function ChooseEstate() {
     queryFn: () => api.get<MyEstates>("/me/estates"),
   });
   return (
-    <AppShell brand={brand.displayName} account={<SignOut />}>
+    <AppShell account={<SignOut />}>
       <Page title="Choose estate">
         {notice && <Notice tone="warning">{notice}</Notice>}
         <Loaded query={query}>

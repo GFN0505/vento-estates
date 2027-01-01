@@ -17,6 +17,8 @@ const port = Number(process.env.SITE_PORT ?? 5173);
 
 export default defineConfig({
   plugins: [react()],
+  // The icon and the light or dark setting, shared by both admin sites.
+  publicDir: "../../packages/ui-web/public",
   server: { host: "localhost", port, strictPort: true, proxy },
   preview: { host: "localhost", port, strictPort: true, proxy },
 });

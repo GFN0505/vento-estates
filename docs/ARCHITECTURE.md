@@ -27,7 +27,7 @@ apps/
   estate-admin/    React and Vite
   internal-admin/  React and Vite
 packages/
-  config/          Display name and checked environment settings
+  config/          Product name and checked environment settings
   contracts/       zod schemas shared by server and apps
   db/              Schema, migrations, row-level security, estate access
   domain/          Pure rules: money, permissions, passes, pricing
@@ -76,7 +76,7 @@ After 72 hours without sync, guards can still record entries and call the estate
 
 ## Payments
 
-Each estate is the merchant on its own Paystack account. Our collection charge goes to a Vento account set up as a split in that payment. See [decision 0001](decisions/0001-estate-owns-paystack-account.md).
+Each estate is the merchant on its own Paystack account. Our collection charge goes to our own account set up as a split in that payment. See [decision 0001](decisions/0001-estate-owns-paystack-account.md).
 
 1. The server works out every amount and creates the payment with our reference.
 2. The resident pays on Paystack's page.

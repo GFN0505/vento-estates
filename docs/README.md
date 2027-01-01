@@ -6,6 +6,7 @@ New here? Read PRODUCT, then DOMAIN, then the journeys.
 |---|---|---|
 | [PRODUCT](PRODUCT.md) | What we build, for whom, and what is out | The owner changes scope |
 | [DOMAIN](DOMAIN.md) | The agreed words | A new term appears |
+| [Brand](brand.md) | The name, logo, colours, type and layout | The owner changes the brand |
 | [Roles and permissions](roles-and-permissions.md) | Who can do what | A permission changes |
 | [Journeys](journeys/README.md) | The main tasks, step by step | A flow changes |
 | [SCREENS](SCREENS.md) | Every screen and its status | A screen is added or changed |

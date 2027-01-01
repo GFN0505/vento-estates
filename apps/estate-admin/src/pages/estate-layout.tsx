@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { brand } from "@vento-living/config/brand";
 import type { EstateAnswer } from "@vento-living/contracts";
 import { can, type Permission } from "@vento-living/domain";
 import {
@@ -31,7 +30,6 @@ export function EstateLayout() {
   ];
   return (
     <AppShell
-      brand={brand.displayName}
       context={estate?.name}
       nav={estate ? sections.filter(({ needs }) => can(estate.roles, needs)) : []}
       account={<SignOut />}

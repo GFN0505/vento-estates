@@ -4,6 +4,8 @@ What people using the product will notice. Nothing has been released yet.
 
 ## Unreleased
 
+- The product is now called Vento Living, with a new logo, colours and type.
+- Dark mode on both admin sites. They open in light mode, and can follow your device.
 - Sign in with a phone number and a one-time code.
 - Estates, with an owner contact, managers, committee members, staff and guards.
 - A permanent record of who changed what.

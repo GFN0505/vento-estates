@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { brand } from "@vento-living/config/brand";
 import type { CodeSent, RequestCodeBody, SignedIn, VerifyCodeBody } from "@vento-living/contracts";
 import {
   AppShell,
@@ -22,7 +21,7 @@ export function SignIn() {
   const [requestId, setRequestId] = useState<string>();
   const notice = usePassedNotice();
   return (
-    <AppShell brand={brand.displayName}>
+    <AppShell look="sign-in">
       {requestId === undefined ? (
         <AskForCode phone={phone} setPhone={setPhone} onSent={setRequestId} notice={notice} />
       ) : (
