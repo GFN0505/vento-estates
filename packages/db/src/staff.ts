@@ -131,7 +131,10 @@ export async function renewStaffLink(
   return member;
 }
 
-/** The database clears their invite and passkey too. The record of what they did stays. */
+/**
+ * The database clears their invite and passkey too, ends their sessions, and cancels unused links
+ * they made. The record of what they did stays.
+ */
 export async function removeStaff(access: StaffAccess, target: { id: string; version: number }) {
   const member = await change(access, target, { removedAt: sql`now()` as never });
   await recordStaffAction(access.tx, { action: "staff.removed", targetId: target.id });
@@ -161,7 +164,13 @@ export async function inviteAdminByCommand(
     await tx
       .update(platformStaff)
       .set({ ...noInvite, version: oneUp })
-      .where(and(admins, isNotNull(platformStaff.inviteHash)));
+      .where(
+        and(
+          // With every passkey in doubt, so is every link that was made with one.
+          input.lostPasskeys ? undefined : eq(platformStaff.role, "admin"),
+          isNotNull(platformStaff.inviteHash),
+        ),
+      );
     await insertMember(tx, { ...input, role: "admin" });
     await setStaffScope(tx, input.id);
     await recordStaffAction(tx, {

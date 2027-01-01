@@ -232,7 +232,16 @@ export function createStaffApp({ db, origin, clientAddress }: StaffAppOptions) {
   app.patch("/estates/:id/contact-name", async (c) => {
     const id = readId(c.req.param("id"));
     const names = await readBody(c, correctContactNameBody);
-    await inAccount(c, "accounts.edit", id, (access) => correctContactName(access, names));
+    const result = await inAccount(c, "accounts.edit", id, (access) =>
+      correctContactName(access, names),
+    );
+    if (result === "too_many_tries") {
+      throw new Refusal(429, "too_many_tries", "Too many wrong names. Please wait an hour.");
+    }
+    if (result === "name_differs") {
+      const message = "That isn't the contact's name as it is now. Nothing was changed.";
+      throw new Refusal(409, "name_differs", message);
+    }
     return c.body(null, 204);
   });
 

@@ -120,6 +120,8 @@ export type ActivityAction =
   | "electricity.changed"
   | "person.renamed"
   // Ours only.
+  /** Gave a wrong name for the contact of `estate`, so nothing changed. */
+  | "person.rename_refused"
   | "staff.invited"
   /** By the command on our server. `staffName` is the admin it invited. */
   | "staff.invited_by_command"

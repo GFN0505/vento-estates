@@ -3,8 +3,9 @@ import { migrate } from "../src/migrate.ts";
 import { resetTestDatabase, testUrls } from "../src/testing.ts";
 
 /**
- * Applies `0005` on top of an estate that was there before it, as will happen to real data.
- * `staff.test.ts` checks the result.
+ * Applies `0005` on top of an estate and two sessions that were there before it, as will happen
+ * to real data. One session is for a number that was already blocked. `staff.test.ts` checks the
+ * result.
  */
 export const setup = async () => {
   await resetTestDatabase("db", "0004_harden_homes.sql");
@@ -30,6 +31,19 @@ export const setup = async () => {
     await before.query("commit");
   } finally {
     await before.end();
+  }
+  const database = new pg.Client({ connectionString: owner });
+  await database.connect();
+  try {
+    await database.query(`
+      with people as (
+        insert into users (phone, status)
+        values ('+2348099000001', 'active'), ('+2348099000002', 'blocked') returning id, phone
+      )
+      insert into sessions (user_id, token_hash, client, expires_at)
+      select id, sha256(phone::bytea), 'web', now() + interval '1 day' from people`);
+  } finally {
+    await database.end();
   }
   await migrate(owner);
 };

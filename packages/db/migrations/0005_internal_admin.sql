@@ -6,6 +6,14 @@ create function current_staff_id() returns uuid language sql stable
 create function lagos_today() returns date language sql stable
   return (now() at time zone 'Africa/Lagos')::date;
 
+-- The same as tidyText() in packages/domain: no characters that show as nothing, single spaces,
+-- and each accent stored one way. Capitals stay as they are. A test compares the two.
+create function tidy_name(name text) returns text language sql immutable
+  return normalize(btrim(regexp_replace(regexp_replace(name,
+    '[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]',
+    '', 'g'),
+    '[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+', ' ', 'g'), ' '), NFC);
+
 -- Our staff -------------------------------------------------------------------
 -- None of these tables belongs to an estate, and the API that estates use gets no grant on them.
 
@@ -16,6 +24,8 @@ create table platform_staff (
   version            integer not null default 1,
   invite_hash        bytea unique,
   invite_expires_at  timestamptz,
+  -- Who made the live link. Only the trigger below sets it. Empty for the command on our server.
+  invited_by         uuid references platform_staff (id),
   credential_id      text unique,
   public_key         bytea,
   counter            bigint,
@@ -35,12 +45,12 @@ grant update (role, version, invite_hash, invite_expires_at, credential_id, publ
 create function platform_staff_rules() returns trigger language plpgsql
 set search_path = pg_catalog, public, pg_temp as $$
 begin
-  if old.removed_at is not null then
+  if tg_op = 'UPDATE' and old.removed_at is not null then
     raise exception 'a removed member of staff can''t change'
       using errcode = 'check_violation', constraint = 'platform_staff_removed';
   end if;
   -- So an admin always remains: whoever removes the others can't remove themselves.
-  if old.id = current_staff_id()
+  if tg_op = 'UPDATE' and old.id = current_staff_id()
      and (new.role, new.removed_at, new.invite_hash, new.invite_expires_at, new.credential_id,
           new.public_key)
          is distinct from
@@ -57,9 +67,14 @@ begin
     new.public_key := null;
     new.counter := null;
   end if;
+  if new.invite_hash is null then
+    new.invited_by := null;
+  elsif tg_op = 'INSERT' or new.invite_hash is distinct from old.invite_hash then
+    new.invited_by := current_staff_id();
+  end if;
   return new;
 end $$;
-create trigger platform_staff_rules before update on platform_staff
+create trigger platform_staff_rules before insert or update on platform_staff
   for each row execute function platform_staff_rules();
 
 -- A session works only while the staff row still has the passkey that opened it.
@@ -76,6 +91,27 @@ grant select on platform_sessions to vento_platform;
 grant insert (staff_id, credential_id, token_hash, expires_at) on platform_sessions
   to vento_platform;
 grant update (ended_at) on platform_sessions to vento_platform;
+create index platform_sessions_live on platform_sessions (staff_id) where ended_at is null;
+
+-- What must happen with a change to someone's access, in the same transaction.
+create function platform_staff_follow_up() returns trigger language plpgsql
+set search_path = pg_catalog, public, pg_temp as $$
+begin
+  -- Ended for good, so setting up the same passkey again can't bring a session back.
+  if old.credential_id is not null and new.credential_id is distinct from old.credential_id then
+    update platform_sessions set ended_at = now() where staff_id = new.id and ended_at is null;
+  end if;
+  -- Or someone who is no longer an admin could come back through a link they made earlier.
+  if old.role = 'admin' and old.removed_at is null
+     and (new.role <> 'admin' or new.removed_at is not null) then
+    update platform_staff
+      set invite_hash = null, invite_expires_at = null, version = version + 1
+      where invited_by = new.id;
+  end if;
+  return null;
+end $$;
+create trigger platform_staff_follow_up after update on platform_staff
+  for each row execute function platform_staff_follow_up();
 
 create table platform_challenges (
   id          uuid primary key default uuidv7(),
@@ -132,6 +168,8 @@ create table platform_activity (
   details          jsonb not null default '{}',
   created_at       timestamptz not null default now()
 );
+create index platform_activity_estate on platform_activity (about_estate_id);
+create index platform_activity_staff on platform_activity (staff_id, created_at);
 grant select on platform_activity to vento_platform;
 grant insert (action, about_estate_id, target_id, details) on platform_activity to vento_platform;
 create trigger platform_activity_append_only before update or delete on platform_activity
@@ -166,6 +204,8 @@ alter table login_codes add column sign_in_round integer;
 alter table sessions add column sign_in_round integer not null default 1;
 -- From now on the server must say which round.
 alter table sessions alter column sign_in_round drop default;
+-- Numbers blocked before this count as blocked once, so their old sessions stay dead too.
+update users set sign_in_round = 2 where status = 'blocked';
 
 -- What platform staff can reach -----------------------------------------------
 
@@ -198,7 +238,8 @@ create policy inside_functions on estate_roles to vento_owner
 
 -- Sets up the chosen estate with its owner contact. One function, so staff can never add a
 -- contact to an estate that exists. A repeat must match in every detail, or a wrong phone number
--- could look as if it had been corrected.
+-- could look as if it had been corrected. It must also come from whoever set the estate up, or
+-- other staff could use it to check guesses about the contact.
 create function set_up_estate(
   estate_name text, estate_state text, estate_type text, contact_name text, contact_phone text
 ) returns table (repeated boolean, person_id uuid, role_id uuid)
@@ -215,6 +256,10 @@ begin
 
   if new_estate is null then
     if not exists (
+      select 1 from platform_activity a
+      where a.about_estate_id = current_estate_id() and a.action = 'estate.created'
+        and a.staff_id = current_staff_id()
+    ) or not exists (
       select 1 from estates e
       join estate_people p on p.estate_id = e.id
       join estate_roles r on r.estate_id = e.id and r.person_id = p.id
@@ -238,13 +283,15 @@ begin
       values (new_estate, contact, 'principal') returning false, r.person_id, r.id;
 end $$;
 
--- Null when the name differs or there is no contact. The caller learns nothing more.
+-- Null when the name differs, there is no contact, or the new name is the same. The caller learns
+-- nothing more.
 create function correct_contact_name(previous_name text, new_name text) returns uuid
 language sql security definer set search_path = pg_catalog, public, pg_temp
 begin atomic
   update estate_people p set full_name = new_name
     from estate_roles r
-    where p.estate_id = current_estate_id() and p.full_name = previous_name
+    where p.estate_id = current_estate_id() and tidy_name(p.full_name) = tidy_name(previous_name)
+      and tidy_name(previous_name) <> tidy_name(new_name)
       and r.estate_id = p.estate_id and r.person_id = p.id
       and r.role = 'principal' and r.ended_at is null
     returning p.id;

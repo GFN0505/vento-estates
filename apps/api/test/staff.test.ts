@@ -73,6 +73,59 @@ test("a new link stops the old passkey, its sessions and the older link", async 
   ]);
 });
 
+test("setting up the same passkey again doesn't bring an old session back", async () => {
+  const staff = await newStaff(admin, "operations");
+  const { link } = (await change(admin, staff, "new-link")).body;
+  expect((await setUpPasskey(tokenOf(link), staff.device)).status).toBe(204);
+  expect(await status(staff)).toBe(401);
+  const again = await signInWith(staff.device);
+  expect((await staffCall("GET", "/me", { cookie: again.cookie })).status).toBe(200);
+});
+
+test.each(["remove", "role"] as const)(
+  "after an admin's %s, links they made stop, even with ids in capitals",
+  async (action) => {
+    const other = await newAdmin();
+    const made = await invite(other, "admin");
+    const renewed = await newStaff(admin, "support");
+    const { link } = (await change(other, renewed, "new-link")).body;
+    const mine = await invite(admin, "support");
+    const ended = await change(admin, other, action, { id: other.id.toUpperCase() });
+    expect(ended.status).toBe(200);
+    for (const dead of [made.link, link]) {
+      const late = await setUpPasskey(tokenOf(dead), newDevice(staffOrigin));
+      expect(late.code).toBe("link_not_valid");
+    }
+    for (const id of [made.member.id, renewed.id]) {
+      expect(await memberNow(admin, id)).toMatchObject({ status: "needs_link" });
+    }
+    expect((await setUpPasskey(tokenOf(mine.link), newDevice(staffOrigin))).status).toBe(204);
+  },
+);
+
+test("an admin removed while someone finishes their link: never both", async () => {
+  for (let round = 0; round < 5; round++) {
+    const other = await newAdmin();
+    const { link, member } = await invite(other, "admin");
+    const device = newDevice(staffOrigin);
+    const body = { token: tokenOf(link) };
+    const started = (await staffCall("POST", "/auth/setup/start", { body })).body;
+    const answer = device.create(started.options);
+    const { version } = await memberNow(admin, other.id);
+    const [removed, finished] = await Promise.all([
+      change(admin, other, "remove", { version }),
+      staffCall("POST", "/auth/setup/finish", {
+        body: { ...body, challengeId: started.challengeId, answer },
+      }),
+    ]);
+    expect(removed.status).toBe(200);
+    expect([204, 410]).toContain(finished.status);
+    expect((await memberNow(admin, member.id)).status).toBe(
+      finished.status === 204 ? "active" : "needs_link",
+    );
+  }
+});
+
 test("a new role applies to the next request", async () => {
   const staff = await newStaff(admin, "operations");
   const block = () =>

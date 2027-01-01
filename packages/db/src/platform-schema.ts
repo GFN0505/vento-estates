@@ -12,6 +12,8 @@ export const platformStaff = pgTable("platform_staff", {
   version: integer("version").notNull().default(1),
   inviteHash: bytea("invite_hash"),
   inviteExpiresAt: time("invite_expires_at"),
+  /** Who made the live link. The database sets it. */
+  invitedBy: uuid("invited_by"),
   credentialId: text("credential_id"),
   publicKey: bytea("public_key"),
   counter: bigint("counter", { mode: "number" }),

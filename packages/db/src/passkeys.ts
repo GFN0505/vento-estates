@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { recordStaffAction } from "./activity.ts";
 import type { Database } from "./client.ts";
 import { platformChallenges, platformStaff } from "./platform-schema.ts";
@@ -7,8 +7,11 @@ import { setStaffScope, takeLock } from "./staff-access.ts";
 
 export const passkeyLimits = {
   challengeMinutes: 5,
-  /** Unused ones at a time from one place. */
-  challengesPerAddress: 20,
+  /**
+   * Unused ones at a time from one place. This only stops the table growing without end. It
+   * doesn't need to limit guessing, and a low number would let one office lock itself out.
+   */
+  challengesPerAddress: 300,
   sessionHours: 8,
 } as const;
 
@@ -136,7 +139,16 @@ export async function startStaffSession(
     const [member] = await tx
       .update(platformStaff)
       .set({ counter })
-      .where(holds(credentialId))
+      .where(
+        and(
+          holds(credentialId),
+          // A device that counts must go up each time. Most passkeys always say 0.
+          or(
+            lt(platformStaff.counter, counter),
+            counter === 0 ? eq(platformStaff.counter, 0) : undefined,
+          ),
+        ),
+      )
       .returning({
         id: platformStaff.id,
         fullName: platformStaff.fullName,

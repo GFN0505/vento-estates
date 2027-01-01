@@ -1,6 +1,6 @@
 import type { SettingsAnswer } from "@vento-estates/contracts";
 import { testPhone } from "@vento-estates/db/testing";
-import { lagosDate, type StaffRole, staffRoles } from "@vento-estates/domain";
+import { lagosDate, type StaffRole, staffRoles, tidyText } from "@vento-estates/domain";
 import { beforeAll, describe, expect, test } from "vitest";
 import { addPerson, askForCode, call, newEstate, sent, signIn } from "./helpers.ts";
 import {
@@ -106,6 +106,29 @@ describe("setting up an estate", () => {
       });
       expect(again).toMatchObject({ status: 409, code: "already_set_up" });
     }
+  });
+
+  test("only whoever set it up can repeat it, so others can't check guesses", async () => {
+    const details = estateDetails();
+    await setUpEstate(operations, details);
+    const wrong = { ...details, contact: { ...details.contact, phone: testPhone() } };
+    const answers = [];
+    for (const body of [details, wrong]) {
+      const {
+        status,
+        code,
+        body: answer,
+      } = await staffCall("POST", "/estates", {
+        ...admin,
+        body,
+      });
+      answers.push([status, code, answer.error.message]);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]?.slice(0, 2)).toEqual([409, "already_set_up"]);
+    expect((await staffCall("POST", "/estates", { ...operations, body: details })).status).toBe(
+      201,
+    );
   });
 
   test("the contact may already belong to another estate, and nobody is told", async () => {
@@ -230,9 +253,9 @@ describe("one estate's trial", () => {
 });
 
 describe("the contact's name", () => {
-  const correct = (id: string, previousName: string, fullName: string) =>
+  const correct = (id: string, previousName: string, fullName: string, by = operations) =>
     staffCall("PATCH", `/estates/${id}/contact-name`, {
-      ...operations,
+      ...by,
       body: { previousName, fullName },
     });
 
@@ -248,8 +271,14 @@ describe("the contact's name", () => {
     const entries = await history(manager);
     expect(actions(entries).filter((action) => action === "person.renamed")).toHaveLength(1);
     expect(entries[0]).toMatchObject({ actorName: null, actorId: null, personName: "Ada Obi" });
-    const mine = (await activityPage(admin)).find((e) => e.estate?.id === estate.id);
-    expect(mine).toMatchObject({ action: "person.renamed", staffName: operations.fullName });
+    const mine = (await activityPage(admin)).filter((e) => e.estate?.id === estate.id);
+    expect(new Set(mine.map(({ staffName }) => staffName))).toEqual(new Set([operations.fullName]));
+    expect(actions(mine)).toEqual([
+      "person.rename_refused",
+      "person.renamed",
+      ...Array(3).fill("person.rename_refused"),
+      "estate.created",
+    ]);
     const { people } = (await call("GET", "/estate/people", contact)).body;
     expect(people.map((p: { fullName: string }) => p.fullName).sort()).toEqual([
       "A manager",
@@ -257,13 +286,80 @@ describe("the contact's name", () => {
     ]);
   });
 
-  test("twice at once is recorded once, and the same name records nothing", async () => {
+  test("twice at once is recorded once", async () => {
     const estate = await setUpEstate(operations);
     const results = await Promise.all(
       [1, 2].map(() => correct(estate.id, "Owner Contact", "Ada Obi")),
     );
     expect(codes(results)).toEqual(["done", "name_differs"]);
-    expect((await correct(estate.id, "Ada Obi", "Ada Obi")).status).toBe(204);
+    expect(actions(await history(await contactOf(estate)))).toEqual([
+      "person.renamed",
+      "role.given",
+      "estate.created",
+    ]);
+  });
+
+  test("the same name again is refused, right or wrong, so it can't check a guess", async () => {
+    const staff = await newStaff(admin, "operations");
+    const estate = await setUpEstate(staff);
+    const answers = [];
+    for (const name of ["Owner Contact", " Owner\u200b  Contact ", "Someone Else"]) {
+      const { status, body } = await correct(estate.id, name, tidyText(name), staff);
+      answers.push([status, body.error.code, body.error.message]);
+    }
+    expect(answers).toEqual(
+      Array(3).fill([400, "invalid_input", "The new name is the same as the old one."]),
+    );
+    expect(actions(await activityBy(staff))).toEqual(["estate.created", "staff.passkey_set_up"]);
+  });
+
+  test("spaces, accents and invisible characters don't matter, and capitals do", async () => {
+    const details = estateDetails();
+    details.contact.fullName = "Zoë Ọ̀ṣun".normalize("NFC");
+    const estate = await setUpEstate(operations, details);
+    expect((await correct(estate.id, "zoë Ọ̀ṣun", "Ada Obi")).code).toBe("name_differs");
+    const typed = ` Zo\u200be\u0308   ${"Ọ̀ṣun".normalize("NFD")}\u2060`;
+    expect((await correct(estate.id, typed, "Ada Obi")).status).toBe(204);
+
+    // As saved before names were tidied.
+    await owner.query("begin");
+    await owner.query("select set_config('app.estate_id', $1, true)", [estate.id]);
+    const { rowCount } = await owner.query("update estate_people set full_name = $1", [
+      `Ada\u200b  ${"Ọbí".normalize("NFD")} `,
+    ]);
+    await owner.query("commit");
+    expect(rowCount).toBe(1);
+    expect((await correct(estate.id, "Ada Ọbí", "Bola Ade")).status).toBe(204);
+    const { people } = (await call("GET", "/estate/people", await contactOf(estate))).body;
+    expect(people[0].fullName).toBe("Bola Ade");
+  });
+
+  test("a wrong name is recorded for us, and ten in an hour is the limit for one person", async () => {
+    const [staff, other] = [
+      await newStaff(admin, "operations"),
+      await newStaff(admin, "operations"),
+    ];
+    const estate = await setUpEstate(operations);
+    const guesses = await Promise.all(
+      Array.from({ length: 14 }, (_, i) => correct(estate.id, `Guess ${i}`, "Ada Obi", staff)),
+    );
+    expect(guesses.filter((r) => r.status === 409 && r.code === "name_differs")).toHaveLength(10);
+    expect(guesses.filter((r) => r.status === 429 && r.code === "too_many_tries")).toHaveLength(4);
+    // Even the right name has to wait, or the limit would only slow down the last guess.
+    expect((await correct(estate.id, "Owner Contact", "Ada Obi", staff)).code).toBe(
+      "too_many_tries",
+    );
+    const mine = (await activityPage(admin)).filter(({ staffId }) => staffId === staff.id);
+    expect(mine.filter(({ action }) => action === "person.rename_refused")).toHaveLength(10);
+    expect(mine[0]).toMatchObject({
+      action: "person.rename_refused",
+      staffName: staff.fullName,
+      estate: { id: estate.id, name: "Palm Court" },
+      member: null,
+      details: {},
+    });
+    expect(JSON.stringify(mine)).not.toContain("Guess");
+    expect((await correct(estate.id, "Owner Contact", "Ada Obi", other)).status).toBe(204);
     expect(actions(await history(await contactOf(estate)))).toEqual([
       "person.renamed",
       "role.given",

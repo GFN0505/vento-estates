@@ -6,9 +6,10 @@ import {
   type ManagementType,
   type TrialReason,
 } from "@vento-estates/domain";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { recordAccountAction, recordStaffAction } from "./activity.ts";
 import { recordAudit } from "./audit.ts";
+import { platformActivity } from "./platform-schema.ts";
 import { Refused } from "./refused.ts";
 import { estates } from "./schema.ts";
 import { masterElectricityIsOn } from "./settings.ts";
@@ -123,20 +124,40 @@ export async function switchEstateElectricity(access: AccountAccess, on: boolean
   return getAccount(access);
 }
 
-/** Only the owner contact's, and only by giving the name as it is now. */
+export const correctionLimits = { refusedPerHour: 10 } as const;
+
+/**
+ * Only the owner contact's, and only by giving the name as it is now. A refusal is an answer and
+ * not an error, because an error would undo the record of it.
+ */
 export async function correctContactName(
   access: AccountAccess,
   { previousName, fullName }: { previousName: string; fullName: string },
-): Promise<void> {
+): Promise<"corrected" | "name_differs" | "too_many_tries"> {
+  const { tx, staffId, estateId } = access;
   await getAccount(access);
-  const { rows } = await access.tx.execute<{ personId: string | null }>(
+  // One at a time for each person, so the limit can't be raced.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${staffId}, 0))`);
+  const refused = await tx.$count(
+    platformActivity,
+    and(
+      eq(platformActivity.staffId, staffId),
+      eq(platformActivity.action, "person.rename_refused"),
+      gt(platformActivity.createdAt, sql`now() - interval '1 hour'`),
+    ),
+  );
+  if (refused >= correctionLimits.refusedPerHour) return "too_many_tries";
+
+  const { rows } = await tx.execute<{ personId: string | null }>(
     sql`select correct_contact_name(${previousName}, ${fullName}) as "personId"`,
   );
   const personId = rows[0]?.personId;
-  if (!personId) throw new Refused("name_differs");
-  if (fullName !== previousName) {
-    await recordAccountAction(access, { action: "person.renamed", targetId: personId });
+  if (!personId) {
+    await recordStaffAction(tx, { action: "person.rename_refused", estateId });
+    return "name_differs";
   }
+  await recordAccountAction(access, { action: "person.renamed", targetId: personId });
+  return "corrected";
 }
 
 /** Says nothing about whether the number had an account or was blocked already. */

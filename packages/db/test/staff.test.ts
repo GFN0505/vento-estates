@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { tidyText } from "@vento-estates/domain";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -12,6 +13,7 @@ import {
   readAudit,
   redeemLoginCode,
   saveLoginCode,
+  savePasskey,
   startStaffSession,
   withStaff,
 } from "../src/index.ts";
@@ -22,8 +24,10 @@ const urls = testUrls("db");
 const app = connect(urls.app);
 const platform = connect(urls.platform);
 const owner = new pg.Client({ connectionString: urls.owner });
-beforeAll(() => owner.connect());
-afterAll(() => Promise.all([app.close(), platform.close(), owner.end()]));
+// `owner` watches who is waiting, so a change that waits needs its own connection.
+const owner2 = new pg.Client({ connectionString: urls.owner });
+beforeAll(() => Promise.all([owner.connect(), owner2.connect()]));
+afterAll(() => Promise.all([app.close(), platform.close(), owner.end(), owner2.end()]));
 
 const newEstate = (phone = testPhone()) =>
   createEstate(platform.db, {
@@ -84,6 +88,29 @@ describe("an estate from before this migration", () => {
     );
     expect(entries).toMatchObject([{ action: "estate.created", actorId: null, actorName: null }]);
   });
+});
+
+test("sessions from before this migration last, unless the number was blocked", async () => {
+  const session = (phone: string) =>
+    findSession(app.db, createHash("sha256").update(phone).digest());
+  const [active, blocked] = ["+2348099000001", "+2348099000002"];
+  expect(await session(active)).not.toBeNull();
+  expect(await session(blocked)).toBeNull();
+  await asStaff({}, sql`select set_phone_blocked(${blocked}, false)`);
+  expect(await session(blocked)).toBeNull();
+});
+
+test("the database tidies names exactly as the server does", async () => {
+  // Every character there is, except the ones text can't hold.
+  const { rows } = await owner.query<{ code: number; tidied: string }>(`
+    select code, tidy_name(' a' || chr(code) || ' b ') as tidied
+    from generate_series(1, 1114111) code
+    where code not between 55296 and 57343`);
+  expect(rows).toHaveLength(1_114_111 - 2048);
+  const different = rows.filter(
+    ({ code, tidied }) => tidied !== tidyText(` a${String.fromCodePoint(code)} b `),
+  );
+  expect(different.map(({ code }) => code.toString(16))).toEqual([]);
 });
 
 test("the value in force is the newest row for the latest start date that has come", async () => {
@@ -237,6 +264,101 @@ describe("staff rows", () => {
     expect(rows[0]).toEqual({ credential_id: null, public_key: null, counter: null, recent: true });
     expect((await change(sql`removed_at = null`)).refused).toBe("platform_staff_removed");
     expect((await change(sql`role = 'admin'`)).refused).toBe("platform_staff_removed");
+  });
+});
+
+describe("links made by an admin", () => {
+  const removal = sql`removed_at = now()`;
+  const demotion = sql`role = 'support'`;
+  const change = (by: string, id: string, set: ReturnType<typeof sql>) =>
+    asStaff({ staffId: by }, sql`update platform_staff set ${set} where id = ${id}`);
+  async function invite(by: string) {
+    const [id, inviteHash] = [crypto.randomUUID(), randomBytes(32)];
+    const made = await asStaff(
+      { staffId: by },
+      sql`insert into platform_staff (id, full_name, role, invite_hash, invite_expires_at)
+          values (${id}, 'Invited', 'admin', ${inviteHash}, now() + interval '1 day')`,
+    );
+    expect(made.refused).toBeNull();
+    return { id, inviteHash };
+  }
+  const row = async (id: string) =>
+    (
+      await owner.query(
+        `select invited_by as by, invite_hash is not null as link, credential_id is not null as passkey,
+                version from platform_staff where id = $1`,
+        [id],
+      )
+    ).rows[0];
+  const finish = ({ id, inviteHash }: { id: string; inviteHash: Buffer }) =>
+    savePasskey(platform.db, {
+      staffId: id,
+      inviteHash,
+      credentialId: randomBytes(16).toString("base64url"),
+      publicKey: Buffer.from("x"),
+      counter: 0,
+    }).then(
+      () => "saved",
+      (error) => error.code,
+    );
+
+  test("name their maker, whatever the server says", async () => {
+    const [me, other] = [await newStaff(), await newStaff()];
+    const { id } = await invite(me.id);
+    expect(await row(id)).toMatchObject({ by: me.id, link: true });
+    const forged = await change(me.id, id, sql`invited_by = ${other.id}`);
+    expect(forged.refused).toContain("permission denied");
+    // A new link belongs to whoever made that one.
+    await change(other.id, id, sql`invite_hash = ${randomBytes(32)}`);
+    expect(await row(id)).toMatchObject({ by: other.id });
+  });
+
+  test.each([
+    ["is removed", removal],
+    ["stops being an admin", demotion],
+  ])("stop when their maker %s, and other admins' links don't", async (_name, set) => {
+    const [me, them] = [await newStaff(), await newStaff()];
+    const [mine, theirs] = [await invite(me.id), await invite(them.id)];
+    expect((await change(me.id, them.id, set)).refused).toBeNull();
+    expect(await row(theirs.id)).toEqual({ by: null, link: false, passkey: false, version: 2 });
+    expect(await row(mine.id)).toMatchObject({ by: me.id, link: true, version: 1 });
+    expect(await finish(theirs)).toBe("link_not_valid");
+    expect(await finish(mine)).toBe("saved");
+  });
+
+  test("finishing set-up while the maker is removed: removal first, and it is refused", async () => {
+    const maker = await newStaff();
+    const invited = await invite(maker.id);
+    let finished: Promise<string> | undefined;
+    await holding(
+      "update platform_staff set removed_at = now() where id = $1",
+      [maker.id],
+      async (held) => {
+        finished = finish(invited);
+        await untilWaitingFor(held);
+      },
+    );
+    expect(await finished).toBe("link_not_valid");
+    expect(await row(invited.id)).toMatchObject({ link: false, passkey: false });
+  });
+
+  test("finishing set-up while the maker is removed: set-up first, and it stays", async () => {
+    const maker = await newStaff();
+    const invited = await invite(maker.id);
+    let removed: Promise<unknown> | undefined;
+    await holding(
+      `update platform_staff set invite_hash = null, invite_expires_at = null,
+         credential_id = $2, public_key = 'x', counter = 0 where id = $1`,
+      [invited.id, randomBytes(16).toString("base64url")],
+      async (held) => {
+        removed = owner2.query("update platform_staff set removed_at = now() where id = $1", [
+          maker.id,
+        ]);
+        await untilWaitingFor(held);
+      },
+    );
+    await removed;
+    expect(await row(invited.id)).toMatchObject({ link: false, passkey: true });
   });
 });
 
@@ -395,6 +517,24 @@ describe("staff sessions", () => {
     expect(await works(tokenHash)).toBe(false);
   });
 
+  test("a counter must go up, unless the device never counts", async () => {
+    const start = (credentialId: string, counter: number) =>
+      startStaffSession(platform.db, { credentialId, counter, tokenHash: randomBytes(32) }).then(
+        () => "in",
+        (error) => error.code,
+      );
+    const counts = await newStaff();
+    // Two answers checked against the same saved counter, as from a copied key.
+    const both = await Promise.all([start(counts.credentialId, 5), start(counts.credentialId, 5)]);
+    expect(both.sort()).toEqual(["in", "wrong_passkey"]);
+    expect(await start(counts.credentialId, 4)).toBe("wrong_passkey");
+    expect(await start(counts.credentialId, 0)).toBe("wrong_passkey");
+    expect(await start(counts.credentialId, 6)).toBe("in");
+    const never = await newStaff();
+    const zeros = await Promise.all([start(never.credentialId, 0), start(never.credentialId, 0)]);
+    expect(zeros).toEqual(["in", "in"]);
+  });
+
   test("the staff member doesn't stay on the connection", async () => {
     const single = connect(urls.platform, { max: 1 });
     try {
@@ -463,7 +603,27 @@ describe("the command that invites an admin", () => {
     expect(results.map(({ id }) => id)).toContain(rows[0].id);
   });
 
-  test("leaves other staff alone", async () => {
+  test("cancels everyone's unused links when all passkeys are lost, and only then", async () => {
+    await clearAdmins();
+    const { rows } = await owner.query(
+      `insert into platform_staff (full_name, role, invite_hash, invite_expires_at)
+       values ('Invited', 'support', $1, now() + interval '1 day') returning id`,
+      [randomBytes(32)],
+    );
+    const hasLink = async () =>
+      (
+        await owner.query(
+          "select invite_hash is not null as link from platform_staff where id = $1",
+          [rows[0].id],
+        )
+      ).rows[0].link;
+    expect((await run()).invited).toBe(true);
+    expect(await hasLink()).toBe(true);
+    expect((await run(true)).invited).toBe(true);
+    expect(await hasLink()).toBe(false);
+  });
+
+  test("leaves other staff's passkeys alone", async () => {
     const { id } = await newStaff("operations");
     expect((await run(true)).invited).toBe(true);
     const { rows } = await owner.query(

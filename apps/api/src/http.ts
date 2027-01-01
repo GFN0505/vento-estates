@@ -42,7 +42,6 @@ const refusals: Record<RefusedCode, [status: Status, message: string]> = {
   only_owners_live_elsewhere: [400, "Only an owner can live somewhere else."],
   already_has_role: [409, "This person already has that role."],
   already_set_up: [409, "This estate is already set up, with different details."],
-  name_differs: [409, "That isn't the contact's name as it is now. Nothing was changed."],
   not_yourself: [403, "You can't change your own access. Ask another admin."],
   link_not_valid: [410, "This link no longer works. Ask an admin for a new one."],
   wrong_passkey: [401, "That passkey didn't work. Please try again."],

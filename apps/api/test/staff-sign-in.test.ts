@@ -186,16 +186,22 @@ describe("passkeys", () => {
     expect((await staffCall("POST", "/auth/finish", { body: mixed })).code).toBe("wrong_passkey");
   });
 
-  test("starting names no passkeys, and one address can leave only 20 unfinished", async () => {
+  test("starting names no passkeys, and one address can leave only 300 unfinished", async () => {
     const headers = { "x-test-address": "192.0.2.50" };
-    const all = await Promise.all(
-      Array.from({ length: 25 }, () => staffCall("POST", "/auth/start", { headers })),
+    const { body } = await staffCall("POST", "/auth/start", { headers });
+    expect(body.options).toMatchObject({ userVerification: "required" });
+    expect(body.options.allowCredentials ?? []).toEqual([]);
+    await owner.query(
+      `insert into platform_challenges (purpose, challenge, ip_hash, expires_at)
+       select purpose, challenge, ip_hash, expires_at
+       from platform_challenges, generate_series(1, 297) where id = $1`,
+      [body.challengeId],
     );
-    expect(all.filter((r) => r.status === 200)).toHaveLength(20);
-    expect(all.filter((r) => r.code === "too_many_tries")).toHaveLength(5);
-    const allowed = all.find((r) => r.status === 200)?.body.options;
-    expect(allowed).toMatchObject({ userVerification: "required" });
-    expect(allowed.allowCredentials ?? []).toEqual([]);
+    const all = await Promise.all(
+      Array.from({ length: 6 }, () => staffCall("POST", "/auth/start", { headers })),
+    );
+    expect(all.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(all.filter((r) => r.code === "too_many_tries")).toHaveLength(4);
     expect((await staffCall("POST", "/auth/start")).status).toBe(200);
   });
 

@@ -19,6 +19,8 @@ export type AccountEvent =
 
 /** What only we see. As in `audit.ts`, the types keep names, phone numbers and free text out. */
 export type StaffEvent =
+  /** A wrong guess at a contact's name. Not in the estate's history, because nothing changed. */
+  | { action: "person.rename_refused"; estateId: string }
   | { action: "staff.invited"; targetId: string; details: { role: StaffRole } }
   | { action: "staff.invited_by_command"; targetId: string; details: { lostPasskeys?: true } }
   | { action: "staff.link_renewed"; targetId: string }
@@ -65,8 +67,8 @@ async function insertActivity(
 
 /** Call these in the same transaction as the change, so neither can exist without the other. */
 export async function recordStaffAction(tx: Transaction, event: StaffEvent): Promise<void> {
-  const { action, targetId } = event;
-  await insertActivity(tx, { action, targetId, details: "details" in event ? event.details : {} });
+  const { action, ...about } = event;
+  await insertActivity(tx, { details: {}, ...about, action });
 }
 
 export async function recordAccountAction(

@@ -15,7 +15,6 @@ type Refusals = {
   already_has_role: undefined;
   // For our own staff.
   already_set_up: undefined;
-  name_differs: undefined;
   not_yourself: undefined;
   link_not_valid: undefined;
   wrong_passkey: undefined;

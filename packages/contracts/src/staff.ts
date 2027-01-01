@@ -6,7 +6,7 @@ import {
   trialReasons,
 } from "@vento-estates/domain";
 import { z } from "zod";
-import { date, idParam, name, phone, savedName, version } from "./fields.ts";
+import { date, idParam, name, phone, version, visibleText } from "./fields.ts";
 
 // What the staff server accepts. Every `id` is made once by the browser when a form opens, so a
 // request sent twice is recognised.
@@ -61,11 +61,21 @@ export const changeTrialBody = z.strictObject({
 });
 /** For one estate's switch and for the master switch. */
 export const switchElectricityBody = z.strictObject({ on: z.boolean() });
-export const correctContactNameBody = z.strictObject({
-  /** The name as the estate sees it now. If it is different, the answer is `name_differs`. */
-  previousName: savedName,
-  fullName: name,
-});
+export const correctContactNameBody = z
+  .strictObject({
+    /**
+     * The name as the estate sees it now, in the same capitals. Spaces and accents are tidied.
+     * If it is different, the answer is `name_differs`. After 10 of those in an hour, the answer
+     * is `too_many_tries`.
+     */
+    previousName: visibleText.pipe(z.string().max(120, "Use 120 letters or fewer.")),
+    fullName: name,
+  })
+  // Otherwise it would be a way to check a name without changing it.
+  .refine(({ previousName, fullName }) => previousName !== fullName, {
+    path: ["fullName"],
+    message: "The new name is the same as the old one.",
+  });
 
 export const blockPhoneBody = z.strictObject({
   phone,

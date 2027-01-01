@@ -14,7 +14,8 @@ Staff sign in with a passkey on their own site. It talks to its own server proce
 - An admin sends a new colleague a link that works once, for 24 hours. It sets up their one passkey.
 - Sessions last 8 hours and using the site doesn't extend them. They work only while that passkey is still theirs.
 - Nobody can change their own role, link or passkey, or remove themselves. So an admin always remains. A database trigger enforces it too.
-- A command on our server invites the first admin. It refuses while any admin has a passkey, unless it is told that every admin has lost their device. Then it cancels all admins' passkeys. It is logged.
+- When an admin is removed or stops being one, unused links they made are cancelled. Otherwise they could come back through one.
+- A command on our server invites the first admin. It refuses while any admin has a passkey, unless it is told that every admin has lost their device. Then it cancels all admins' passkeys and every unused link. It is logged.
 
 ## What follows from it
 

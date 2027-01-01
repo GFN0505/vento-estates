@@ -3,6 +3,7 @@ export {
   blockPhone,
   changeTrialEnd,
   correctContactName,
+  correctionLimits,
   getAccount,
   listAccounts,
   setUpEstate,
