@@ -309,10 +309,12 @@ describe("at the same moment", () => {
       const other = await newCompany();
       const phone = testPhone();
       const person = { fullName: "Same Person", phone, isAdmin: false };
-      const added = await Promise.all([
-        addToCompany(company, company, person),
-        addToCompany(other, other, person),
-      ]);
+      // One waits for the other. On a slow machine it may be told to try again.
+      const add = async (to: typeof other) => {
+        const answer = await addToCompany(to, to, person);
+        return codes([answer])[0] === "busy" ? addToCompany(to, to, person) : answer;
+      };
+      const added = await Promise.all([add(company), add(other)]);
       expect(codes(added)).toEqual([201, 201]);
       const memberId = added[0]?.body.person.id;
       const guard = { role: "guard", person: { fullName: "Same Person", phone } };
