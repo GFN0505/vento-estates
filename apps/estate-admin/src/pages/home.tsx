@@ -34,7 +34,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
 import { useEstate, useHome, useHomeChange, usePaths, usePeople } from "../estate.ts";
-import { CorrectNameDialog, mayCorrectName } from "../parts.tsx";
+import { CorrectNameDialog, mayCorrectName, rolesOf } from "../parts.tsx";
 import { describeLink, livesElsewhere } from "../words.ts";
 
 export function HomePage() {
@@ -63,10 +63,7 @@ function HomeDetails({ home }: { home: Home }) {
   const holders = usePeople(can(roles, "people.edit")).data;
   const canCorrect = ({ personId }: HomePerson) =>
     holders !== undefined &&
-    mayCorrectName(
-      roles,
-      holders.find(({ id }) => id === personId)?.roles.map((r) => r.role) ?? [],
-    );
+    mayCorrectName(roles, rolesOf(holders.find(({ id }) => id === personId)));
   const paths = usePaths();
   const { dialog, banner, open, close, closeAsGone, clear, say } = useDialogs<Dialog>();
   const cancelEnd = useHomeChange(home.id, (person: HomePerson, path, estateId) =>

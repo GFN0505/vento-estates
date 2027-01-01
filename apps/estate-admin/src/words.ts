@@ -33,9 +33,17 @@ const householdOf = (size: number) => count(size, "household member", "household
 const withHousehold = (size: number | undefined) => (size ? `, with ${householdOf(size)}` : "");
 
 /** One plain sentence for each entry. Who did it is shown beside it. */
-export function describeEntry({ action, personName, homeLabel, details }: HistoryEntry): string {
+export function describeEntry({
+  action,
+  personName,
+  homeLabel,
+  companyName,
+  previousCompanyName,
+  details,
+}: HistoryEntry): string {
   const person = personName ?? "someone";
   const home = homeLabel ?? "a home";
+  const company = companyName ?? "a management company";
   const role = details.role ? lower(roleNames[details.role]) : "a role";
   switch (action) {
     case "estate.created":
@@ -70,6 +78,16 @@ export function describeEntry({ action, personName, homeLabel, details }: Histor
         : `Changed ${person} to living away from ${home}${
             details.household ? `. Ended access for ${householdOf(details.household)}` : ""
           }`;
+    case "company.appointed":
+      return `Appointed ${company} to manage the estate`;
+    case "company.replaced":
+      return `Replaced ${previousCompanyName ?? "the management company"} with ${company}`;
+    case "company.ended":
+      return `Ended the appointment of ${company}`;
+    case "company_access.given":
+      return `Chose ${person} as a manager for ${company}`;
+    case "company_access.ended":
+      return `Ended ${person}'s access as a manager for ${company}`;
     case "trial.changed":
       return `Changed the trial's last day${details.from ? ` from ${showDay(details.from)}` : ""}${
         details.to ? ` to ${showDay(details.to)}` : ""

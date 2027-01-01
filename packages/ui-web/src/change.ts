@@ -1,10 +1,10 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { ApiFailure } from "./api.ts";
+import { ApiFailure, isLeaving } from "./api.ts";
 
 /**
  * Saves one change at a time, so a double tap sends one request. Afterwards every screen whose
- * data starts with `affects` loads the latest: an estate's id, or nothing for all of them.
+ * data starts with `affects` loads the latest: an estate's or company's id, or nothing for all of them.
  * `done` runs only if the screen is still open.
  */
 export function useChange<Input, Answer>(
@@ -23,7 +23,7 @@ export function useChange<Input, Answer>(
     onError: async (error) => {
       const code = error instanceof ApiFailure ? error.problem.code : undefined;
       if (code === "unreachable") setMaybeSaved(true);
-      if (code === "offline" || code === "signed_out" || code === "no_estate_access") return;
+      if (code === "offline" || isLeaving(code)) return;
       const latest = client.invalidateQueries({ queryKey: affects });
       // Stay busy until the new version is here, or the next try would fail as well.
       if (code === "changed") await latest;

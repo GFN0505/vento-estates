@@ -1,25 +1,19 @@
 import type { RoleHolder } from "@vento-estates/contracts";
 import { can, canEndRole } from "@vento-estates/domain";
 import {
-  api,
   Badge,
   Button,
   ButtonLink,
-  ConfirmDialog,
   EmptyState,
   Loaded,
-  listNames,
-  lower,
-  messageOf,
   Page,
   StackedList,
   StackedRow,
   showPhone,
   useDialogs,
-  useGone,
 } from "@vento-estates/ui-web";
-import { useChange, useEstate, usePaths, usePeople } from "../estate.ts";
-import { CorrectNameDialog, mayCorrectName } from "../parts.tsx";
+import { useEstate, usePaths, usePeople } from "../estate.ts";
+import { CorrectNameDialog, EndRolesDialog, mayCorrectName, rolesOf } from "../parts.tsx";
 import { roleNames } from "../words.ts";
 
 type Held = RoleHolder["roles"][number];
@@ -52,12 +46,20 @@ export function People() {
                   <StackedRow
                     key={person.id}
                     title={person.fullName}
-                    badges={person.roles.map(({ id, role }) => (
-                      <Badge key={id}>{roleNames[role]}</Badge>
-                    ))}
+                    badges={
+                      <>
+                        {person.roles.map(({ id, role }) => (
+                          <Badge key={id}>{roleNames[role]}</Badge>
+                        ))}
+                        {person.company && <Badge>Manager for {person.company.name}</Badge>}
+                      </>
+                    }
                     actions={canEdit ? <PersonActions person={person} onOpen={open} /> : undefined}
                   >
-                    {showPhone(person.phone)}
+                    <span>{showPhone(person.phone)}</span>
+                    {person.company && canEdit && (
+                      <span>Only {person.company.name} can end that access.</span>
+                    )}
                   </StackedRow>
                 ))}
               </StackedList>
@@ -75,6 +77,8 @@ export function People() {
             {dialog?.kind === "end" && (
               <EndRolesDialog
                 {...dialog}
+                fullName={dialog.person.fullName}
+                company={dialog.person.company?.name}
                 isGone={
                   !people.some(({ roles: held }) =>
                     held.some(({ id }) => dialog.ending.some((ending) => ending.id === id)),
@@ -100,7 +104,7 @@ function PersonActions({
 }) {
   const mine = useEstate().roles;
   const endable = person.roles.filter(({ role }) => canEndRole(mine, role));
-  const single = person.roles.length === 1;
+  const single = person.roles.length === 1 && !person.company;
   return (
     <>
       {endable.map((held) => (
@@ -114,7 +118,7 @@ function PersonActions({
           {single ? "End role" : `End role: ${roleNames[held.role]}`}
         </Button>
       ))}
-      {!single && endable.length === person.roles.length && (
+      {person.roles.length > 1 && endable.length === person.roles.length && (
         <Button
           look="quiet"
           onClick={() =>
@@ -129,61 +133,11 @@ function PersonActions({
           End all roles
         </Button>
       )}
-      {mayCorrectName(
-        mine,
-        person.roles.map(({ role }) => role),
-      ) && (
+      {mayCorrectName(mine, rolesOf(person)) && (
         <Button look="quiet" onClick={() => onOpen({ kind: "name", person })}>
           Correct name
         </Button>
       )}
     </>
-  );
-}
-
-function EndRolesDialog({
-  person,
-  ending,
-  path,
-  isGone,
-  onClose,
-  onGone,
-}: Extract<Dialog, { kind: "end" }> & {
-  isGone: boolean;
-  onClose: (notice?: string) => void;
-  onGone: () => void;
-}) {
-  const { busy, error, send } = useChange((_: null, estateId) => api.delete(path, estateId));
-  useGone(error, isGone, onGone);
-  const names = listNames(ending.map(({ role }) => lower(roleNames[role])));
-  const many = ending.length > 1;
-  return (
-    <ConfirmDialog
-      title={
-        many
-          ? `End all of ${person.fullName}'s roles?`
-          : `End ${person.fullName}'s role as ${names}?`
-      }
-      confirmLabel={many ? "End all roles" : "End role"}
-      busy={busy}
-      error={messageOf(error)}
-      onConfirm={() =>
-        send(null, () =>
-          onClose(
-            many
-              ? `${person.fullName}'s roles have ended.`
-              : `${person.fullName}'s role as ${names} has ended.`,
-          ),
-        )
-      }
-      onClose={() => onClose()}
-    >
-      <p>
-        {many
-          ? `They lose their access as ${names} straight away.`
-          : "They lose this role's access straight away."}{" "}
-        Their history stays, and so does any home they live in.
-      </p>
-    </ConfirmDialog>
   );
 }

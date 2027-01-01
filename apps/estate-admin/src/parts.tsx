@@ -1,7 +1,18 @@
+import type { RoleHolder } from "@vento-estates/contracts";
 import type { EstateRole } from "@vento-estates/domain";
-import { api, ConfirmDialog, Field, messageOf, problemOf } from "@vento-estates/ui-web";
+import {
+  api,
+  ConfirmDialog,
+  Field,
+  listNames,
+  lower,
+  messageOf,
+  problemOf,
+  useGone,
+} from "@vento-estates/ui-web";
 import { useState } from "react";
 import { useChange } from "./estate.ts";
+import { roleNames } from "./words.ts";
 
 /** The number is saved here under another name. It catches a mistyped number. */
 export function SamePersonDialog({
@@ -34,6 +45,12 @@ export function SamePersonDialog({
     </ConfirmDialog>
   );
 }
+
+/** A manager from the company counts as a manager, as they do on the server. */
+export const rolesOf = (person: RoleHolder | undefined): EstateRole[] => [
+  ...(person?.roles.map(({ role }) => role) ?? []),
+  ...(person?.company ? (["manager"] as const) : []),
+];
 
 /**
  * Whether to offer a name correction, as far as this page can tell. Nobody can correct their own
@@ -98,6 +115,60 @@ export function CorrectNameDialog({
         autoComplete="off"
         error={missing ? "Enter a name." : undefined}
       />
+    </ConfirmDialog>
+  );
+}
+
+/** Ends one role or all of someone's roles. Access through the company isn't a role, so it stays. */
+export function EndRolesDialog({
+  fullName,
+  company,
+  ending,
+  path,
+  isGone,
+  onClose,
+  onGone,
+}: {
+  fullName: string;
+  /** The company this person is also a manager for, if any. */
+  company: string | undefined;
+  ending: readonly { id: string; role: EstateRole }[];
+  path: string;
+  isGone: boolean;
+  onClose: (notice?: string) => void;
+  onGone: () => void;
+}) {
+  const { busy, error, send } = useChange((_: null, estateId) => api.delete(path, estateId));
+  useGone(error, isGone, onGone);
+  const names = listNames(ending.map(({ role }) => lower(roleNames[role])));
+  const many = ending.length > 1;
+  return (
+    <ConfirmDialog
+      title={many ? `End all of ${fullName}'s roles?` : `End ${fullName}'s role as ${names}?`}
+      confirmLabel={many ? "End all roles" : "End role"}
+      busy={busy}
+      error={messageOf(error)}
+      onConfirm={() =>
+        send(null, () =>
+          onClose(
+            many ? `${fullName}'s roles have ended.` : `${fullName}'s role as ${names} has ended.`,
+          ),
+        )
+      }
+      onClose={() => onClose()}
+    >
+      <p>
+        {many
+          ? `They lose their access as ${names} straight away.`
+          : "They lose this role's access straight away."}{" "}
+        Their history stays, and so does any home they live in.
+      </p>
+      {company && (
+        <p>
+          <strong>They can still open this estate as a manager for {company}.</strong> Only the
+          company can end that.
+        </p>
+      )}
     </ConfirmDialog>
   );
 }

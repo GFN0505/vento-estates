@@ -552,6 +552,10 @@ a.row:focus-visible {
   gap: var(--space-1) var(--space-3);
 }
 
+.row-actions:empty {
+  display: none;
+}
+
 .badge {
   display: inline-block;
   padding: 0 var(--space-2);
@@ -660,7 +664,7 @@ a.row:focus-visible {
   background: rgb(8 30 25 / 55%);
 }
 
-/* A phone number to check digit by digit. */
+/* A phone number or company code to check character by character. */
 .big-number {
   font-size: 1.75rem;
   font-weight: 700;
