@@ -21,7 +21,7 @@ Know before you start:
 - A current home opens the estate. Today that is an empty page. From 2a it lets someone do things, such as create visitor passes. A former manager or a company colleague may have given themselves a home under another number. Former committee, staff and guards with a home also keep opening it, and the access review doesn't list them. Read the risks in decision 0019, and decide what the contact or new manager should be shown.
 - Every estate request now shares a lock on its estate, and waits up to four seconds while the company is being changed. Keep requests short.
 - A new estate table must be hidden from a company's own view as well. The isolation tests fail until it is. See [data model](data-model.md).
-- `0001` to `0006` are applied. Never edit them. `0007` came after, and makes requests quick again.
+- `0001` to `0007` are applied. Never edit them.
 
 `draft/stage-1b` is an old local draft. Nobody reviewed it. Don't merge it.
 
