@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { api, messageOf } from "../api.ts";
 import { useChange, useEstate, usePaths, usePeople } from "../estate.ts";
-import { CorrectNameDialog, Loaded, Page, usePassedNotice } from "../parts.tsx";
+import { CorrectNameDialog, Loaded, mayCorrectName, Page, usePassedNotice } from "../parts.tsx";
 import { listNames, roleNames, showPhone } from "../words.ts";
 
 type Held = RoleHolder["roles"][number];
@@ -120,9 +120,14 @@ function PersonActions({
           End all roles
         </Button>
       )}
-      <Button look="quiet" onClick={() => onOpen({ kind: "name", person })}>
-        Correct name
-      </Button>
+      {mayCorrectName(
+        mine,
+        person.roles.map(({ role }) => role),
+      ) && (
+        <Button look="quiet" onClick={() => onOpen({ kind: "name", person })}>
+          Correct name
+        </Button>
+      )}
     </>
   );
 }

@@ -21,9 +21,16 @@ import {
 } from "@vento-estates/ui-web";
 import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
-import { api, messageOf } from "../api.ts";
-import { useEstate, useHome, useHomeChange, usePaths } from "../estate.ts";
-import { CorrectNameDialog, FormProblem, Loaded, Page, usePassedNotice } from "../parts.tsx";
+import { api, messageOf, problemOf } from "../api.ts";
+import { useEstate, useHome, useHomeChange, usePaths, usePeople } from "../estate.ts";
+import {
+  CorrectNameDialog,
+  FormProblem,
+  Loaded,
+  mayCorrectName,
+  Page,
+  usePassedNotice,
+} from "../parts.tsx";
 import { describeLink, listNames, showDate, showDay, showPhone } from "../words.ts";
 
 export function HomePage() {
@@ -49,7 +56,13 @@ function inHouseholds(people: HomePerson[]): HomePerson[] {
 function HomeDetails({ home }: { home: Home }) {
   const { roles } = useEstate();
   const canEdit = can(roles, "homes.edit") && !home.archivedAt;
-  const canCorrect = can(roles, "people.edit");
+  const holders = usePeople(can(roles, "people.edit")).data;
+  const canCorrect = ({ personId }: HomePerson) =>
+    holders !== undefined &&
+    mayCorrectName(
+      roles,
+      holders.find(({ id }) => id === personId)?.roles.map((r) => r.role) ?? [],
+    );
   const paths = usePaths();
   const passed = usePassedNotice();
   const [saved, setSaved] = useState(passed);
@@ -95,7 +108,7 @@ function HomeDetails({ home }: { home: Home }) {
           {person.livesHere ? "Now lives elsewhere" : "Now lives here"}
         </Button>
       )}
-      {canCorrect && (
+      {canCorrect(person) && (
         <Button look="quiet" onClick={() => setDialog({ kind: "name", person })}>
           Correct name
         </Button>
@@ -111,7 +124,14 @@ function HomeDetails({ home }: { home: Home }) {
         </Notice>
       )}
       {saved && <Notice tone="good">{saved}</Notice>}
-      <FormProblem error={cancelEnd.error} />
+      {problemOf(cancelEnd.error)?.code === "ends_with_main" ? (
+        <Notice tone="danger">
+          Nothing was changed. This person still stops when the person they live with moves out. To
+          keep them here, cancel that person's move-out first.
+        </Notice>
+      ) : (
+        <FormProblem error={cancelEnd.error} />
+      )}
 
       <section className="section" aria-labelledby="current-people">
         <div className="section-title">
@@ -129,10 +149,10 @@ function HomeDetails({ home }: { home: Home }) {
                 badges={
                   person.lastDay && <Badge tone="warning">Last day {showDay(person.lastDay)}</Badge>
                 }
-                actions={canEdit || canCorrect ? actionsFor(person) : undefined}
+                actions={canEdit || canCorrect(person) ? actionsFor(person) : undefined}
               >
                 <span>{describeLink(person, home.current)}</span>
-                <span>{showPhone(person.phone)}</span>
+                {person.phone && <span>{showPhone(person.phone)}</span>}
                 <span>Since {showDate(person.startsAt)}</span>
               </StackedRow>
             ))}

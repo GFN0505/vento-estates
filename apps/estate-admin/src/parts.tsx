@@ -1,5 +1,5 @@
 import { brand } from "@vento-estates/config/brand";
-import { normalisePhone } from "@vento-estates/domain";
+import { type EstateRole, normalisePhone } from "@vento-estates/domain";
 import {
   Button,
   ConfirmDialog,
@@ -115,6 +115,22 @@ export function SamePersonDialog({
 }
 
 /**
+ * Whether to offer a name correction, as far as this page can tell. Nobody can correct their own
+ * name, and a manager can't correct the contact, managers or committee. The server also knows
+ * who held a role before, and refuses those.
+ */
+export function mayCorrectName(
+  mine: readonly EstateRole[],
+  theirs: readonly EstateRole[],
+): boolean {
+  if (mine.includes("principal")) return !theirs.includes("principal");
+  return (
+    mine.includes("manager") &&
+    !theirs.some((role) => role === "principal" || role === "manager" || role === "committee")
+  );
+}
+
+/**
  * Phone numbers can't be changed, because a new number would hand over access. Pass the latest
  * `person`, so a second try after someone else's correction sends the name now on screen.
  */
@@ -140,7 +156,11 @@ export function CorrectNameDialog({
       look="primary"
       confirmLabel="Save name"
       busy={busy}
-      error={messageOf(error)}
+      error={
+        problemOf(error)?.code === "not_allowed"
+          ? "You can't correct this name. Nobody can correct their own, and only the estate owner contact can correct someone who is or was a manager or committee member."
+          : messageOf(error)
+      }
       onConfirm={() => {
         const name = fullName.trim();
         setMissing(!name);
