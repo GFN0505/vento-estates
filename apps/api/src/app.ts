@@ -75,6 +75,7 @@ import { createMiddleware } from "hono/factory";
 import type { RequestIdVariables } from "hono/request-id";
 import type { z } from "zod";
 import { addCompanyRoutes } from "./company-routes.ts";
+import { addHomeCheckRoutes } from "./home-check-routes.ts";
 import {
   notAllowed,
   notFound,
@@ -238,6 +239,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.use("/estate/*", signedIn);
   app.use("/companies/*", signedIn);
   addCompanyRoutes(app, { db, hash, inEstate });
+  addHomeCheckRoutes(app, inEstate);
 
   app.get("/estate", async (c) =>
     c.json({ estate: await inEstate(c, null, getEstate) } satisfies EstateAnswer),

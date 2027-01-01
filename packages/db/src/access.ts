@@ -35,6 +35,7 @@ export const scopeSettings = (scope: Scope) => {
              set_config('app.company_id', ${all.companyId ?? ""}, true),
              set_config('app.member_id', ${all.memberId ?? ""}, true),
              set_config('app.chosen_user_id', ${all.chosenUserId ?? ""}, true),
+             set_config('app.person_id', '', true),
              set_config('app.company_code', '', true)`;
 };
 
@@ -65,6 +66,7 @@ const hasHomeNow = sql`exists (
   select 1 from occupancies o
   where o.estate_id = p.estate_id and o.person_id = p.id and is_current(o.starts_at, o.ends_at))`;
 
+/** Also tells the database who is acting, for what it records by itself. */
 async function readAccess(
   tx: Transaction,
   { userId, estateId }: { userId: string; estateId: string },
@@ -74,7 +76,8 @@ async function readAccess(
     roles: EstateRole[];
     hasHome: boolean;
   }>(sql`
-    select p.id as "personId", ${rolesNow} as roles, ${hasHomeNow} as "hasHome"
+    select p.id as "personId", ${rolesNow} as roles, ${hasHomeNow} as "hasHome",
+           set_config('app.person_id', p.id::text, true)
     from estate_people p
     where p.estate_id = ${estateId} and p.user_id = ${userId}`);
   const person = rows[0];

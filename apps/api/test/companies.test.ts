@@ -241,6 +241,8 @@ describe("what a company manager can do in an estate", () => {
       phone: colleague.phone,
       roles: [],
       company: { name: company.name },
+      // No role of theirs to end here, so nothing about any home.
+      homes: null,
     });
     const { id } = people.find((p: { phone: string }) => p.phone === colleague.phone);
     expect(errorOf(await call("DELETE", `/estate/people/${id}/roles`, contact))).toEqual([
