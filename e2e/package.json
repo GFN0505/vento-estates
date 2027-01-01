@@ -1,0 +1,17 @@
+{
+  "name": "@vento-estates/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@vento-estates/api": "workspace:*",
+    "@vento-estates/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12"
+  }
+}
