@@ -13,8 +13,12 @@ export function connect(url: string, options: { max?: number } = {}) {
     statement_timeout: 15_000,
     idle_in_transaction_session_timeout: 15_000,
   });
-  // A dropped idle connection is replaced by the pool. Without this it would stop the process.
-  pool.on("error", (error) => console.error("Idle database connection lost:", error.message));
+  // The pool replaces a lost connection. Without a listener, Node would stop the process.
+  // The pool listens only while a connection is idle, so each connection needs its own too.
+  const lost = (error: Error & { code?: string }) =>
+    console.error(JSON.stringify({ error: "database_connection_lost", code: error.code }));
+  pool.on("error", lost);
+  pool.on("connect", (client) => client.on("error", lost));
   return { db: drizzle(pool) as Database, close: () => pool.end() };
 }
 

@@ -47,7 +47,7 @@ Worker jobs carry an estate id created by the server and go through the same pat
 
 ## Sign-in
 
-Sessions are random tokens held as hashes in the database, so they can be ended at once. Web apps use secure, http-only cookies. Mobile apps keep the token in the phone's secure storage. Codes are limited by phone number and by network address, and the reply is the same whether or not the number is known.
+Sessions are random tokens held as hashes in the database, so they can be ended at once. Web apps use secure, http-only cookies. Mobile apps keep the token in the phone's secure storage. Each code is tied to the request that asked for it. Codes and guesses are limited by phone number and by network address, and the reply is the same whether or not the number is known.
 
 ## The gate without internet
 

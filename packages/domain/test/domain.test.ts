@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { can, canManageRole, estateRoles, normalisePhone } from "../src/index.ts";
+import { can, canEndRole, canGiveRole, estateRoles, normalisePhone } from "../src/index.ts";
 
 describe("phone numbers", () => {
   test.each([
@@ -32,11 +32,19 @@ describe("permissions", () => {
 
   test("only the owner contact manages managers and committee", () => {
     for (const target of ["manager", "committee"] as const) {
-      expect(estateRoles.filter((role) => canManageRole([role], target))).toEqual(["principal"]);
+      expect(estateRoles.filter((role) => canGiveRole([role], target))).toEqual(["principal"]);
     }
   });
 
   test("nobody can hand out the owner contact role", () => {
-    expect(canManageRole(estateRoles, "principal")).toBe(false);
+    expect(canGiveRole(estateRoles, "principal")).toBe(false);
+  });
+
+  test("the owner contact can end every role but the owner contact's", () => {
+    const ends = (by: "principal" | "manager" | "committee") =>
+      estateRoles.filter((role) => canEndRole([by], role));
+    expect(ends("principal")).toEqual(["manager", "committee", "staff", "guard"]);
+    expect(ends("manager")).toEqual(["staff", "guard"]);
+    expect(ends("committee")).toEqual([]);
   });
 });

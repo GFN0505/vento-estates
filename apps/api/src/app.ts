@@ -10,8 +10,10 @@ import {
 } from "@vento-estates/contracts";
 import {
   addPerson,
+  currentRolesOf,
   type Database,
   type EstateAccess,
+  endAllSessions,
   endRole,
   endSession,
   findCurrentRole,
@@ -27,7 +29,7 @@ import {
   saveLoginCode,
   withEstate,
 } from "@vento-estates/db";
-import { can, canManageRole, type EstateRole, type Permission } from "@vento-estates/domain";
+import { can, canEndRole, canGiveRole, type Permission } from "@vento-estates/domain";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -60,6 +62,10 @@ const notFound = () => new Refusal(404, "not_found", "We couldn't find that.");
 const notAllowed = () => new Refusal(403, "not_allowed", "You don't have permission to do that.");
 
 async function readBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+  // Other websites can send plain text without asking first, but not JSON.
+  if (!/^application\/json\b/.test(c.req.header("content-type") ?? "")) {
+    throw new Refusal(400, "invalid_input", "Send this as JSON.");
+  }
   const body: unknown = await c.req.json().catch(() => undefined);
   const result = schema.safeParse(body);
   if (result.success) return result.data;
@@ -113,10 +119,6 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     });
   };
 
-  const checkCanManage = (access: EstateAccess, role: EstateRole) => {
-    if (!canManageRole(access.roles, role)) throw notAllowed();
-  };
-
   const app = new Hono<Env>();
 
   app.use(requestId({ headerName: "" }));
@@ -134,6 +136,13 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
       allowHeaders: ["content-type", "x-estate-id"],
     }),
   );
+  // Our apps send our address or none. Anything else is another website using a visitor's browser.
+  app.use(async (c, next) => {
+    if (c.req.header("origin") && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      requireOurOrigin(c);
+    }
+    await next();
+  });
   app.use(
     bodyLimit({
       maxSize: 64 * 1024,
@@ -180,14 +189,19 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
         console.error(JSON.stringify({ requestId: c.var.requestId, error: "sms_failed" }));
       });
     }
-    return c.json({ message: "If this number has an account, we have sent a code." });
+    return c.json({
+      requestId: result.requestId,
+      message: "If this number has an account, we have sent a code.",
+    });
   });
 
   app.post("/auth/verify", async (c) => {
-    const { phone, code, client } = await readBody(c, verifyCodeBody);
+    const { requestId, phone, code, client } = await readBody(c, verifyCodeBody);
     if (client === "web") requireOurOrigin(c);
     const token = newSessionToken();
-    const accepted = await redeemLoginCode(db, {
+    const outcome = await redeemLoginCode(db, {
+      requestId,
+      ipHash: hash.address(clientAddress(c)),
       phone,
       phoneHash: hash.phone(phone),
       codeHash: hash.code(phone, code),
@@ -195,7 +209,10 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
       client,
       sessionDays,
     });
-    if (!accepted) {
+    if (outcome === "too-many") {
+      throw new Refusal(429, "too_many_tries", "Too many tries. Please wait an hour.");
+    }
+    if (outcome === "wrong") {
       throw new Refusal(401, "wrong_code", "That code is wrong or has expired.");
     }
     if (client === "mobile") return c.json({ token });
@@ -212,6 +229,13 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
 
   app.post("/auth/sign-out", signedIn, async (c) => {
     await endSession(db, c.var.session.sessionId);
+    deleteCookie(c, cookieName, { prefix: "host", secure: true, path: "/" });
+    return c.body(null, 204);
+  });
+
+  /** For a lost phone. */
+  app.post("/auth/sign-out-everywhere", signedIn, async (c) => {
+    await endAllSessions(db, c.var.session.userId);
     deleteCookie(c, cookieName, { prefix: "host", secure: true, path: "/" });
     return c.body(null, 204);
   });
@@ -245,7 +269,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.post("/estate/people", async (c) => {
     const person = await readBody(c, addPersonBody);
     const added = await inEstate(c, "people.add", async (access) => {
-      checkCanManage(access, person.role);
+      if (!canGiveRole(access.roles, person.role)) throw notAllowed();
       return addPerson(access, person);
     });
     if (!added) {
@@ -258,7 +282,8 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     const personId = readId(c.req.param("personId"));
     const { role } = await readBody(c, giveRoleBody);
     const given = await inEstate(c, "people.add", async (access) => {
-      checkCanManage(access, role);
+      // Otherwise a manager could keep a lesser role to fall back on after being replaced.
+      if (personId === access.personId || !canGiveRole(access.roles, role)) throw notAllowed();
       return giveRole(access, personId, role);
     });
     if (given === "no-person") throw notFound();
@@ -273,8 +298,20 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
     await inEstate(c, "people.add", async (access) => {
       const current = await findCurrentRole(access, roleId);
       if (!current) throw notFound();
-      checkCanManage(access, current.role);
+      if (!canEndRole(access.roles, current.role)) throw notAllowed();
       if (!(await endRole(access, roleId))) throw notFound();
+    });
+    return c.body(null, 204);
+  });
+
+  /** Ends every role someone holds here, in one go. */
+  app.delete("/estate/people/:personId/roles", async (c) => {
+    const personId = readId(c.req.param("personId"));
+    await inEstate(c, "people.add", async (access) => {
+      const current = await currentRolesOf(access, personId);
+      if (current.length === 0) throw notFound();
+      if (current.some(({ role }) => !canEndRole(access.roles, role))) throw notAllowed();
+      for (const { id } of current) await endRole(access, id);
     });
     return c.body(null, 204);
   });
@@ -282,8 +319,7 @@ export function createApp({ db, env, sms, clientAddress }: AppOptions) {
   app.get("/estate/audit", async (c) => {
     const before = c.req.query("before");
     const cursor = before === undefined ? undefined : readId(before);
-    const entries = await inEstate(c, "audit.view", (access) => readAudit(access, cursor));
-    return c.json({ entries, next: entries.length === 50 ? entries.at(-1)?.id : null });
+    return c.json(await inEstate(c, "audit.view", (access) => readAudit(access, cursor)));
   });
 
   return app;

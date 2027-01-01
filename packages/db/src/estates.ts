@@ -22,11 +22,11 @@ async function insertRole(
   personId: string,
   role: EstateRole,
 ): Promise<string | null> {
-  const [row] = await tx
-    .insert(estateRoles)
-    .values({ estateId, personId, role })
-    .onConflictDoNothing()
-    .returning({ id: estateRoles.id });
+  // Plain SQL, because Drizzle names every column and we aren't allowed to set the time.
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    insert into estate_roles (estate_id, person_id, role)
+    values (${estateId}, ${personId}, ${role}) on conflict do nothing returning id`);
+  const row = rows[0];
   if (!row) return null;
   await recordAudit(tx, estateId, actor, {
     action: "role.given",
@@ -173,4 +173,17 @@ export async function endRole(access: EstateAccess, roleId: string): Promise<boo
     details: ended,
   });
   return true;
+}
+
+export async function currentRolesOf({ tx, estateId }: EstateAccess, personId: string) {
+  return tx
+    .select({ id: estateRoles.id, role: estateRoles.role })
+    .from(estateRoles)
+    .where(
+      and(
+        eq(estateRoles.estateId, estateId),
+        eq(estateRoles.personId, personId),
+        isNull(estateRoles.endedAt),
+      ),
+    );
 }

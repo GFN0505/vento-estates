@@ -57,6 +57,8 @@ One person can hold several links, such as tenant in one estate and owner in ano
 
 Only the **estate owner contact** can add or remove committee members and appoint or end a management company.
 
+The owner contact can also end any staff or guard role. Nobody can give themselves a role. Otherwise a manager could keep a spare role after being replaced.
+
 ### The second-person rule
 
 The person who records something can never confirm or approve it, even if they hold two roles. This covers cash, bank transfers, refunds and expenses over the limit.

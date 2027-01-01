@@ -15,7 +15,7 @@ const app = createApp({
   sms: consoleSms,
   clientAddress: clientAddressFrom(env.TRUSTED_PROXY_COUNT),
 });
-const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
   console.log(`API ready on port ${info.port}`);
 });
 
