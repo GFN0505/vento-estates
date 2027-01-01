@@ -1,0 +1,52 @@
+# Vento Estates: working rules
+
+Read this before changing anything. Full detail is in `docs/`.
+
+## How we work
+
+- Build one stage at a time, in the order in `docs/delivery-plan.md`. A stage must be usable, tested and documented before the next starts.
+- Do not add features outside `docs/product-brief.md` without asking the owner.
+- Do not treat anything in `docs/open-questions.md` as settled.
+- **This repository is public.** Never commit customer names, pilot details, personal data, provider contracts or anything secret.
+
+## Names
+
+- This product is "Vento Estates" in docs and code. The other product is "Vento Real Estate ERP".
+- Residents see "Vento". That display name lives in one config value and is never typed into a screen.
+- Use the words in `docs/glossary.md`. Say "Estate balance", never "Wallet".
+
+## Rules that cannot be broken
+
+1. **Isolation.** The server takes the estate from verified access, never from unchecked input. Every estate table has `estate_id`, row-level security, and a test proving another estate can't read or write it.
+2. **Permissions.** The server checks every action. A hidden button is not a check.
+3. **Money.** Whole kobo in integers, with the currency beside it. Never floating point. Unit prices and readings use exact decimals and are rounded to kobo once, at the line total.
+4. **Ledger.** Append-only. Correct with a reversing entry. Never store an editable balance.
+5. **Webhooks.** Verify the signature, confirm with the provider, and make repeats harmless.
+6. **Audit.** Sensitive actions write to the audit log in the same transaction. Use reference numbers in it, never names, phone numbers or tokens.
+7. **Time.** Store UTC. Show Africa/Lagos.
+8. **Visitor data.** Collect the minimum and delete it on schedule.
+9. **No ads**, and no sale of resident or visitor data.
+10. **Secrets** never enter the repository, logs or error reports.
+
+## Easy mistakes to avoid
+
+- **Gate:** never show an unverified pass as valid. Never show debt to a guard or let it affect entry.
+- **Separate debts:** service charge and electricity are separate funds. Never net one against the other.
+- **Retries:** every money or token action has an idempotency key. If a provider's answer is unclear, check its status before trying again.
+- **Second person:** the confirmer must differ from the recorder. Enforce it in the database as well as the API.
+- **Electricity off:** the API refuses electricity requests too. Hiding the menu is not enough.
+- **Mock provider:** it must not be included in a production build, and startup must fail if it is configured there.
+- **Settings:** trial length, fees, percentage and cap have effective dates and estate overrides. Never hardcode them.
+- **Emergency alert:** never say or imply that it contacts the police or emergency services.
+- **Push messages:** no names, amounts or tokens in the message body.
+
+## Writing for users
+
+Plain English and short sentences. Money as ₦25,000. Every screen needs loading, empty, error and offline states.
+
+## Before calling work done
+
+- Tests pass, including isolation and permission tests for every new table and action.
+- Money, token and offline changes include tests for repeats, races and lost connections.
+- Docs match the code. A change to an agreed decision needs a new decision record.
+- State plainly what was not tested.
