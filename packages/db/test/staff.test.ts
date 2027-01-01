@@ -7,6 +7,8 @@ import type { Transaction } from "../src/client.ts";
 import {
   connect,
   findSession,
+  inviteAdminByCommand,
+  listStaff,
   readAudit,
   redeemLoginCode,
   saveLoginCode,
@@ -402,5 +404,72 @@ describe("staff sessions", () => {
     } finally {
       await single.close();
     }
+  });
+});
+
+describe("the command that invites an admin", () => {
+  const run = async (lostPasskeys = false) => {
+    const id = crypto.randomUUID();
+    const input = { id, fullName: "Rescue Admin", inviteHash: randomBytes(32), lostPasskeys };
+    return { id, invited: await inviteAdminByCommand(platform.db, input) };
+  };
+  const activityOf = async (id: string) =>
+    (
+      await owner.query(
+        "select action, target_id, details from platform_activity where staff_id = $1",
+        [id],
+      )
+    ).rows;
+  const clearAdmins = () =>
+    owner.query(`update platform_staff set removed_at = now()
+                 where role = 'admin' and removed_at is null`);
+
+  test("refuses while an admin has a passkey, unless told that all are lost", async () => {
+    await clearAdmins();
+    const { credentialId } = await newStaff();
+    const tokenHash = randomBytes(32);
+    await startStaffSession(platform.db, { credentialId, counter: 1, tokenHash });
+    const statuses = () =>
+      withStaff(platform.db, tokenHash, "staff.manage", listStaff).then(
+        (staff) => staff.length > 0,
+        () => false,
+      );
+    const refused = await run();
+    expect(refused.invited).toBe(false);
+    expect(await activityOf(refused.id)).toEqual([]);
+    expect(await statuses()).toBe(true);
+
+    const rescued = await run(true);
+    expect(rescued.invited).toBe(true);
+    expect(await statuses()).toBe(false);
+    expect(await activityOf(rescued.id)).toEqual([
+      {
+        action: "staff.invited_by_command",
+        target_id: rescued.id,
+        details: { lostPasskeys: true },
+      },
+    ]);
+  });
+
+  test("cancels other admins' unused links, so only the newest works", async () => {
+    await clearAdmins();
+    const results = await Promise.all([run(), run(), run()]);
+    expect(results.every(({ invited }) => invited)).toBe(true);
+    const { rows } = await owner.query(
+      `select id from platform_staff
+       where role = 'admin' and removed_at is null and invite_hash is not null`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(results.map(({ id }) => id)).toContain(rows[0].id);
+  });
+
+  test("leaves other staff alone", async () => {
+    const { id } = await newStaff("operations");
+    expect((await run(true)).invited).toBe(true);
+    const { rows } = await owner.query(
+      "select version, credential_id is not null as passkey from platform_staff where id = $1",
+      [id],
+    );
+    expect(rows[0]).toEqual({ version: 1, passkey: true });
   });
 });
