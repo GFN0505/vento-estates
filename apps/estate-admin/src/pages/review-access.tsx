@@ -73,12 +73,13 @@ export function ReviewAccess() {
             </section>
             {homes.length > 0 && (
               <section className="section" aria-labelledby="homes">
-                <h2 id="homes">Homes of people from a former company</h2>
+                <h2 id="homes">Former company people with a home</h2>
                 <p>
-                  They can still open the estate as residents. Ask your manager to check that each
-                  one really lives here or owns the home.
+                  A company chose them to manage this estate before. Their home still lets them open
+                  it as a resident. Ask your manager to check that each one really lives here or
+                  owns the home.
                 </p>
-                <StackedList label="Homes of people from a former company">
+                <StackedList label="Former company people with a home">
                   {homes.map((home) => (
                     <StackedRow
                       key={home.id}

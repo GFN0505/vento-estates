@@ -86,7 +86,7 @@ function EstateOverview() {
           return (
             <StackedList label="People">
               <StackedRow to={paths.people} title={count(all.length, "person", "people")}>
-                Who help run this estate
+                Helping to run this estate
               </StackedRow>
             </StackedList>
           );

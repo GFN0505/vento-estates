@@ -179,9 +179,9 @@ function Confirm({
   onSave: () => void;
 }) {
   const navigate = useNavigate();
-  const people = usePeople().data ?? [];
+  const people = usePeople().data;
   // The contact keeps their own access, even if the company chose them too.
-  const leaving = people.filter(
+  const leaving = people?.filter(
     ({ company, roles }) => company && !roles.some(({ role }) => role === "principal"),
   );
   return (
@@ -199,13 +199,19 @@ function Confirm({
         <section className="section" aria-labelledby="loses">
           <h2 id="loses">Loses access at once</h2>
           <p>
-            Everyone {current.name} chose
-            {leaving.length > 0 && (
+            {leaving?.length === 0 ? (
+              `Nobody now, because ${current.name} hasn't chosen anyone else here. It can't choose people any more.`
+            ) : (
               <>
-                : <strong>{listNames(leaving.map(({ fullName }) => fullName))}</strong>
+                Everyone {current.name} chose
+                {leaving && (
+                  <>
+                    : <strong>{listNames(leaving.map(({ fullName }) => fullName))}</strong>
+                  </>
+                )}
+                .
               </>
             )}
-            .
           </p>
         </section>
       )}
