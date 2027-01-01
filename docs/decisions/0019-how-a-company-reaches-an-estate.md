@@ -21,6 +21,8 @@ A company's people come and go, and an estate can replace its company. When eith
 
 **Nobody waits for long.** We check that a person may make the change before they join the queue, and again when their turn comes. So a stranger, a guard or a resident can't hold up an estate. A change of company gives up after two seconds, and so does a change inside a company. An ordinary request gives up after four. The answer is "busy", and nothing is changed.
 
+A request that waits for a row holds the estate's lock meanwhile. So it waits half a second at most, or a manager could keep the contact out by making changes that wait for each other. Two people changing one home may be told it is busy, if the first takes that long.
+
 **Our staff** add a company with its first admin through a fourth database function, `set_up_company`. This updates decision 0017. They see names and codes, never a company's people or estates, and can't add an admin later. Otherwise they could add themselves and open its estates.
 
 ## What follows from it
@@ -38,6 +40,8 @@ The phone number is the key. Whoever takes over an admin's number can open that 
 A home that a company person added under another number looks like any resident's. Only History shows who added it.
 
 A home given to a company colleague who was never chosen for the estate looks like any resident's too. The review doesn't say they belong to the company, because the estate must not learn who else works there.
+
+Former committee members, estate staff and guards who have a home also keep opening the estate, as residents. The review lists homes only for former managers, so it doesn't show them.
 
 A contact who keeps trying to change the company while a slow request runs can delay others. Requests that wait hold a database connection, so a busy estate can slow the others by about two seconds each time.
 

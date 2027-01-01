@@ -282,8 +282,8 @@ describe("Activity", () => {
     }
     const first = (await staffCall("GET", "/activity", staff)).body;
     expect(first.entries).toHaveLength(50);
-    const second = (await staffCall("GET", `/activity?before=${first.next}`, staff)).body;
-    const mine = [...first.entries, ...second.entries].filter((e) => e.staffId === staff.id);
+    expect(first.next).toBe(first.entries.at(-1).id);
+    const mine = (await allActivity(staff)).filter((e) => e.staffId === staff.id);
     expect(mine).toHaveLength(61);
     expect(new Set(mine.map((e) => e.id)).size).toBe(61);
     expect((await staffCall("GET", "/activity?before=x", staff)).status).toBe(404);

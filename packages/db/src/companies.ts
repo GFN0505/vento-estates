@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { scopeSettings, setScope } from "./access.ts";
+import { limitRowWaits, scopeSettings, setScope } from "./access.ts";
 import { recordAudit } from "./audit.ts";
 import type { Database, Transaction } from "./client.ts";
 import { insertPerson, userIdForPhone } from "./people.ts";
@@ -52,7 +52,9 @@ export async function withCompany<T>(
     }
     return await db.transaction(async (tx) => {
       await tx.execute(sql`
-        select ${scope} ${change ? sql`, take_company(${claim.companyId})` : sql``}`);
+        select ${scope} ${
+          change ? sql`, ${limitRowWaits}, take_company(${claim.companyId})` : sql``
+        }`);
       // A separate statement, so it sees what whoever held the lock has saved.
       const memberId = await findAdmin(tx, claim);
       await setScope(tx, { companyId: claim.companyId, memberId });

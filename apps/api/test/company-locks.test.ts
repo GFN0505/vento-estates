@@ -1,9 +1,11 @@
-import { connect, withEstate } from "@vento-living/db";
+import { connect, type EstateAccess, renameHome, withCompany, withEstate } from "@vento-living/db";
 import { testPhone, testUrls } from "@vento-living/db/testing";
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import {
   addToCompany,
+  appoint,
+  choose,
   currentOf,
   endAccess,
   give,
@@ -62,6 +64,8 @@ const errorOf = ({
   status: number;
   body: { error?: { code: string } } | null;
 }) => [status, body?.error?.code];
+const userIdOf = async (phone: string) =>
+  (await owner.query("select id from users where phone = $1", [phone])).rows[0].id as string;
 const nobody = () => crypto.randomUUID();
 
 describe("someone who may not change the company", () => {
@@ -186,18 +190,124 @@ test("a slow request and a waiting replacement don't stop another estate", async
   expect((await ask("POST", "/estate/company", { ...contact, body })).status).toBe(201);
 });
 
-test("after its lock, a request waits for a row as long as it needs", async () => {
-  const { rows } = await owner.query("show lock_timeout");
-  const { contact } = await runByCompany();
-  const user = await owner.query("select id from users where phone = $1", [contact.phone]);
-  const claim = { userId: user.rows[0].id, estateId: contact.estateId };
-  for (const exclusive of [false, true]) {
-    const after = await withEstate(
-      pool.db,
-      claim,
-      async ({ tx }) => (await tx.execute("show lock_timeout")).rows,
-      { exclusive },
-    );
-    expect(after).toEqual(rows);
+/** Two homes whose names a manager keeps swapping, many at once, so each change waits for others. */
+async function whileSwapping(
+  manager: { token: string; estateId: string },
+  work: () => Promise<void>,
+) {
+  const labels = [`L1 ${crypto.randomUUID()}`, `L2 ${crypto.randomUUID()}`];
+  const added = await call("POST", "/estate/homes", { ...manager, body: { labels } });
+  expect(added.status).toBe(201);
+  const { homes } = added.body as { homes: { id: string; label: string }[] };
+  let stop = false;
+  const answers = new Set<string>();
+  const loops = Array.from({ length: 10 }, async (_, i) => {
+    const [home, other] = i % 2 ? [homes[0], homes[1]] : [homes[1], homes[0]];
+    const body = { version: 1, label: other?.label };
+    while (!stop) {
+      const { status, body: answer } = await ask("PATCH", `/estate/homes/${home?.id}`, {
+        ...manager,
+        body,
+      });
+      answers.add(answer.error?.code ?? String(status));
+    }
+  });
+  try {
+    await vi.waitFor(() => expect(answers.size).toBeGreaterThan(0));
+    await work();
+  } finally {
+    stop = true;
+    await Promise.all(loops);
   }
+  // Once the manager is out, the rest are refused.
+  for (const answer of answers) {
+    expect(["busy", "changed", "duplicate_homes", "no_estate_access"]).toContain(answer);
+  }
+}
+
+test("a manager can't keep the contact from replacing or ending the company", async () => {
+  const { contact, appointmentId, company, colleague } = await runByCompany();
+  const next = await newCompany();
+  await whileSwapping(colleague, async () => {
+    const body = { code: next.code, companyId: next.id, currentId: appointmentId };
+    const replaced = await ask("POST", "/estate/company", { ...contact, body });
+    expect([replaced.status, replaced.body.error]).toEqual([201, undefined]);
+  });
+  expect(await opens(colleague)).toBe("no_estate_access");
+
+  const again = await appoint(contact, company);
+  await choose(company, colleague, contact.estateId);
+  await whileSwapping(colleague, async () => {
+    const ended = await ask("POST", "/estate/company/end", {
+      ...contact,
+      body: { currentId: again },
+    });
+    expect([ended.status, ended.body.error]).toEqual([200, undefined]);
+  });
+  expect(await opens(colleague)).toBe("no_estate_access");
+});
+
+describe("two people changing one home", () => {
+  /** The first has changed it and not finished. */
+  const start = async () => {
+    const contact = await newEstate();
+    const manager = await addPerson(contact, "manager");
+    const add = { ...manager, body: { labels: ["House 1"] } };
+    const homeId = (await call("POST", "/estate/homes", add)).body.homes[0].id as string;
+    let finish = (_how: "save" | "undo") => {};
+    const held = new Promise<"save" | "undo">((resolve) => {
+      finish = resolve;
+    });
+    let started = (_pid: number) => {};
+    const isOpen = new Promise<number>((resolve) => {
+      started = resolve;
+    });
+    const claim = { userId: await userIdOf(contact.phone), estateId: contact.estateId };
+    const first = withEstate(pool.db, claim, async (access) => {
+      await renameHome(access, homeId, { version: 1, label: "House 2" });
+      const { rows } = await access.tx.execute<{ pid: number }>("select pg_backend_pid() as pid");
+      started(rows[0]?.pid ?? 0);
+      if ((await held) === "undo") throw new Error("undone");
+    }).catch(() => {});
+    const pid = await isOpen;
+    const body = { version: 1, label: "House 9" };
+    const rename = () => call("PATCH", `/estate/homes/${homeId}`, { ...manager, body });
+    return { rename, pid, finish, first };
+  };
+
+  test("the second waits for a quick change, and is told to look again", async () => {
+    const { rename, pid, finish, first } = await start();
+    const second = rename();
+    const waiting = "select 1 from pg_locks where not granted and $1 = any(pg_blocking_pids(pid))";
+    const isWaiting = async () => expect((await owner.query(waiting, [pid])).rows).toHaveLength(1);
+    await vi.waitFor(isWaiting, { interval: 10 }).finally(() => finish("save"));
+    await first;
+    expect(errorOf(await second)).toEqual([409, "changed"]);
+  });
+
+  test("the second is told it is busy if the first takes too long", async () => {
+    const { rename, finish, first } = await start();
+    const second = await rename().finally(() => finish("undo"));
+    await first;
+    expect(errorOf(second)).toEqual([503, "busy"]);
+    expect((await rename()).status).toBe(200);
+  });
+});
+
+test("every request and company change waits only briefly for a row, before and after its lock", async () => {
+  const { contact, company } = await runByCompany();
+  const limit = async ({ tx }: Pick<EstateAccess, "tx">) =>
+    (await tx.execute("show lock_timeout")).rows;
+  const claim = { userId: await userIdOf(contact.phone), estateId: contact.estateId };
+  for (const exclusive of [false, true]) {
+    expect(await withEstate(pool.db, claim, limit, { exclusive })).toEqual([
+      { lock_timeout: "500ms" },
+    ]);
+  }
+  const admin = { userId: await userIdOf(company.phone), companyId: company.id };
+  expect(await withCompany(pool.db, admin, limit, { change: true })).toEqual([
+    { lock_timeout: "500ms" },
+  ]);
+  // It ends with the transaction, so a pooled connection doesn't keep it.
+  expect((await pool.db.execute("show lock_timeout")).rows).toEqual([{ lock_timeout: "0" }]);
 });

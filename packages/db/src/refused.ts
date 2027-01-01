@@ -76,7 +76,7 @@ export function asRefused(error: unknown): unknown {
   const code = (error as { cause?: { code?: string } }).cause?.code;
   // Two changes waiting for each other, such as swapping two names. PostgreSQL stops one.
   if (code === "40P01") return new Refused("changed");
-  // Waited longer than `lock_timeout`, which only the functions for these locks set.
+  // Waited longer than `lock_timeout`, for a row or for a whole estate or company.
   if (code === "55P03") return new Refused("busy");
   const constraint = constraintOf(error) ?? "";
   return constraint in byConstraint

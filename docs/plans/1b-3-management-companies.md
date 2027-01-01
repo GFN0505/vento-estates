@@ -144,7 +144,7 @@ Only the owner contact can, through a new permission, `company.manage`.
 - `withEstate` takes the estate lock **shared**, with the scope, and reads roles in a later statement. Normal requests never wait for each other.
 - Appoint, replace and end take it **exclusively**. They check the person and `company.manage` first, in a short transaction with no lock, and again after the lock.
 - Every company change does the same: check for a current admin, take the company lock, check again.
-- **Waiting is limited:** two seconds for the exclusive lock and the company lock, four for the shared one. After that the answer is `busy` and nothing is saved. The limit is part of `take_estate`, `take_company` and `share_estate`, so waiting for a row works as before.
+- **Waiting is limited:** two seconds for the exclusive lock and the company lock, four for the shared one. After that the answer is `busy` and nothing is saved. The limit is part of `take_estate`, `take_company` and `share_estate`, which put back the limit for rows: half a second, in every estate request and company change. Otherwise a manager could make changes that wait for each other, and keep the contact from replacing them.
 - Replace never takes the company lock, so the two can't block each other.
 
 | At the same time | Result |

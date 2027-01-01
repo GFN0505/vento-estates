@@ -45,13 +45,7 @@ export async function setScope(tx: Transaction, scope: Scope) {
 
 // For a query that calls estate_people "p".
 
-/** The access, the appointment it belongs to and the company person must all be current. */
-export const companyAccessNow = sql`
-  company_estate_access x
-  join management_appointments a on a.id = x.appointment_id and a.ended_at is null
-  join company_members m on m.id = x.member_id and m.ended_at is null
-  where x.estate_id = p.estate_id and x.person_id = p.id and x.ended_at is null`;
-/** The same rule for everyone in an estate at once, starting from the few who were chosen. */
+/** `manages_for_company` for a whole estate at once, starting from the few who were chosen. */
 export const companyManagersNow = (estateId: string) => sql`(
   select x.estate_id, x.person_id, x.company_id from company_estate_access x
   join management_appointments a on a.id = x.appointment_id and a.ended_at is null
@@ -63,7 +57,7 @@ const rolesNow = sql`array(
     select r.role, r.id from estate_roles r
     where r.estate_id = p.estate_id and r.person_id = p.id and r.ended_at is null
     union all
-    select 'manager', null where exists (select 1 from ${companyAccessNow})
+    select 'manager', null where manages_for_company(p.estate_id, p.id)
       and not exists (select 1 from estate_roles r where r.estate_id = p.estate_id
                       and r.person_id = p.id and r.role = 'manager' and r.ended_at is null)
   ) now order by id nulls last)`;
@@ -87,6 +81,14 @@ async function readAccess(
   if (!person || (person.roles.length === 0 && !person.hasHome)) throw new NoEstateAccess();
   return { tx, estateId, personId: person.personId, roles: person.roles };
 }
+
+/**
+ * How long a change waits for a row that someone else is changing, before the answer is `busy`. It
+ * holds the estate's lock meanwhile, so this stays well under the two seconds that a change of
+ * company waits for that lock. Otherwise a manager could keep the contact out by making changes
+ * that wait for each other. The lock functions have their own limits, and put this one back.
+ */
+export const limitRowWaits = sql`set_config('lock_timeout', '500ms', true)`;
 
 /**
  * The only way for a signed-in person to reach estate data.
@@ -120,7 +122,7 @@ export async function withEstate<T>(
     }
     return await db.transaction(async (tx) => {
       const lock = exclusive ? sql`take_estate` : sql`share_estate`;
-      await tx.execute(sql`select ${scope}, ${lock}(${claim.estateId})`);
+      await tx.execute(sql`select ${scope}, ${limitRowWaits}, ${lock}(${claim.estateId})`);
       // A separate statement, so it sees what whoever held the lock has saved.
       const access = await readAccess(tx, claim);
       check(access);

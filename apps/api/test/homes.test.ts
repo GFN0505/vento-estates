@@ -184,7 +184,7 @@ describe("renaming and archiving", () => {
       ["A", "B", "C"].flatMap((x) => [rename(`${x}1`, `${x}2`), rename(`${x}2`, `${x}1`)]),
     );
     for (const { body } of results)
-      expect(["changed", "duplicate_homes"]).toContain(body.error.code);
+      expect(["changed", "duplicate_homes", "busy"]).toContain(body.error.code);
   });
 
   test("an occupied home can't be archived, and an archived one keeps its history", async () => {

@@ -455,6 +455,26 @@ test("the schema used in code matches the database", async () => {
   }
 });
 
+// If a policy reads another table directly, PostgreSQL plans that table's policies again for every
+// query, and every request becomes slower. Policies use the functions in 0007 instead.
+test("reading a table plans that table only", async () => {
+  const { rows: tables } = await owner.query<{ name: string }>(`
+    select relname as name from pg_class
+    where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity
+      and has_table_privilege('vento_app', oid, 'select') order by 1`);
+  expect(tables.length).toBeGreaterThan(8);
+  const { estateId } = await newEstate();
+  for (const { name } of tables) {
+    const { rows } = await runIn(
+      estateId,
+      sql`explain (format json) select * from ${sql.identifier(name)}`,
+    );
+    const plan = JSON.stringify(rows);
+    const read = [...plan.matchAll(/"Relation Name":"([^"]+)"/g)].map(([, table]) => table);
+    expect([...new Set(read)], name).toEqual([name]);
+  }
+});
+
 describe("what belongs to our staff", () => {
   test("the API's role can't do anything with it", async () => {
     const { rows } = await owner.query<{ name: string; any: boolean }>(`
