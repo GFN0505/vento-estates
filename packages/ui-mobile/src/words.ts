@@ -23,8 +23,14 @@ export function showPhone(phone: string): string {
   return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
 }
 
-export const phoneError = (phone: string) =>
-  normalisePhone(phone) ? undefined : "Enter a full phone number, such as 0803 123 4567.";
+/** Hidden marks that make what follows read from the right. */
+const turnsRound = /[\u061c\u200f\u202b\u202e\u2067]/;
+
+export function phoneError(phone: string) {
+  // Pasted, they can show one number while another is sent.
+  if (turnsRound.test(phone)) return "This number has hidden characters. Clear it, then type it.";
+  return normalisePhone(phone) ? undefined : "Enter a full phone number, such as 0803 123 4567.";
+}
 
 /** Hebrew, Arabic, N'Ko, Adlam and others that are read from the right. */
 const fromTheRight =

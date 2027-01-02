@@ -148,7 +148,8 @@ export function createOpenHome({
           : undefined);
       update({
         message: { tone: "danger", text: better ?? messageOf(error) },
-        seePeople: code === "already_in_home",
+        // Not an old list, which would be wrong about who is there now.
+        seePeople: isHere && code === "already_in_home",
       });
     } finally {
       update({ saving: undefined });

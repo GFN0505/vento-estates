@@ -87,7 +87,7 @@ function AddForm({ open, home }: { open: OpenHome; home: MyHome }) {
     const name = tidyText(fullName.latest());
     if (!name) return nameField.current?.focus();
     const number = normalisePhone(phone.latest());
-    if (!number) return phoneField.current?.focus();
+    if (!number || phoneError(phone.latest())) return phoneField.current?.focus();
     void add({ fullName: name, phone: number, shownPhone: showPhone(number) });
   };
   return (

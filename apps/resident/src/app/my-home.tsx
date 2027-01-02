@@ -116,7 +116,11 @@ function People({ open, home }: { open: OpenHome; home: MyHome }) {
             <Button
               label="Add household member"
               disabled={saving !== undefined}
-              onPress={() => router.navigate("/add-household-member")}
+              onPress={() => {
+                // Before the form opens, or it could take old good news for its own and close.
+                open.openForm();
+                router.navigate("/add-household-member");
+              }}
             />
           )
         )}
@@ -173,6 +177,8 @@ function Member({
   const [isAsking, setAsking] = useState(false);
   const isLocked = saving !== undefined || lost !== undefined;
   const change = () => void setAnswersGate(person, !answersGate);
+  // Two people can have the same name.
+  const number = person.mine?.phone ? ` Their number is ${showPhone(person.mine.phone)}.` : "";
   return (
     <Card>
       <PersonLines person={person} />
@@ -208,7 +214,7 @@ function Member({
       {isAsking && (
         <Confirm
           title={`Remove ${isolate(person.name)}?`}
-          message={`They lose access to ${homeLabel} straight away. You can add them again later.`}
+          message={`They lose access to ${homeLabel} straight away.${number} You can add them again later.`}
           action="Remove"
           onConfirm={() => void remove(person)}
           onClose={() => setAsking(false)}

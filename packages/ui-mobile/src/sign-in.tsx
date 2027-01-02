@@ -70,7 +70,8 @@ export function SignInScreen({ intro }: { intro: string }) {
   const askForCode = () => {
     if (sending.current) return;
     setMessage(undefined);
-    const typed = phone.latest();
+    // A new code goes to the number on the screen, whatever the first screen's field holds.
+    const typed = asked?.phone ?? phone.latest();
     const wrong = phoneError(typed);
     setPhoneProblem(wrong);
     if (wrong) return field.current?.focus();
@@ -121,6 +122,7 @@ export function SignInScreen({ intro }: { intro: string }) {
           onChangeText={phone.set}
           onSubmitEditing={askForCode}
           returnKeyType="send"
+          editable={busy === undefined}
           error={phoneProblem}
         />
         <Button

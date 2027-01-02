@@ -190,6 +190,20 @@ describe("the session", () => {
     expect(Object.fromEntries(values)).toEqual({ session: "new-token" });
   });
 
+  test("something that never finishes saving can't keep the token on the phone", async () => {
+    const { saved, values } = phone({ session: "old-token" });
+    const write = vi.fn(() => new Promise<void>(() => {}));
+    const session = make({ ...saved, write });
+    await session.start();
+    const state = session.get();
+    if (state.status !== "signed_in") throw new Error("Nobody is signed in");
+    fetched.mockResolvedValue(new Response(null, { status: 204 }));
+    void state.saved.write("last-home", "a/b");
+    await vi.waitFor(() => expect(write).toHaveBeenCalled());
+    session.signOut();
+    await vi.waitFor(() => expect(values.has("session")).toBe(false));
+  });
+
   test("a second tap on Sign out sends nothing more", async () => {
     const { saved } = phone({ session: "made-up-token" });
     const session = make(saved);

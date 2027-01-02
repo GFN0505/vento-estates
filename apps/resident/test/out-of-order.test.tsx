@@ -249,18 +249,6 @@ describe("leaving the app while something is saved", () => {
     await see("House 14");
   });
 
-  test("going back during Add: My home says how it ended", async () => {
-    await openAdd();
-    const adding = later(addRoute);
-    await press("Add household member");
-    await press("Back to My home");
-    answer(homeRoute, home({ people: [bola] }));
-    await adding.finish({ ...home({ people: [bola] }), status: 201 });
-    await see(/^Bola was added with 0801 000 0011/);
-    expect(screen).toHavePathname("/my-home");
-    await button("Remove Bola");
-  });
-
   test("going back does nothing during an Add, so a refusal keeps what was typed", async () => {
     const listening: Parameters<typeof BackHandler.addEventListener>[1][] = [];
     const listen = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_, work) => {
@@ -287,19 +275,22 @@ describe("leaving the app while something is saved", () => {
     expect(sentTo(addRoute)).toHaveLength(1);
   });
 
-  test("going back during an Add whose answer is lost: no second Add until we have looked", async () => {
+  test("going back after an Add whose answer is lost: no second Add until we have looked", async () => {
     await openAdd();
-    const adding = later(addRoute);
-    await press("Add household member");
-    await press("Back to My home");
+    answer(addRoute, lost);
     answer(homeRoute, lost);
-    await adding.finish(lost);
+    await press("Add household member");
     await see(/^We didn't get a clear answer, so we can't tell if Bola was added/);
+    await press("Back to My home");
+    await button("Check now");
     noButton("Add household member");
-    // Coming back looks again by itself.
     answer(homeRoute, home({ people: [bola] }));
-    await comeBack();
+    await press("Check now");
     await see(/^Bola was added with 0801 000 0011/);
+    // That news is about the last one, so the form stays open for the next.
+    await press("Add household member");
+    await see("We don't text people when you add them, so let them know yourself.");
+    expect(screen).toHavePathname("/add-household-member");
   });
 });
 

@@ -231,3 +231,23 @@ test("the number is shown the way people read it", async () => {
   await press("Send code");
   await see("If 0801 000 0001 has an account, we've texted it a 6-digit code.");
 });
+
+test("a new code goes to the number on the screen", async () => {
+  await open();
+  await type("Phone number", "0801 000 0001");
+  const field = screen.getByLabelText("Phone number");
+  const asking = later(askRoute);
+  await press("Send code");
+  expect(field.props.editable).toBe(false);
+  // A letter that was already on its way.
+  await act(async () => field.props.onChangeText("0801 000 0002"));
+  await asking.finish(codeSent);
+  await see("If 0801 000 0001 has an account, we've texted it a 6-digit code.");
+  answer(askRoute, codeSent);
+  await press("Send a new code");
+  await see(/^If this number has an account, a new code/);
+  expect(sentTo(askRoute).map(({ body }) => body)).toEqual([
+    { phone: "0801 000 0001" },
+    { phone: "0801 000 0001" },
+  ]);
+});

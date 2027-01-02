@@ -317,6 +317,25 @@ describe("adding someone", () => {
     expect(screen.getByText("0801 000 0011")).toBeTruthy();
   });
 
+  test("a pasted number that shows as another one is not sent", async () => {
+    await openAdd();
+    await fill();
+    await type("Phone number", "0801\u202e234\u202c5678");
+    await press(addButton);
+    await see("This number has hidden characters. Clear it, then type it.");
+    expect(sentTo(addRoute)).toEqual([]);
+  });
+
+  test("an old list is never shown as who is there now", async () => {
+    await openAdd();
+    await fill();
+    answer(addRoute, refused(409, "already_in_home", "This person is already in this home."));
+    answer(homeRoute, lost);
+    await press(addButton);
+    await see("This person is already in this home.");
+    expect(screen.queryByText("In your home now")).toBeNull();
+  });
+
   test("a number they didn't add themselves: never says who it is", async () => {
     answer(homeRoute, home({ people: [ngozi, obi] }));
     await openAdd();
@@ -481,7 +500,7 @@ describe("the question before removing", () => {
     await openMyHome();
     await press("Remove Bola");
     await see("Remove Bola?");
-    await see(/^They lose access to Flat 2 straight away\./);
+    await see(/^They lose access to Flat 2 straight away\. Their number is 0801 000 0011\./);
     await press("Go back");
     expect(screen.queryByText("Remove Bola?")).toBeNull();
     expect(sentTo(removeRoute)).toEqual([]);

@@ -46,13 +46,17 @@ export function createSession({
       remove: (key) => change(() => saved.remove(key)),
     };
   };
-  const clear = () =>
-    inTurn(async () => {
-      for (const key of [tokenKey, ...alsoClear]) {
-        // If it can't be deleted, an empty value is as good.
-        await saved.remove(key).catch(() => saved.write(key, "").catch(() => {}));
-      }
+  // If it can't be deleted, an empty value is as good.
+  const empty = (key: string) =>
+    saved.remove(key).catch(() => saved.write(key, "").catch(() => {}));
+  const clear = () => {
+    // Without waiting its turn, so nothing that is stuck can keep the token on the phone.
+    const tokenGone = empty(tokenKey);
+    return inTurn(async () => {
+      await tokenGone;
+      for (const key of alsoClear) await empty(key);
     });
+  };
 
   const open = (token: string) => {
     current = token;

@@ -15,6 +15,10 @@ describe("words", () => {
     expect(showPhone("+447700900123")).toBe("+447700900123");
     expect(phoneError("0801 000 0001")).toBeUndefined();
     expect(phoneError("0801 000")).toContain("full phone number");
+    // Shows as 0801 432 5678, but would be sent as 0801 234 5678.
+    expect(phoneError("0801\u202e234\u202c5678")).toContain("hidden characters");
+    // Some contact apps put these round a number. They can't change how it reads.
+    expect(phoneError("\u202a0801 000 0001\u202c")).toBeUndefined();
   });
 
   test("names", () => {
