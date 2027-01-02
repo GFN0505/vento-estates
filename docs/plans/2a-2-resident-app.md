@@ -72,7 +72,8 @@ Adding and removing raise the home's version. The switch doesn't, or a resident 
 
 ```ts
 type MyHomes = { homes: { estateId: string; estateName: string; homeId: string;
-  label: string; kind: OccupancyKind; livesHere: boolean }[] };
+  label: string; kind: OccupancyKind; livesHere: boolean }[];
+  incomplete: boolean };                  // some estates couldn't be read, so never read a missing home as lost
 type MyHomeAnswer = { home: {             // the last four routes
   id: string; label: string; canManage: boolean;
   me: { id: string; kind: OccupancyKind; livesHere: boolean;
@@ -86,6 +87,8 @@ type MyHomeAnswer = { home: {             // the last four routes
 ```
 
 `phone` is null for someone the estate added.
+
+The switch can change 30 times an hour for each person. After that it answers `too_many_tries`.
 
 New errors: `no_home_access` (404, the same for a home that doesn't exist), `own_number` (409), `household_full` (409). A visible person who isn't under you is `not_allowed`.
 
@@ -101,7 +104,7 @@ New errors: `no_home_access` (404, the same for a home that doesn't exist), `own
 | Manager moves the main person out during an add | Add first: the new member ends with them. Move-out first: `no_home_access`, nothing saved |
 | Repeated remove or switch | Success, one entry |
 | Home being checked during an add | The later one waits. A check then gets `changed` |
-| A wait over half a second | `busy`, nothing saved |
+| A wait over 0.7 seconds | `busy`, nothing saved |
 
 ## Telling the main resident
 
@@ -159,7 +162,7 @@ My home and Home show "The estate added Bola to your home", from `addedByEstate`
 - A resident can add a stranger by mistake or on purpose. They get in until removed.
 - `already_in_home` confirms that a number belongs to someone linked to this home, including an owner who lives elsewhere.
 - A new number's estate name is whatever the resident typed, until a manager corrects it.
-- There is no limit on switch changes, so someone could fill History. This is part of the known gap on requests per person.
+- Someone can still write up to 30 switch changes an hour in History.
 - On iPhones the token can survive deleting the app. The session still ends after 30 days.
 
 ## Settled by the coordinator
