@@ -168,6 +168,28 @@ describe("the session", () => {
     expect(Object.fromEntries(values)).toEqual({ session: "new-token" });
   });
 
+  test("something that was still being saved at sign-out doesn't stay", async () => {
+    const { saved, values } = phone({ session: "old-token" });
+    const write = async (key: string, value: string) => {
+      if (key === "last-home") await new Promise((done) => setTimeout(done, 30));
+      await saved.write(key, value);
+    };
+    const session = make({ ...saved, write });
+    await session.start();
+    const state = session.get();
+    if (state.status !== "signed_in") throw new Error("Nobody is signed in");
+    fetched.mockResolvedValue(new Response(null, { status: 204 }));
+    void state.saved.write("last-home", "a/b");
+    session.signOut();
+    // Late work of theirs doesn't count either.
+    void state.saved.write("last-home", "a/c");
+    await session.signIn("new-token");
+    void state.saved.write("last-home", "a/d");
+    void state.saved.remove("session");
+    await new Promise((done) => setTimeout(done, 100));
+    expect(Object.fromEntries(values)).toEqual({ session: "new-token" });
+  });
+
   test("a second tap on Sign out sends nothing more", async () => {
     const { saved } = phone({ session: "made-up-token" });
     const session = make(saved);

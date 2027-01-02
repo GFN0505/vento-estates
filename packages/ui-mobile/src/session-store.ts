@@ -11,7 +11,8 @@ export type Saved = {
 export type SessionState =
   | { status: "loading" }
   | { status: "signed_out"; notice: string | undefined }
-  | { status: "signed_in"; api: Api };
+  /** `saved` is for this person only: nothing is written for them after they sign out. */
+  | { status: "signed_in"; api: Api; saved: Saved };
 
 const tokenKey = "session";
 
@@ -33,6 +34,18 @@ export function createSession({
     queue = queue.then(work).catch(() => {});
     return queue;
   };
+  /** In the same queue, so a slow write can't land after the phone was cleared. */
+  const savedFor = (token: string): Saved => {
+    const change = (work: () => Promise<void>) =>
+      inTurn(async () => {
+        if (token === current) await work();
+      }).then(() => {});
+    return {
+      read: saved.read,
+      write: (key, value) => change(() => saved.write(key, value)),
+      remove: (key) => change(() => saved.remove(key)),
+    };
+  };
   const clear = () =>
     inTurn(async () => {
       for (const key of [tokenKey, ...alsoClear]) {
@@ -44,7 +57,11 @@ export function createSession({
   const open = (token: string) => {
     current = token;
     const onSignedOut = () => end(token, "You've been signed out. Sign in to carry on.");
-    store.set({ status: "signed_in", api: createApi(connection, { token, onSignedOut }) });
+    store.set({
+      status: "signed_in",
+      api: createApi(connection, { token, onSignedOut }),
+      saved: savedFor(token),
+    });
   };
   /** A late answer about an older session must not end the one that is open now. */
   const end = (token: string, notice?: string) => {
