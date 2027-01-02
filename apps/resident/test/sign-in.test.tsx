@@ -65,7 +65,7 @@ test("a wrong code says what the server says, and keeps what was typed", async (
   answer(checkRoute, refused(401, "wrong_code", "That code is wrong or has expired."));
   await type("6-digit code", "111111");
   await press("Sign in");
-  await see("That code is wrong or has expired.");
+  await see("That code is wrong or has expired. Check the text message, or send a new code.");
   expect(screen.getByLabelText("6-digit code")).toHaveDisplayValue("111111");
 });
 
@@ -74,7 +74,7 @@ test("a new code empties the field, and uses the new request", async () => {
   await type("6-digit code", "111111");
   answer(askRoute, ok({ requestId: "q2", message: "" }));
   await press("Send a new code");
-  await see("We've sent a new code. The old one no longer works.");
+  await see("If this number has an account, a new code is on its way. Use the newest one.");
   expect(screen.getByLabelText("6-digit code")).toHaveDisplayValue("");
   answer(checkRoute, ok({ token: "made-up-token" }));
   await type("6-digit code", "222222");
@@ -210,4 +210,24 @@ test("too many tries and a busy server use the server's words", async () => {
   answer(askRoute, refused(503, "busy", "This is busy. Try again."));
   await press("Send code");
   await see("This is busy. Try again.");
+});
+
+test("a new try clears the old message, even when the field is wrong", async () => {
+  await goToCode();
+  answer(checkRoute, refused(401, "wrong_code", "That code is wrong or has expired."));
+  await type("6-digit code", "111111");
+  await press("Sign in");
+  await see(/^That code is wrong/);
+  await type("6-digit code", "1");
+  await press("Sign in");
+  await see("Enter the 6 digits from the text message.");
+  expect(screen.queryByText(/^That code is wrong/)).toBeNull();
+});
+
+test("the number is shown the way people read it", async () => {
+  answer(askRoute, codeSent);
+  await open();
+  await type("Phone number", "+2348010000001");
+  await press("Send code");
+  await see("If 0801 000 0001 has an account, we've texted it a 6-digit code.");
 });

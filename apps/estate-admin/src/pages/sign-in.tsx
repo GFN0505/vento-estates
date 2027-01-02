@@ -138,7 +138,9 @@ function EnterCode({
         />
         <FormProblem error={verify.error ?? again.error} />
         {again.isSuccess && !verify.error && (
-          <Notice tone="good">We've sent a new code. The old one no longer works.</Notice>
+          <Notice tone="good">
+            If this number has an account, a new code is on its way. Use the newest one.
+          </Notice>
         )}
         <div className="actions">
           <Button type="submit" busy={verify.isPending} busyLabel="Signing in…">
