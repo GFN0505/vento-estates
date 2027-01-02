@@ -1,0 +1,12 @@
+// Some libraries ask for other versions of Android's build tools and CMake. This makes them all use
+// the versions in docs/RUNBOOK.md, so there is only one of each to download.
+allprojects {
+  ["com.android.application", "com.android.library"].each { plugin ->
+    plugins.withId(plugin) {
+      androidComponents.finalizeDsl { android ->
+        android.buildToolsVersion = "37.0.0"
+        android.externalNativeBuild.cmake.version = "3.30.5"
+      }
+    }
+  }
+}

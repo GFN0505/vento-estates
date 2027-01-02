@@ -6,12 +6,63 @@ See the main [README](../README.md#run-it-locally). `docker-compose.yml` holds t
 
 ## Resident app
 
-It is a bare app so far: one screen that proves our shared packages work in it. It hasn't run on a phone or an emulator yet.
+It is a bare app so far: one screen that proves our shared packages work in it. It runs on an Android emulator, as a development build and as a release build. It hasn't run on a real phone or an iPhone.
 
-- `pnpm --filter @vento-living/resident start` serves it to this computer only, on port 8091. `pnpm build` bundles it for Android and iPhone.
-- **Versions:** Expo decides them. Use the list for the installed SDK in `expo/bundledNativeModules.json`, never the newest from npm. React must be exactly the version React Native was built with, so it can differ from the web sites.
-- **Large downloads:** `expo start --android` can install Expo Go, and `expo run:android` starts Gradle downloads. Ask first.
+- **Versions:** Expo decides them. Use the list for the installed SDK in `expo/bundledNativeModules.json`, never the newest from npm. Name every native library in the app's `package.json`, even one that only another library needs. Otherwise pnpm installs its newest version, and the Android build fails.
+- **React** must be exactly the version React Native was built with, so it can differ from the web sites.
+- **App ID:** `com.ventoliving.resident`, for Android and iPhone. It can change until the first store release, and never after it.
 - Expo makes the `android` and `ios` folders. They are never committed.
+- Don't use `expo start --android` or `expo run:android`. They can start large downloads without asking.
+
+### Android tools, once
+
+About 1.4 GB to download and 3.3 GB on disk, then about 11 GB more for the phone, libraries and first builds. Accepting Google's licence is the owner's decision. These steps are for a Mac with Apple silicon and the Android command-line tools.
+
+1. Download Azul Zulu JDK 17 (`macosx_aarch64.tar.gz`) from azul.com and check its SHA-256. Unpack it so that `~/.vento-living-android/jdk-17/Contents/Home/bin/java` exists. Nothing else on the computer uses this folder.
+2. Install the Android tools:
+
+   ```sh
+   export JAVA_HOME=~/.vento-living-android/jdk-17/Contents/Home
+   sdk=~/Library/Android/sdk/cmdline-tools/latest/bin
+   $sdk/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.30.5"
+   ```
+
+3. Make the virtual phone. It is 360 by 640 points. In `~/.android/avd/vento_living_resident.avd/config.ini`, set `hw.ramSize=2048` and `disk.dataPartition.size=4G`.
+
+   ```sh
+   $sdk/avdmanager create avd -n vento_living_resident -d small_phone \
+     -k "system-images;android-35;google_apis_playstore;arm64-v8a"
+   ```
+
+Some libraries ask for other build tools and CMake. `one-toolset.gradle` makes them all use these.
+
+### Run it
+
+1. Start the phone, always on port 5580 so that commands can't reach another one:
+
+   ```sh
+   ~/Library/Android/sdk/emulator/emulator -avd vento_living_resident -port 5580 -no-snapshot
+   ```
+
+2. In `apps/resident`, run `./build-android.sh debug`. Build again only after a change to a native library or `app.config.ts`.
+3. Install it, and tell it where Metro is. Do this again after each install:
+
+   ```sh
+   adb() { ~/Library/Android/sdk/platform-tools/adb -s emulator-5580 "$@"; }
+   id=com.ventoliving.resident
+   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+   adb reverse tcp:8091 tcp:8091
+   echo '<map><string name="debug_http_host">localhost:8091</string></map>' |
+     adb shell "run-as $id sh -c 'mkdir -p shared_prefs; cat > shared_prefs/${id}_preferences.xml'"
+   ```
+
+4. Run `pnpm start`, then open the app on the phone. Changes to screens appear when you save.
+
+Metro accepts only requests addressed to `localhost`, so the app can't use `10.0.2.2` for it. Our API has no such rule: the phone reaches it at `http://10.0.2.2:<port>`. Only the development build may use `http`.
+
+`./build-android.sh release` makes a version that needs no Metro. It is signed with the debug key, so it is only for testing. Uninstall the app before changing between the two.
+
+To stop, press Ctrl+C in Metro, run `adb emu kill` with the `adb` above, and stop Gradle with `./gradlew --stop` in `android`, using the `JAVA_HOME` and `GRADLE_USER_HOME` from `build-android.sh`.
 
 ## Database roles
 
