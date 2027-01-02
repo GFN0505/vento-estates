@@ -1,22 +1,53 @@
-import { brand } from "@vento-living/config/brand";
-import { normalisePhone } from "@vento-living/domain";
-import { useTheme } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  Button,
+  Freshness,
+  Notice,
+  Screen,
+  showDay,
+  useSession,
+  WhenLoaded,
+} from "@vento-living/ui-mobile";
+import { useRouter } from "expo-router";
+import { useHome, useHomes } from "../homes-provider.tsx";
+import type { OpenHome } from "../open-home.ts";
+import { EstateAdded, RowButton, WithHome } from "../parts.tsx";
+import { describeHousehold } from "../words.ts";
 
-/** Proves that the app can use our shared packages. The sign-in screen replaces it. */
-export default function Index() {
-  const { text: color } = useTheme().colors;
-  return (
-    <View style={styles.page}>
-      <Text accessibilityRole="header" style={[styles.name, { color }]}>
-        {brand.displayName}
-      </Text>
-      <Text style={{ color }}>{normalisePhone("0803 123 4567")}</Text>
-    </View>
-  );
+export default function Home() {
+  return <WithHome>{(open) => <HomeScreen open={open} />}</WithHome>;
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  name: { fontSize: 24, fontWeight: "600" },
-});
+function HomeScreen({ open }: { open: OpenHome }) {
+  const router = useRouter();
+  const { signOut } = useSession();
+  const { list, chooseAnother } = useHomes();
+  const { place, loaded, reload } = useHome(open);
+  const retry = () => void reload();
+  const hasOthers = list.data && (list.data.homes.length > 1 || list.data.incomplete);
+  return (
+    <Screen
+      title={loaded.data?.label ?? place.label}
+      intro={place.estateName}
+      refresh={{ isLoading: loaded.isLoading && loaded.data !== undefined, onRefresh: retry }}
+    >
+      {loaded.data && <Freshness loaded={loaded} onRetry={retry} />}
+      <WhenLoaded loaded={loaded} problemTitle="We couldn't load your home" onRetry={retry}>
+        {(home) => (
+          <>
+            <EstateAdded home={home} />
+            {home.me.lastDay && (
+              <Notice text={`Your last day at ${home.label} is ${showDay(home.me.lastDay)}.`} />
+            )}
+            <RowButton
+              title="My home"
+              detail={describeHousehold(home)}
+              onPress={() => router.navigate("/my-home")}
+            />
+          </>
+        )}
+      </WhenLoaded>
+      {hasOthers && <Button look="quiet" label="Choose another home" onPress={chooseAnother} />}
+      <Button look="quiet" label="Sign out" onPress={signOut} />
+    </Screen>
+  );
+}

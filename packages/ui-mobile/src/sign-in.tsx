@@ -6,10 +6,9 @@ import { Field, type FieldRef, PhoneField } from "./field.tsx";
 import { codeOf, messageOf } from "./request.ts";
 import { Screen } from "./screen.tsx";
 import { useSession } from "./session.tsx";
-import { Notice } from "./states.tsx";
+import { type Message, Notice } from "./states.tsx";
 import { phoneError } from "./words.ts";
 
-type Message = { tone: "good" | "danger"; text: string };
 /** Nothing is saved by signing in, so the usual words about a lost answer don't fit. */
 const failed = (error: unknown, lost: string): Message => ({
   tone: "danger",
@@ -103,7 +102,7 @@ export function SignInScreen({ intro }: { intro: string }) {
   const notice = state.status === "signed_out" ? state.notice : undefined;
   if (!isAtCode) {
     return (
-      <Screen title="Sign in" intro={intro}>
+      <Screen title="Sign in" intro={intro} message={message}>
         {notice && <Notice text={notice} />}
         <PhoneField
           ref={field}
@@ -116,7 +115,6 @@ export function SignInScreen({ intro }: { intro: string }) {
           returnKeyType="send"
           error={phoneProblem}
         />
-        {message && <Notice {...message} />}
         <Button
           label="Send code"
           busy={busy === "asking"}
@@ -130,6 +128,7 @@ export function SignInScreen({ intro }: { intro: string }) {
     <Screen
       title="Enter your code"
       intro={`If ${phone.trim()} has an account, we've texted it a 6-digit code.`}
+      message={message}
     >
       <Field
         // A new field, so the phone number's keyboard and focus don't carry over.
@@ -146,7 +145,6 @@ export function SignInScreen({ intro }: { intro: string }) {
         returnKeyType="go"
         error={codeProblem}
       />
-      {message && <Notice {...message} />}
       <Button
         label="Sign in"
         busy={busy === "checking"}

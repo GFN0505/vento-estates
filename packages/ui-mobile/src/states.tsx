@@ -44,6 +44,8 @@ const tones = {
   danger: { icon: "danger", tint: "dangerTint", line: "dangerLine" },
 } as const;
 
+export type Message = { tone: keyof typeof tones; text: string };
+
 /** Read out when it appears and when its words change. */
 export function Notice({
   tone = "info",

@@ -1,15 +1,17 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "./icon.tsx";
 import { Logo } from "./logo.tsx";
+import { type Message, Notice } from "./states.tsx";
 import { AppText } from "./text.tsx";
 import { space, touch, useColours } from "./theme.ts";
 
@@ -19,6 +21,8 @@ export function Screen({
   intro,
   back,
   refresh,
+  message,
+  messageAction,
   children,
 }: {
   title: string;
@@ -27,13 +31,21 @@ export function Screen({
   back?: { label: string; onPress: () => void };
   /** Pulling down loads the latest. */
   refresh?: { isLoading: boolean; onRefresh: () => void };
+  /** What just happened. It is at the top, and a new one scrolls there. */
+  message?: Message | undefined;
+  messageAction?: ReactNode;
   children: ReactNode;
 }) {
   const colours = useColours();
+  const scroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (message) scroll.current?.scrollTo({ y: 0 });
+  }, [message]);
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colours.paper }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.page}
           refreshControl={
@@ -66,6 +78,7 @@ export function Screen({
             <AppText look="title">{title}</AppText>
             {intro && <AppText colour="inkQuiet">{intro}</AppText>}
           </View>
+          {message && <Notice {...message} action={messageAction} />}
           {children}
         </ScrollView>
       </KeyboardAvoidingView>

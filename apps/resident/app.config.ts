@@ -1,5 +1,6 @@
 import { brand } from "@vento-living/config/brand";
 import type { ExpoConfig } from "expo/config";
+import { AndroidConfig, withAndroidManifest } from "expo/config-plugins";
 
 /** Can change until the first store release, and never after it. */
 const id = "com.ventoliving.resident";
@@ -8,10 +9,49 @@ const config: ExpoConfig = {
   name: brand.displayName,
   slug: "resident",
   version: "0.0.0",
-  ios: { bundleIdentifier: id },
-  android: { package: id },
+  /** Links open the app and nothing more for now: see `src/app/+native-intent.ts`. */
+  scheme: "ventoliving",
+  /** Without this, iPhones show light mode only. */
+  ios: { bundleIdentifier: id, userInterfaceStyle: "automatic" },
+  android: {
+    package: id,
+    // The session token is on the phone. It must not leave in a backup.
+    allowBackup: false,
+    // Libraries ask for these, and nothing here uses them.
+    blockedPermissions: [
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.VIBRATE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.ACCESS_WIFI_STATE",
+      "android.permission.USE_BIOMETRIC",
+      "android.permission.USE_FINGERPRINT",
+    ],
+  },
   platforms: ["ios", "android"],
-  plugins: ["expo-router"],
+  plugins: [
+    ["expo-router", { sitemap: false }],
+    ["expo-secure-store", { faceIDPermission: false }],
+  ],
 };
 
-export default config;
+/**
+ * Android closes and opens the screen again when one of these changes, unless the app says it can
+ * handle the change itself. React Native leaves these out, so a new text size lost what was typed.
+ */
+const handledByTheApp = [
+  "fontScale",
+  "fontWeightAdjustment",
+  "density",
+  "locale",
+  "layoutDirection",
+  "navigation",
+  "touchscreen",
+];
+
+export default withAndroidManifest(config, (made) => {
+  const { $: activity } = AndroidConfig.Manifest.getMainActivityOrThrow(made.modResults);
+  const already = activity["android:configChanges"]?.split("|") ?? [];
+  activity["android:configChanges"] = [...new Set([...already, ...handledByTheApp])].join("|");
+  return made;
+});
