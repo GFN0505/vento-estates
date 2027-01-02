@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import config from "../app.config.ts";
 import { redirectSystemPath } from "../src/app/+native-intent.ts";
 import {
@@ -92,3 +93,47 @@ test("signing in and adding someone, well or badly, writes no name, number, code
   for (const each of logs) each.mockRestore();
   expect(written).not.toMatch(/Bola|801\D?000|made-up-token|123456/);
 });
+
+test.each([
+  "",
+  "http://api.example.test",
+  "https://",
+  "https://api.example.test/",
+  "https://api.example.test/v1",
+  "https://api.example.test?a=1",
+  "https://api.example.test#a",
+  "https://someone@api.example.test",
+])("the release build refuses %j, as the app does", (address) => {
+  const env = { ...process.env, EXPO_PUBLIC_API_URL: address };
+  const { status, stderr } = spawnSync("./build-android.sh", ["release"], { env });
+  expect(status).toBe(1);
+  expect(String(stderr)).toContain("with nothing after it");
+  expect(() => start(address, false)).toThrow("with nothing after it");
+});
+
+test("another app can't put its screen in our place, and a new text size keeps what was typed", async () => {
+  const activity = { $: { "android:name": ".MainActivity", "android:configChanges": "keyboard" } };
+  const intent = {
+    action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
+    category: [{ $: { "android:name": "android.intent.category.LAUNCHER" } }],
+  };
+  const change = (config as unknown as Mods).mods.android.manifest;
+  const made = await change({
+    ...config,
+    modRequest: {},
+    modResults: {
+      manifest: { application: [{ activity: [{ ...activity, "intent-filter": [intent] }] }] },
+    },
+  });
+  const [main] = made.modResults.manifest.application[0]?.activity ?? [];
+  expect(main?.$["android:taskAffinity"]).toBe("");
+  expect(main?.$["android:configChanges"]).toMatch(/^keyboard\|.*fontScale/);
+});
+type Manifest = {
+  manifest: {
+    application: { activity: { $: Record<string, string>; "intent-filter": unknown }[] }[];
+  };
+};
+type Mods = {
+  mods: { android: { manifest: (config: object) => Promise<{ modResults: Manifest }> } };
+};

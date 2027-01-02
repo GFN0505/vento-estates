@@ -9,9 +9,14 @@ case "${1:-}" in
     task=assembleRelease NODE_ENV=production
     # The app checks this too, and would close as soon as it opened.
     case "${EXPO_PUBLIC_API_URL:-}" in
-      https://?*) ;;
-      *) echo "Set EXPO_PUBLIC_API_URL to an https:// address for a release." >&2; exit 1 ;;
+      https:// | https://*[/?#@[:space:]]*) right=no ;;
+      https://*) right=yes ;;
+      *) right=no ;;
     esac
+    if [ $right = no ]; then
+      echo "Set EXPO_PUBLIC_API_URL to https:// and a host, with nothing after it." >&2
+      exit 1
+    fi
     # Gradle doesn't know that the address is part of this, and would keep an old one.
     rm -rf android/app/build/generated/assets/react/release ;;
   *) echo "Say debug or release." >&2; exit 1 ;;

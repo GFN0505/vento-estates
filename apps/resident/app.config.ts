@@ -52,6 +52,8 @@ const handledByTheApp = [
 export default withAndroidManifest(config, (made) => {
   const { $: activity } = AndroidConfig.Manifest.getMainActivityOrThrow(made.modResults);
   const already = activity["android:configChanges"]?.split("|") ?? [];
+  // Another app could otherwise put its own screen on top of ours, in our place in the recent apps.
+  activity["android:taskAffinity"] = "";
   activity["android:configChanges"] = [...new Set([...already, ...handledByTheApp])].join("|");
   return made;
 });
