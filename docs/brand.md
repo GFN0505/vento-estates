@@ -24,7 +24,7 @@ Calm, dependable, warm and clear. Like a capable colleague, never a salesperson.
 
 ## Logo
 
-A violet V (`#6C63F5`) with a cyan dot (`#4CC9F0`) above its centre, then "Vento" in Geist semibold, a thin divider, and LIVING in small, spaced capitals. It is drawn in `packages/ui-web/src/logo.tsx`.
+A violet V (`#6C63F5`) with a cyan dot (`#4CC9F0`) above its centre, then "Vento" in Geist semibold, a thin divider, and LIVING in small, spaced capitals. It is drawn in `packages/ui-web/src/logo.tsx`, and for phones in `packages/ui-mobile/src/logo.tsx`.
 
 | Size of the mark | Line | Dot |
 |---|---|---|
@@ -37,7 +37,7 @@ A violet V (`#6C63F5`) with a cyan dot (`#4CC9F0`) above its centre, then "Vento
 
 ## Colours
 
-The values in use are in `packages/ui-web/src/styles.css`.
+The values in use are in `packages/ui-web/src/styles.css`. The phone apps have their own copy in `packages/config/src/colours.ts`, and a test fails if the two differ.
 
 | Use | Light | Dark |
 |---|---|---|
@@ -77,7 +77,7 @@ The guard app fills the screen, so the answer is clear at arm's length. Each has
 
 ## Type
 
-- **Geist** for headings and the wordmark. **Inter** for everything else, with equal-width digits. Both are bundled.
+- **Geist** for headings and the wordmark. **Inter** for everything else, with equal-width digits. Both are bundled in the web sites. The resident app uses the phone's own font for now.
 - Body text is 14px in the web admins, 16px in the resident app and at least 18px in the guard app, with much larger codes.
 - Fields are 16px on phones in the web admins, because iPhones zoom in on anything smaller.
 - Respect the phone's text size setting.
@@ -90,7 +90,7 @@ The guard app fills the screen, so the answer is clear at arm's length. Each has
 - Touch targets are at least 44px, and at least 56px in the guard app.
 - One main action on each screen.
 - Motion is 250ms or less and respects the reduced motion setting.
-- Open in light mode. People can choose dark mode or follow their device. The guard app also needs a quick switch for night shifts.
+- The web sites open in light mode. People can choose dark mode or follow their device. The resident app follows the phone. The guard app also needs a quick switch for night shifts.
 
 ## Writing
 

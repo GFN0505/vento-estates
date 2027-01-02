@@ -154,10 +154,14 @@ async function seenWaiting<T>(change: () => Promise<T>) {
         ended = { error };
       },
     );
+    // One look isn't taken in an instant. It can pair a wait with the statement before it, or show
+    // one that is just ending as behind nobody. So two looks in a row must agree.
+    let before = "";
     while (!ended) {
       const now = await waits();
-      // A wait that is just ending can look like one behind nobody, so look again.
-      if (now.length > 0 && now.every(({ behind }) => behind > 0)) return { now, result };
+      const same = JSON.stringify(now) === before;
+      before = JSON.stringify(now);
+      if (same && now.length > 0 && now.every(({ behind }) => behind > 0)) return { now, result };
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     const wasBusy = ended.error instanceof Refused && ended.error.code === "busy";

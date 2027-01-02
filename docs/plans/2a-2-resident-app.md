@@ -72,7 +72,8 @@ Adding and removing raise the home's version. The switch doesn't, or a resident 
 
 ```ts
 type MyHomes = { homes: { estateId: string; estateName: string; homeId: string;
-  label: string; kind: OccupancyKind; livesHere: boolean }[] };
+  label: string; kind: OccupancyKind; livesHere: boolean }[];
+  incomplete: boolean };                  // some estates couldn't be read, so never read a missing home as lost
 type MyHomeAnswer = { home: {             // the last four routes
   id: string; label: string; canManage: boolean;
   me: { id: string; kind: OccupancyKind; livesHere: boolean;
@@ -86,6 +87,8 @@ type MyHomeAnswer = { home: {             // the last four routes
 ```
 
 `phone` is null for someone the estate added.
+
+The switch can change 30 times an hour for each person. After that it answers `too_many_tries`.
 
 New errors: `no_home_access` (404, the same for a home that doesn't exist), `own_number` (409), `household_full` (409). A visible person who isn't under you is `not_allowed`.
 
@@ -101,11 +104,11 @@ New errors: `no_home_access` (404, the same for a home that doesn't exist), `own
 | Manager moves the main person out during an add | Add first: the new member ends with them. Move-out first: `no_home_access`, nothing saved |
 | Repeated remove or switch | Success, one entry |
 | Home being checked during an add | The later one waits. A check then gets `changed` |
-| A wait over half a second | `busy`, nothing saved |
+| A wait over 0.7 seconds | `busy`, nothing saved |
 
 ## Telling the main resident
 
-My home and Home show "The estate added Bola to your home", from `addedByEstate` and `since`. **OK** saves the latest date on the phone. A new phone shows it again. No table or route, because PR 6 brings Notices.
+My home and Home show "The estate added Bola to your home", from `addedByEstate` and `since`. **Got it** saves the latest date on the phone. A new phone shows it again. No table or route, because PR 6 brings Notices.
 
 ## The app
 
@@ -113,14 +116,14 @@ My home and Home show "The estate added Bola to your home", from `addedByEstate`
 - **`packages/ui-mobile`**, which the guard app also needs: request code, session storage, sign-in screen, theme, Button, Field and state views. Nothing else.
 - **Colours:** `packages/config/src/colours.ts`. `styles.css` stays, and a test fails if the two differ.
 - **Name:** `app.config.ts` reads `brand.displayName`.
-- **Token:** `expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. Sent as `Bearer`, never logged.
+- **Token:** `expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which only an iPhone obeys. Android encrypts it and ties it to the phone. Sent as `Bearer`, never logged.
 - **Sign out** always clears the phone, and ends the session on the server if it can.
 - **Blocked number or ended session:** clear everything, then Sign in. Never say "blocked".
-- **`no_home_access` or `no_estate_access`:** clear that home, reload the list, open Choose home and say nothing was saved.
-- **Several homes:** grouped by estate. One home opens directly. The last choice is remembered. No homes: "Ask your estate's manager."
+- **`no_home_access` or `no_estate_access`:** clear that home, reload the list, open Choose home and say who to ask. Say that the last change wasn't saved only if it was refused, and that we can't tell if its answer was lost.
+- **Several homes:** grouped by estate. One home opens directly. The last choice is remembered. No homes: "No home is linked to your number", and who can add it.
 - **Screens:** Sign in, Choose home, Home, My home, Add household member. Home has no empty pass buttons.
 
-**States:** nothing is saved on the phone but the token, last home and notice date. Offline shows what is in memory with "Last updated 10:42", or an error with **Try again**. Typed details stay. Nothing is queued. After a lost answer on Add, **Try again** is safe.
+**States:** nothing is saved on the phone but the token, last home and notice date. Offline shows what is in memory with "Last updated 10:42", or an error with **Try again**. Typed details stay. Nothing is queued. After a lost answer, the home is loaded before anything else can be changed: My home offers **Check now**, and Add shows who is there.
 
 ## Tests
 
@@ -159,7 +162,7 @@ My home and Home show "The estate added Bola to your home", from `addedByEstate`
 - A resident can add a stranger by mistake or on purpose. They get in until removed.
 - `already_in_home` confirms that a number belongs to someone linked to this home, including an owner who lives elsewhere.
 - A new number's estate name is whatever the resident typed, until a manager corrects it.
-- There is no limit on switch changes, so someone could fill History. This is part of the known gap on requests per person.
+- Someone can still write up to 30 switch changes an hour in History.
 - On iPhones the token can survive deleting the app. The session still ends after 30 days.
 
 ## Settled by the coordinator

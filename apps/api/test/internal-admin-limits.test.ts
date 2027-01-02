@@ -347,8 +347,11 @@ describe("the estate admin", () => {
 
   test("renaming the estate still works, and its answer includes the trial", async () => {
     const manager = await addPerson(await newEstate(), "manager");
+    // Another file changes the default length for everyone, so compare with what this one got.
+    const { trialEndsOn } = (await call("GET", "/estate", manager)).body.estate;
+    expect(trialEndsOn > inDays(0)).toBe(true);
     const renamed = await call("PATCH", "/estate", { ...manager, body: { name: "New Court" } });
-    expect(renamed.body.estate).toMatchObject({ name: "New Court", trialEndsOn: inDays(29) });
+    expect(renamed.body.estate).toMatchObject({ name: "New Court", trialEndsOn });
   });
 
   test("history still shows our entries from before staff were named", async () => {

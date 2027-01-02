@@ -100,6 +100,11 @@ describe("days in Lagos, in the database", () => {
       const moved = body.replace("now()", `'${moment}'::timestamptz`);
       expect(moved).not.toBe(body);
       await owner.query(moved);
+      // Another file changes the default for everyone, so these start from their own.
+      await owner.query(
+        "insert into platform_settings (name, value, starts_on) values ('trial_days', 30, $1)",
+        [day(0)],
+      );
       return await work();
     } finally {
       await owner.query("rollback");

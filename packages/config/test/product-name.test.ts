@@ -30,7 +30,17 @@ const files = globSync(
     "docs/help/**/*.md",
     "CHANGELOG.md",
   ],
-  { cwd: root, exclude: ["**/node_modules/**", "**/dist/**", "**/test/**"] },
+  {
+    cwd: root,
+    // Expo makes the last two.
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/test/**",
+      "apps/*/android/**",
+      "apps/*/ios/**",
+    ],
+  },
 );
 
 describe("the product name", () => {

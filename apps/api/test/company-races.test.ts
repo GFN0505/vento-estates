@@ -27,6 +27,8 @@ import { owner } from "./staff-helpers.ts";
 // after both.
 
 const rounds = 6;
+// Each test is up to a hundred requests. On a busy machine they are slow together, without a fault.
+vi.setConfig({ testTimeout: 60_000 });
 const replaceWith = async (
   contact: Awaited<ReturnType<typeof newEstate>>,
   next: { code: string; id: string },

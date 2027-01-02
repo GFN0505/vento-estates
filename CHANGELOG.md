@@ -9,6 +9,11 @@ What people using the product will notice. Nothing has been released yet.
 - Sign in with a phone number and a one-time code.
 - Estates, with an owner contact, managers, committee members, staff and guards.
 - A permanent record of who changed what.
+- Resident app, for Android and iPhone. It isn't in the app stores yet:
+  - Sign in, and choose between your homes.
+  - See who lives in your home. An owner who lives there and the main tenant can add and remove their own household.
+  - Choose who can answer gate requests. The requests themselves come later.
+  - See when the estate adds someone to your home.
 - Estate admin site, for phones and computers:
   - Add homes by pasting a list, then rename or archive them.
   - Record the owner, the main tenant and the household of each home.

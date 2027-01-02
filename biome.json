@@ -16,6 +16,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["apps/resident/**", "packages/ui-mobile/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": { "level": "error", "options": { "skip": ["AppText"] } }
+          }
+        }
+      }
+    }
+  ],
   "files": {
     "includes": ["**", "!**/*.md"]
   }

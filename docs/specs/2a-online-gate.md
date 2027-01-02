@@ -1,6 +1,6 @@
 # 2a. Online gate
 
-**Status:** Approved by the owner on 1 January 2027. Part 1 is built, and so are the server rules for part 2. The resident app is next.
+**Status:** Approved by the owner on 1 January 2027. Parts 1 and 2 are built. Passes and the visitor page are next.
 
 Each **Choice** was made for the owner, who can change it. **Choice (changes …)** means it differs from a document already agreed.
 
