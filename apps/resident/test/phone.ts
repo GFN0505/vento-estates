@@ -1,5 +1,7 @@
 import type { ErrorCode, Housemate, MyHome, MyHomes } from "@vento-living/contracts";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { Alert } from "react-native";
+import type { TestInstance } from "test-renderer";
 import { session } from "../src/session.ts";
 
 // Made-up people, and a stand-in for the API that answers as each test says. The real API is used
@@ -87,16 +89,25 @@ export const refused = (status: number, code: ErrorCode, message = `About ${code
 /** The connection drops, so nobody can tell what the server did. */
 export const lost = "lost" as const;
 
-const routes = new Map<string, () => Answer | typeof lost | Promise<Answer>>();
+type Result = Answer | typeof lost;
+const routes = new Map<string, () => Result | Promise<Result>>();
 export const sent: { route: string; body: unknown; headers: Record<string, string> }[] = [];
 export const sentTo = (route: string) => sent.filter((each) => each.route === route);
 
 /** What a route answers from now on. */
-export function answer(
-  route: string,
-  next: Answer | typeof lost | (() => Answer | typeof lost | Promise<Answer>),
-) {
+export function answer(route: string, next: Result | (() => Result | Promise<Result>)) {
   routes.set(route, typeof next === "function" ? next : () => next);
+}
+/** The next request to a route waits until the test finishes it. Later ones answer as before. */
+export function later(route: string) {
+  const before = routes.get(route);
+  let give = (_: Result) => {};
+  const waiting = new Promise<Result>((done) => (give = done));
+  routes.set(route, () => {
+    if (before) routes.set(route, before);
+    return waiting;
+  });
+  return { finish: (result: Result) => act(async () => give(result)) };
 }
 
 export const homeRoute = "GET /estate/my-homes/h2";
@@ -141,9 +152,41 @@ export async function openSignedIn() {
 
 export const button = (name: string | RegExp) => screen.findByRole("button", { name });
 export const press = async (name: string | RegExp) => fireEvent.press(await button(name));
+const aTap = { nativeEvent: {}, stopPropagation() {}, persist() {} };
+/** Two taps before the screen can change. The second finds the same button as the first. */
+export const tapTwice = (found: TestInstance) =>
+  act(async () => {
+    found.props.onClick(aTap);
+    found.props.onClick(aTap);
+  });
+/** The last letter and the tap reach a slow phone together, before the screen can change. */
+export const typeAndTap = (field: TestInstance, text: string, found: TestInstance) =>
+  act(async () => {
+    field.props.onChangeText(text);
+    found.props.onClick(aTap);
+  });
 export const type = async (label: string, text: string) =>
   fireEvent.changeText(await screen.findByLabelText(label), text);
 /** Waits for it to show. */
 export const see = (text: string | RegExp) => screen.findByText(text);
 export const noButton = (name: string | RegExp) =>
   expect(screen.queryByRole("button", { name })).toBeNull();
+
+/** Taps Remove for Bola, then Remove in the question. */
+export async function removeBola() {
+  const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  await press("Remove Bola");
+  const choices = ask.mock.calls[0]?.[2];
+  ask.mockRestore();
+  await act(async () => choices?.find(({ text }) => text === "Remove")?.onPress?.());
+}
+
+/** From the Sign in screen. */
+export async function signInAs(token: string) {
+  answer("POST /auth/code", ok({ requestId: "q1", message: "" }));
+  answer("POST /auth/verify", ok({ token }));
+  await type("Phone number", "0801 000 0005");
+  await press("Send code");
+  await type("6-digit code", "123456");
+  await press("Sign in");
+}

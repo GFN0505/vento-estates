@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from "expo-router/testing-library";
 import { Alert } from "react-native";
+import { session } from "../src/session.ts";
 import {
   addRoute,
   answer,
@@ -344,4 +345,80 @@ describe("adding someone", () => {
     await press(addButton);
     await see("You can't add anyone now");
   });
+  test("names keep their accents, their own script and their length", async () => {
+    const long = "Oluwadamilọ́láolúwa ".repeat(6).normalize("NFC").trim();
+    for (const name of ["Ṣadé Ọláyínká", "محمد عبد الله", long]) {
+      await openAdd();
+      await fill(name);
+      answer(addRoute, { ...home({ people: [{ ...bola, name }] }), status: 201 });
+      answer(homeRoute, home({ people: [{ ...bola, name }] }));
+      await press(addButton);
+      await see(new RegExp(`^${name.normalize("NFC")} was added with 0801 000 0011`));
+      expect(sentTo(addRoute).at(-1)?.body).toMatchObject({ fullName: name.normalize("NFC") });
+      await button(`Remove ${name}`);
+      await act(async () => session.signOut());
+      await screen.unmount();
+      answer(homeRoute, home());
+    }
+  });
+
+  test.each(["0801 000 0011", "+234 801 000 0011", "234-801-000-0011", "(0801) 000-0011"])(
+    "%s, however it is typed or pasted, is the same number",
+    async (phone) => {
+      await openAdd();
+      await fill("Bola", phone);
+      answer(addRoute, { ...home({ people: [bola] }), status: 201 });
+      answer(homeRoute, home({ people: [bola] }));
+      await press(addButton);
+      await see(/^Bola was added with 0801 000 0011/);
+      expect(sentTo(addRoute)[0]?.body).toMatchObject({ phone: "+2348010000011" });
+    },
+  );
+
+  test("busy, then the same name and number again: added once", async () => {
+    await openAdd();
+    await fill();
+    answer(addRoute, refused(503, "busy", "This is busy with other changes."));
+    await press(addButton);
+    await see("This is busy with other changes.");
+    answer(addRoute, { ...home({ people: [bola] }), status: 201 });
+    answer(homeRoute, home({ people: [bola] }));
+    await press(addButton);
+    await see(/^Bola was added with 0801 000 0011/);
+    expect(sentTo(addRoute)[1]?.body).toEqual(sentTo(addRoute)[0]?.body);
+  });
+});
+
+describe("a full household", () => {
+  const ten = Array.from({ length: 10 }, (_, at) => ({
+    ...bola,
+    id: `o-${at}`,
+    name: `Person ${at}`,
+    mine: { phone: `+234801000002${at}`, answersGate: at === 3 },
+  }));
+
+  test("shows all ten, each with their own switch and Remove", async () => {
+    answer(homeRoute, home({ people: ten, placesLeft: 0 }));
+    await openMyHome();
+    expect(screen.getAllByRole("switch")).toHaveLength(10);
+    expect(screen.getAllByRole("button", { name: /^Remove Person \d$/ })).toHaveLength(10);
+    expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(1);
+    noButton(addButton);
+    answer("PATCH /estate/my-homes/h2/household/o-7", refused(503, "busy", "This is busy."));
+    await fireEvent.press(screen.getByRole("switch", { name: /^Person 7/ }));
+    await see("This is busy.");
+    expect(sentTo("PATCH /estate/my-homes/h2/household/o-7")).toHaveLength(1);
+  });
+});
+
+test("Cancel in the question removes nobody", async () => {
+  answer(homeRoute, home({ people: [bola] }));
+  await openMyHome();
+  const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  await press("Remove Bola");
+  const cancel = ask.mock.calls[0]?.[2]?.find(({ style }) => style === "cancel");
+  ask.mockRestore();
+  await act(async () => cancel?.onPress?.());
+  await button("Remove Bola");
+  expect(sentTo(`POST ${bolaRoute}/remove`)).toEqual([]);
 });

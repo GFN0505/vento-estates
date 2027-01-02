@@ -134,4 +134,48 @@ describe("the session", () => {
     expect(session.get().status).toBe("signed_in");
     expect(Object.fromEntries(values)).toEqual({ session: "new-token" });
   });
+
+  test("signing in before the phone has been read isn't undone by what it finds", async () => {
+    const { saved } = phone();
+    let found = (_: string | null) => {};
+    const read = () => new Promise<string | null>((done) => (found = done));
+    const session = make({ ...saved, read });
+    const started = session.start();
+    await session.signIn("new-token");
+    found("old-token");
+    await started;
+    fetched.mockResolvedValue(Response.json({}));
+    await apiOf(session).get("/me/homes");
+    expect(fetched.mock.calls[0]?.[1]?.headers).toEqual({ authorization: "Bearer new-token" });
+  });
+
+  test("someone who signs in while the last token is being deleted keeps theirs", async () => {
+    const { saved, values } = phone({ session: "old-token", "last-home": "a/b" });
+    // The first one is much slower than the rest.
+    let isFirst = true;
+    const remove = async (key: string) => {
+      const wait = isFirst ? 30 : 0;
+      isFirst = false;
+      await new Promise((done) => setTimeout(done, wait));
+      await saved.remove(key);
+    };
+    const session = make({ ...saved, remove });
+    await session.start();
+    fetched.mockResolvedValue(new Response(null, { status: 204 }));
+    session.signOut();
+    await session.signIn("new-token");
+    await new Promise((done) => setTimeout(done, 100));
+    expect(Object.fromEntries(values)).toEqual({ session: "new-token" });
+  });
+
+  test("a second tap on Sign out sends nothing more", async () => {
+    const { saved } = phone({ session: "made-up-token" });
+    const session = make(saved);
+    await session.start();
+    fetched.mockResolvedValue(new Response(null, { status: 204 }));
+    session.signOut();
+    session.signOut();
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalled());
+    expect(fetched).toHaveBeenCalledOnce();
+  });
 });

@@ -1,8 +1,10 @@
-import { screen } from "expo-router/testing-library";
+import { act, screen } from "expo-router/testing-library";
+import { BackHandler } from "react-native";
 import { session } from "../src/session.ts";
 import {
   answer,
   button,
+  later,
   lost,
   noButton,
   ok,
@@ -15,6 +17,7 @@ import {
   sent,
   sentTo,
   setOnline,
+  tapTwice,
   type,
 } from "./phone.ts";
 
@@ -112,7 +115,7 @@ test("a double tap asks for one code", async () => {
   answer(askRoute, () => new Promise((done) => (finish = () => done(codeSent))));
   await open();
   await type("Phone number", "0801 000 0001");
-  await press("Send code");
+  await tapTwice(await button("Send code"));
   expect(await button("Sending…")).toBeDisabled();
   await press("Sending…");
   finish();
@@ -139,4 +142,72 @@ test("signing out without internet still clears the phone", async () => {
   expect(onPhone.size).toBe(0);
   expect(session.get()).toEqual({ status: "signed_out", notice: undefined });
   noButton("Sign out");
+});
+
+describe("the phone's Back button", () => {
+  let goBack = async () => false as boolean;
+  beforeEach(() => {
+    const listening: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+    const listen = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_, work) => {
+      listening.push(work);
+      return { remove: () => void listening.splice(listening.indexOf(work), 1) };
+    });
+    goBack = async () => {
+      let isHandled = false;
+      await act(async () => {
+        isHandled = [...listening].reverse().some((work) => work({ timeStamp: 0 } as never));
+      });
+      return isHandled;
+    };
+    return () => listen.mockRestore();
+  });
+
+  test("goes from the code to the number, which is still there", async () => {
+    await goToCode();
+    expect(await goBack()).toBe(true);
+    expect(await screen.findByLabelText("Phone number")).toHaveDisplayValue("0801 000 0001");
+  });
+
+  test("does nothing while a code is checked, so the answer still counts", async () => {
+    await goToCode();
+    const checking = later(checkRoute);
+    await type("6-digit code", "123456");
+    await press("Sign in");
+    expect(await goBack()).toBe(true);
+    expect(await button("Signing in…")).toBeDisabled();
+    await checking.finish(ok({ token: "made-up-token" }));
+    await see("Acacia Gardens");
+    expect(onPhone.get("session")).toBe("made-up-token");
+  });
+});
+
+test("the phone keeps what is typed, so a slow screen can't put digits in another order", async () => {
+  await goToCode();
+  const code = screen.getByLabelText("6-digit code");
+  await type("6-digit code", "123456");
+  // With a `value`, React Native sends each letter back, and a late one lands in the wrong place.
+  expect(code.props.value).toBeUndefined();
+  await press("Use another number");
+  expect((await screen.findByLabelText("Phone number")).props.value).toBeUndefined();
+});
+
+test("nothing that was typed is there for the next person", async () => {
+  await goToCode();
+  answer(checkRoute, ok({ token: "made-up-token" }));
+  await type("6-digit code", "123456");
+  await press("Sign in");
+  await see("Acacia Gardens");
+  await press("Sign out");
+  expect(await screen.findByLabelText("Phone number")).toHaveDisplayValue("");
+});
+
+test("too many tries and a busy server use the server's words", async () => {
+  await open();
+  await type("Phone number", "0801 000 0001");
+  answer(askRoute, refused(429, "too_many_tries", "Too many tries. Please wait an hour."));
+  await press("Send code");
+  await see("Too many tries. Please wait an hour.");
+  answer(askRoute, refused(503, "busy", "This is busy. Try again."));
+  await press("Send code");
+  await see("This is busy. Try again.");
 });

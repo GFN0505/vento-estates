@@ -38,6 +38,17 @@ describe("loading", () => {
     expect(loader.get().data).toBe("new");
   });
 
+  test("an older failure that comes last says nothing", async () => {
+    const { loader, waiting } = controlled();
+    const older = loader.reload();
+    const newer = loader.reload();
+    waiting[1]?.answer("new");
+    await newer;
+    waiting[0]?.fail(new Error("Lost"));
+    await expect(older).resolves.toBe(true);
+    expect(loader.get()).toMatchObject({ data: "new", error: undefined, isLoading: false });
+  });
+
   test("an older load waits for the newer one, and takes its result", async () => {
     const { loader, waiting } = controlled();
     const older = loader.reload();
