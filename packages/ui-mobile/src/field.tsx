@@ -1,4 +1,4 @@
-import type { ComponentProps, Ref } from "react";
+import { type ComponentProps, type Ref, useState } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -11,7 +11,13 @@ import { radius, space, touch, useColours } from "./theme.ts";
 
 export type FieldRef = TextInputInstance;
 
+/**
+ * The phone keeps the text, and `value` is only what it starts with. A screen that sends each letter
+ * back can be late when the phone is slow, and then digits change places. For a fresh start, give it
+ * a new `key`.
+ */
 export function Field({
+  value,
   label,
   hint,
   error,
@@ -25,6 +31,7 @@ export function Field({
 }) {
   const colours = useColours();
   const { fontScale } = useWindowDimensions();
+  const [first] = useState(value);
   return (
     <View style={styles.field}>
       {/* Read out with the field itself, so not again here. */}
@@ -40,6 +47,7 @@ export function Field({
         // Otherwise a field with a problem loses focus again after the keyboard's own button.
         submitBehavior="submit"
         {...rest}
+        defaultValue={first}
         ref={ref}
         accessibilityLabel={label}
         accessibilityHint={[error, hint].filter(Boolean).join(" ")}

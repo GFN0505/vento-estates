@@ -131,8 +131,8 @@ export function SignInScreen({ intro }: { intro: string }) {
       message={message}
     >
       <Field
-        // A new field, so the phone number's keyboard and focus don't carry over.
-        key="code"
+        // Empty again for each code, and nothing carries over from the phone number.
+        key={requestId}
         autoFocus
         ref={field}
         label="6-digit code"
