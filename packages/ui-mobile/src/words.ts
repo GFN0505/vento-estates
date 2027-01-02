@@ -1,0 +1,33 @@
+import { type LagosDate, lagosDate, normalisePhone } from "@vento-living/domain";
+
+// Written out by hand, because some phones have only part of `Intl`.
+
+const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** 25 Nov 2026 */
+export function showDay(day: LagosDate): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return `${date} ${months[(month ?? 1) - 1]} ${year}`;
+}
+
+/** 10:42 in Lagos, which is an hour ahead of UTC all year. With the day, if that isn't today. */
+export function showTime(at: Date, now = new Date()): string {
+  const time = new Date(at.getTime() + 3_600_000).toISOString().slice(11, 16);
+  const day = lagosDate(at);
+  return day === lagosDate(now) ? time : `${time} on ${showDay(day)}`;
+}
+
+/** Nigerian numbers the way people write them: 0803 123 4567. */
+export function showPhone(phone: string): string {
+  const local = /^\+234(\d{3})(\d{3})(\d{4})$/.exec(phone);
+  return local ? `0${local[1]} ${local[2]} ${local[3]}` : phone;
+}
+
+export const phoneError = (phone: string) =>
+  normalisePhone(phone) ? undefined : "Enter a full phone number, such as 0803 123 4567.";
+
+/** "Ada", "Ada and Bola", "Ada, Bola and Chidi" */
+export function listNames(names: readonly string[]): string {
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
