@@ -13,7 +13,7 @@ case "${1:-}" in
       *) echo "Set EXPO_PUBLIC_API_URL to an https:// address for a release." >&2; exit 1 ;;
     esac
     # Gradle doesn't know that the address is part of this, and would keep an old one.
-    rm -rf android/app/build/generated/assets/createBundleReleaseJsAndAssets ;;
+    rm -rf android/app/build/generated/assets/react/release ;;
   *) echo "Say debug or release." >&2; exit 1 ;;
 esac
 
@@ -33,4 +33,10 @@ nice -n 10 ./gradlew ":app:$task" --init-script ../one-toolset.gradle --max-work
   -Pandroid.builder.sdkDownload=false -Porg.gradle.java.installations.auto-download=false \
   -PreactNativeArchitectures=arm64-v8a \
   -PreactNativeDevServerIp=localhost -PreactNativeDevServerPort=8091
+if [ "$1" = release ] &&
+  ! unzip -p app/build/outputs/apk/release/app-release.apk assets/index.android.bundle |
+    LC_ALL=C grep -aqF "$EXPO_PUBLIC_API_URL"; then
+  echo "This build doesn't have the address $EXPO_PUBLIC_API_URL. Don't use it." >&2
+  exit 1
+fi
 echo "Built $(pwd)/app/build/outputs/apk/$1/app-$1.apk"
