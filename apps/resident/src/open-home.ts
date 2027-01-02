@@ -4,6 +4,7 @@ import {
   codeOf,
   createLoader,
   createStore,
+  isolate,
   type Message,
   messageOf,
 } from "@vento-living/ui-mobile";
@@ -16,30 +17,36 @@ export type Saving =
 type Change = {
   saving: Saving;
   send: (path: string, estateId: string) => Promise<MyHomeAnswer>;
-  /** Whether the change is there, for when its answer was lost. */
-  isThere: (home: MyHome) => boolean;
-  words: {
-    saved?: string;
-    /** The answer was lost, and we couldn't look. */
-    unclear: string;
-    /** The answer was lost, and the home doesn't have it. */
-    notThere: string;
-  };
-  /** Better words for a refusal, once the latest home is here. */
-  explain?: (code: string | undefined, home: MyHome | undefined) => string | undefined;
+  saved?: string;
+  /** Nobody can tell if it was saved, and the home couldn't be loaded. */
+  unclear: string;
+  /**
+   * What to say about that once the home is here. `before` is the home as it was when the change
+   * was sent. Nothing to say means that the screen shows enough.
+   */
+  settle: (now: MyHome, before: MyHome | undefined) => Message | undefined;
+  /** Better words for a refusal. `now` is the latest home, if it could be loaded. */
+  explain?: (code: string | undefined, now: MyHome | undefined) => string | undefined;
 };
 
 export type HomeStatus = {
   saving: Saving | undefined;
   message: Message | undefined;
-  /** Its answer was lost. Nothing else may be changed until the home has been loaded again. */
-  lost: Change | undefined;
+  /** Nobody can tell if it was saved. Nothing else may be changed until the home is here again. */
+  lost: { change: Change; before: MyHome | undefined } | undefined;
   /** What went wrong makes sense only beside the people who are in the home. */
   seePeople: boolean;
+  /** Someone was added since the form was opened, so it can close. */
+  isAdded: boolean;
 };
+
+/** What became of their last change when they lost the home. */
+export type LastChange = "none" | "refused" | "unclear";
 
 const isAccessLost = (error: unknown) =>
   ["no_home_access", "no_estate_access"].includes(codeOf(error) ?? "");
+/** It may have been saved: no clear answer came, or the server failed half way. */
+const isUnclear = new Set<string | undefined>(["unreachable", "server_error"]);
 /** Nothing in the home can be different, so there is nothing to load again. */
 const homeIsTheSame = new Set<string | undefined>([
   "offline",
@@ -48,6 +55,17 @@ const homeIsTheSame = new Set<string | undefined>([
   "own_number",
   "too_many_tries",
 ]);
+const notClear = "We didn't get a clear answer";
+/** They can't manage the home any more, so the server doesn't say who is in it. */
+const canSeeNobody = "You can't see who lives here any more.";
+
+const checkFirst = "Check before you change anything else.";
+const hasLeft = (name: string) => `${isolate(name)} isn't in your home any more.`;
+
+const withNumber = (home: MyHome | undefined, phone: string) =>
+  home?.people.find(({ mine }) => mine?.phone === phone);
+/** They typed this number themselves, now and before, so this tells them nothing new. */
+const alreadyAdded = ({ name }: Housemate) => `You already added this number as ${isolate(name)}.`;
 
 /** The home on the screen: what is in it, and one change at a time. */
 export function createOpenHome({
@@ -57,8 +75,7 @@ export function createOpenHome({
 }: {
   api: Api;
   place: Place;
-  /** `maybeSaved` is true if the answer to their last change never came. */
-  onAccessLost: (maybeSaved: boolean) => void;
+  onAccessLost: (lastChange: LastChange) => void;
 }) {
   const path = `/estate/my-homes/${place.homeId}`;
   const status = createStore<HomeStatus>({
@@ -66,30 +83,35 @@ export function createOpenHome({
     message: undefined,
     lost: undefined,
     seePeople: false,
+    isAdded: false,
   });
+  /** The server has said no to the change that `saving` still shows. */
+  let isRefused = false;
   const update = (part: Partial<HomeStatus>) => status.set({ ...status.get(), ...part });
-  const ask = async (request: Promise<MyHomeAnswer>) => {
+  const closeIfLost = (error: unknown, lastChange: LastChange) => {
+    if (isAccessLost(error)) onAccessLost(lastChange);
+  };
+  const home = createLoader(async () => {
     try {
-      return (await request).home;
+      return (await api.get<MyHomeAnswer>(path, place.estateId)).home;
     } catch (error) {
-      if (isAccessLost(error)) onAccessLost(status.get().lost !== undefined);
+      const { saving, lost } = status.get();
+      closeIfLost(error, lost || (saving && !isRefused) ? "unclear" : saving ? "refused" : "none");
       throw error;
     }
-  };
-  const home = createLoader(() => ask(api.get<MyHomeAnswer>(path, place.estateId)));
+  });
 
-  /** Also settles what happened to a change whose answer was lost. */
+  /** Also settles what happened to a change that nobody could tell was saved. */
   async function reload(): Promise<boolean> {
     const isHere = await home.reload();
     const { data } = home.get();
     const { lost } = status.get();
     if (isHere && data && lost) {
-      const { saved, notThere } = lost.words;
-      update(
-        lost.isThere(data)
-          ? { lost: undefined, message: saved ? { tone: "good", text: saved } : undefined }
-          : { lost: undefined, message: { tone: "warning", text: notThere }, seePeople: true },
-      );
+      const { change, before } = lost;
+      const message = change.settle(data, before);
+      const isAdd = change.saving.what === "add";
+      const isGood = message?.tone === "good";
+      update({ lost: undefined, message, seePeople: isAdd && !isGood, isAdded: isAdd && isGood });
     }
     return isHere;
   }
@@ -97,25 +119,36 @@ export function createOpenHome({
   async function save(change: Change) {
     const { saving, lost } = status.get();
     if (saving || lost) return;
-    update({ saving: change.saving, message: undefined });
-    const { words, explain } = change;
+    isRefused = false;
+    update({ saving: change.saving, message: undefined, seePeople: false, isAdded: false });
+    const before = home.get().data;
     try {
-      home.replace(await ask(change.send(path, place.estateId)));
-      update({ message: words.saved ? { tone: "good", text: words.saved } : undefined });
+      home.replace((await change.send(path, place.estateId)).home);
+      update({
+        message: change.saved ? { tone: "good", text: change.saved } : undefined,
+        isAdded: change.saving.what === "add",
+      });
     } catch (error) {
       const code = codeOf(error);
+      closeIfLost(error, "refused");
       if (code === "signed_out" || isAccessLost(error)) return;
-      if (code === "unreachable") {
-        update({ lost: change });
+      if (isUnclear.has(code)) {
+        update({ lost: { change, before } });
         const isHere = await reload();
-        if (!isHere) update({ message: { tone: "warning", text: words.unclear } });
+        if (!isHere) update({ message: { tone: "warning", text: change.unclear } });
         return;
       }
-      if (!homeIsTheSame.has(code)) await reload();
-      const better = explain?.(code, home.get().data);
+      isRefused = true;
+      const isHere = homeIsTheSame.has(code) || (await reload());
+      const better =
+        change.explain?.(code, isHere ? home.get().data : undefined) ??
+        // The server's own words say that the latest is on the screen.
+        (code === "changed" && !isHere
+          ? "Someone else changed this first, so nothing was saved."
+          : undefined);
       update({
         message: { tone: "danger", text: better ?? messageOf(error) },
-        seePeople: status.get().seePeople || code === "already_in_home",
+        seePeople: code === "already_in_home",
       });
     } finally {
       update({ saving: undefined });
@@ -130,12 +163,18 @@ export function createOpenHome({
     /** What happened before is old news. What is still being saved keeps its message. */
     openForm() {
       const { saving, lost } = status.get();
-      if (!saving && !lost) update({ message: undefined, seePeople: false });
+      if (!saving && !lost) update({ message: undefined, seePeople: false, isAdded: false });
+    },
+    /** A new try starts, even if it gets no further than the form. */
+    clearMessage() {
+      const { saving, lost } = status.get();
+      if (!saving && !lost) update({ message: undefined });
     },
     /** A problem belongs to the form. What was saved is still worth reading. */
     closeForm() {
       const { saving, lost, message } = status.get();
       if (!saving && !lost && message?.tone !== "good") update({ message: undefined });
+      update({ isAdded: false });
     },
     /** `phone` is in the standard form, as the server sends it back. */
     add: ({
@@ -146,48 +185,75 @@ export function createOpenHome({
       fullName: string;
       phone: string;
       shownPhone: string;
-    }) =>
-      save({
+    }) => {
+      const saved = `${isolate(fullName)} was added with ${shownPhone}. We don't text people when you add them, so let them know yourself.`;
+      return save({
         saving: { what: "add" },
         send: (at, estateId) => api.post(`${at}/household`, { fullName, phone }, estateId),
-        isThere: ({ people }) => people.some(({ mine }) => mine?.phone === phone),
-        words: {
-          saved: `${fullName} was added with ${shownPhone}. We don't text people when you add them, so let them know yourself.`,
-          unclear: `We lost the connection, so we can't tell if ${fullName} was added. Check who is in your home before you add anyone.`,
-          notThere: `We lost the connection, and ${fullName} isn't in your home now. See who is here, then add them again if you need to.`,
+        saved,
+        unclear: `${notClear}, so we can't tell if ${isolate(fullName)} was added. Check who is in your home before you add anyone.`,
+        settle(now, before) {
+          if (!now.canManage) {
+            const text = `${notClear}, so we can't tell if ${isolate(fullName)} was added. ${canSeeNobody}`;
+            return { tone: "warning", text };
+          }
+          const isIn = withNumber(now, phone);
+          if (isIn && withNumber(before, phone))
+            return { tone: "danger", text: alreadyAdded(isIn) };
+          if (isIn) return { tone: "good", text: saved };
+          const text = `${notClear}, but ${isolate(fullName)} isn't in your home now. See who is here, then add them again if you need to.`;
+          return { tone: "warning", text };
         },
-        // They typed this number themselves, so this tells them nothing new.
-        explain: (code, now) => {
-          const known = now?.people.find(({ mine }) => mine?.phone === phone);
-          return code === "already_in_home" && known
-            ? `You already added this number as ${known.name}.`
-            : undefined;
+        explain(code, now) {
+          if (code === "own_number") {
+            return "That is your own phone number. Enter the number of the person you're adding.";
+          }
+          const isIn = withNumber(now, phone);
+          return code === "already_in_home" && isIn ? alreadyAdded(isIn) : undefined;
         },
-      }),
+      });
+    },
     remove: ({ id, name }: Housemate) =>
       save({
         saving: { what: "remove", id },
         send: (at, estateId) => api.post(`${at}/household/${id}/remove`, undefined, estateId),
-        isThere: ({ people }) => !people.some((person) => person.id === id),
-        words: {
-          saved: `${name} was removed.`,
-          unclear: `We lost the connection, so we can't tell if ${name} was removed. Load your home again to check.`,
-          notThere: `We lost the connection, and ${name} hasn't been removed. Try again.`,
+        saved: `${isolate(name)} was removed.`,
+        unclear: `${notClear}, so we can't tell if ${isolate(name)} was removed. ${checkFirst}`,
+        settle({ canManage, people }) {
+          if (!canManage) {
+            const text = `${notClear}, so we can't tell if ${isolate(name)} was removed. ${canSeeNobody}`;
+            return { tone: "warning", text };
+          }
+          return people.some((person) => person.id === id)
+            ? {
+                tone: "warning",
+                text: `${notClear}, and ${isolate(name)} hasn't been removed. Try again.`,
+              }
+            : { tone: "good", text: `${isolate(name)} was removed.` };
         },
       }),
     setAnswersGate: ({ id, name }: Housemate, on: boolean) =>
       save({
         saving: { what: "gate", id, on },
         send: (at, estateId) => api.patch(`${at}/household/${id}`, { answersGate: on }, estateId),
-        isThere: ({ people }) =>
-          people.some((person) => person.id === id && person.mine?.answersGate === on),
-        words: {
-          unclear: `We lost the connection, so we can't tell if the change for ${name} was saved. Load your home again to check.`,
-          notThere: `We lost the connection, and nothing changed for ${name}. Try again.`,
+        unclear: `${notClear}, so we can't tell if the change for ${isolate(name)} was saved. ${checkFirst}`,
+        settle({ canManage, people }) {
+          if (!canManage) {
+            const text = `${notClear}, so we can't tell if the change for ${isolate(name)} was saved. ${canSeeNobody}`;
+            return { tone: "warning", text };
+          }
+          const person = people.find((each) => each.id === id);
+          if (!person) return { tone: "warning", text: hasLeft(name) };
+          return person.mine?.answersGate === on
+            ? undefined
+            : {
+                tone: "warning",
+                text: `${notClear}, and nothing changed for ${isolate(name)}. Try again.`,
+              };
         },
         explain: (code, now) =>
-          code === "changed" && !now?.people.some((person) => person.id === id)
-            ? `${name} isn't in your home any more, so nothing was saved.`
+          code === "changed" && now?.canManage && !now.people.some((person) => person.id === id)
+            ? `${hasLeft(name)} Nothing was saved.`
             : undefined,
       }),
   };

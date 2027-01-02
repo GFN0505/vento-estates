@@ -1,6 +1,5 @@
 import type { ErrorCode, Housemate, MyHome, MyHomes } from "@vento-living/contracts";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
-import { Alert } from "react-native";
 import type { TestInstance } from "test-renderer";
 import { session } from "../src/session.ts";
 
@@ -174,11 +173,9 @@ export const noButton = (name: string | RegExp) =>
 
 /** Taps Remove for Bola, then Remove in the question. */
 export async function removeBola() {
-  const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   await press("Remove Bola");
-  const choices = ask.mock.calls[0]?.[2];
-  ask.mockRestore();
-  await act(async () => choices?.find(({ text }) => text === "Remove")?.onPress?.());
+  await see("Remove Bola?");
+  await press("Remove");
 }
 
 /** From the Sign in screen. */

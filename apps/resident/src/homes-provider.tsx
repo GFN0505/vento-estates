@@ -1,4 +1,4 @@
-import { saved, useOnReturn, useSession } from "@vento-living/ui-mobile";
+import { useOnReturn, useSession } from "@vento-living/ui-mobile";
 import {
   createContext,
   type ReactNode,
@@ -15,12 +15,17 @@ const HomesContext = createContext<Homes | undefined>(undefined);
 /** Loads the latest whenever the person comes back to the app or gets internet again. */
 export function HomesProvider({ children }: { children: ReactNode }) {
   const { state } = useSession();
-  const api = state.status === "signed_in" ? state.api : undefined;
-  const homes = useMemo(() => api && createHomes(api, saved), [api]);
-  useEffect(() => void homes?.start(), [homes]);
+  // The same object for as long as one person is signed in.
+  const signedIn = state.status === "signed_in" ? state : undefined;
+  const homes = useMemo(() => signedIn && createHomes(signedIn.api, signedIn.saved), [signedIn]);
+  useEffect(() => {
+    void homes?.start();
+    return () => homes?.stop();
+  }, [homes]);
   useOnReturn(() => {
-    const open = homes?.chosen.get().home;
-    void (open ? open.reload() : homes?.reload());
+    void homes?.chosen.get().home?.reload();
+    // Even with a home open, because someone may have been given another.
+    void homes?.reload();
   });
   return <HomesContext value={homes}>{children}</HomesContext>;
 }

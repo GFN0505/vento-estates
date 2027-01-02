@@ -32,7 +32,7 @@ test("after a lost answer nothing else is sent until the home has been loaded", 
     lost: undefined,
     message: {
       tone: "warning",
-      text: "We lost the connection, and Bola hasn't been removed. Try again.",
+      text: "We didn't get a clear answer, and Bola hasn't been removed. Try again.",
     },
   });
   answer(`POST ${bolaRoute}/remove`, home());

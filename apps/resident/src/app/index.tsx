@@ -2,6 +2,7 @@ import {
   Button,
   Freshness,
   Notice,
+  QuietButtons,
   Screen,
   showDay,
   useSession,
@@ -46,8 +47,10 @@ function HomeScreen({ open }: { open: OpenHome }) {
           </>
         )}
       </WhenLoaded>
-      {hasOthers && <Button look="quiet" label="Choose another home" onPress={chooseAnother} />}
-      <Button look="quiet" label="Sign out" onPress={signOut} />
+      <QuietButtons>
+        {hasOthers && <Button look="quiet" label="Choose another home" onPress={chooseAnother} />}
+        <Button look="quiet" label="Sign out" onPress={signOut} />
+      </QuietButtons>
     </Screen>
   );
 }

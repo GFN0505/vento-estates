@@ -61,7 +61,7 @@ export function EstateAdded({ home }: { home: MyHome }) {
   if (people.length === 0) return null;
   return (
     <Notice
-      text={`The estate added ${listNames(people.map(({ name }) => name))} to your home.`}
+      text={`The estate added ${listNames(people.map(({ name }) => name))} to your home. If you don't know someone, tell your estate's manager.`}
       action={
         <Button
           look="secondary"

@@ -58,7 +58,7 @@ describe("choosing a home", () => {
   test("with no home it says who to ask", async () => {
     answer(listRoute, homes());
     await openSignedIn();
-    await see("No home is open to you now");
+    await see("No home is linked to your number");
     answer(listRoute, homes(flat2));
     await press("Check again");
     await see("Only you live here");
@@ -96,7 +96,7 @@ describe("choosing a home", () => {
     [
       "the server is busy",
       refused(503, "busy", "This is busy. Try again."),
-      "This is busy. Try again.",
+      "We're busy right now. Try again in a moment.",
     ],
     ["there is no answer", lost, "We couldn't connect. Check your internet, then try again."],
   ] as const)("says what is wrong when %s", async (_, problem, words) => {
@@ -145,7 +145,9 @@ describe("Home", () => {
   test("tells them once about people the estate added", async () => {
     answer(homeRoute, home({ people: [ngozi, obi] }));
     await openSignedIn();
-    await see("The estate added Ngozi and Obi to your home.");
+    await see(
+      "The estate added Ngozi and Obi to your home. If you don't know someone, tell your estate's manager.",
+    );
     await press("Got it, close this notice");
     expect(screen.queryByText(/The estate added/)).toBeNull();
     expect(JSON.parse(onPhone.get("estate-added") ?? "")).toEqual({ h2: obi.since });
@@ -154,11 +156,11 @@ describe("Home", () => {
     const later = { ...obi, id: "o-uche", name: "Uche", since: "2027-01-03T09:00:00.000Z" };
     answer(homeRoute, home({ people: [ngozi, obi, later] }));
     await press(/^My home/);
-    await see("The estate added Uche to your home.");
+    await see(/^The estate added Uche to your home\./);
   });
 
   test.each(["no_home_access", "no_estate_access"] as const)(
-    "%s closes the home, says nothing was saved, and leaves the others",
+    "%s closes the home, says who to ask, and leaves the others",
     async (code) => {
       onPhone.set("last-home", "e1/h2");
       answer(listRoute, homes(flat2, house14));
@@ -167,7 +169,9 @@ describe("Home", () => {
       answer(homeRoute, refused(404, code));
       answer(listRoute, homes(house14));
       await press(/^My home/);
-      await see("You no longer have access to Flat 2, so we closed it. Nothing was saved.");
+      await see(
+        "You no longer have access to Flat 2. If this is a mistake, ask your estate's manager.",
+      );
       // One home is left, but they should read this first.
       expect(screen).toHavePathname("/choose-home");
       expect(screen.queryByText("Flat 2")).toBeNull();

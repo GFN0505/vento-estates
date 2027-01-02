@@ -2,8 +2,11 @@ import type { Housemate, MyHome } from "@vento-living/contracts";
 import {
   AppText,
   Button,
+  CheckNow,
+  Confirm,
   Freshness,
-  Retry,
+  faded,
+  isolate,
   Screen,
   State,
   showPhone,
@@ -12,8 +15,8 @@ import {
   WhenLoaded,
 } from "@vento-living/ui-mobile";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
-import { Alert, Pressable, StyleSheet, Switch, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { useHome } from "../homes-provider.tsx";
 import type { OpenHome } from "../open-home.ts";
 import { Card, EstateAdded, WithHome } from "../parts.tsx";
@@ -39,7 +42,7 @@ function MyHomeScreen({ open }: { open: OpenHome }) {
         onRefresh: retry,
       }}
       message={message}
-      messageAction={lost && !saving && <Retry busy={loaded.isLoading} onRetry={retry} />}
+      messageAction={lost && !saving && <CheckNow busy={loaded.isLoading} onCheck={retry} />}
     >
       {loaded.data && !lost && <Freshness loaded={loaded} onRetry={retry} />}
       <WhenLoaded loaded={loaded} problemTitle="We couldn't load your home" onRetry={retry}>
@@ -49,13 +52,17 @@ function MyHomeScreen({ open }: { open: OpenHome }) {
   );
 }
 
+/** The requests come in a later stage, so this mustn't sound as if they work now. */
+const gateRequestsLater =
+  "Coming later: when a visitor comes without a pass, the guard can ask your home.";
+
 /** For a household member, and an owner who lives elsewhere. */
 function NotYours({ home: { me } }: { home: MyHome }) {
   if (!me.livesHere) {
     return (
       <State
         title="You don't live here"
-        message="Only the owner or tenant who lives here can see and change who does. If you live here, tell your estate's manager."
+        message="Only the owner or tenant who lives here can see or change who lives here. If you live here, tell your estate's manager."
       />
     );
   }
@@ -70,6 +77,7 @@ function NotYours({ home: { me } }: { home: MyHome }) {
         <AppText>
           {me.answersGate ? "You can answer gate requests." : "You can't answer gate requests."}
         </AppText>
+        <AppText colour="inkQuiet">{gateRequestsLater}</AppText>
       </Card>
     </>
   );
@@ -77,7 +85,7 @@ function NotYours({ home: { me } }: { home: MyHome }) {
 
 function People({ open, home }: { open: OpenHome; home: MyHome }) {
   const router = useRouter();
-  const { lost } = useHome(open);
+  const { lost, saving } = useHome(open);
   const mine = home.people.filter((person) => person.mine);
   const others = home.people.filter((person) => !person.mine);
   return (
@@ -93,6 +101,7 @@ function People({ open, home }: { open: OpenHome; home: MyHome }) {
         {mine.length === 0 && (
           <AppText colour="inkQuiet">Nobody yet. Add the people who live with you.</AppText>
         )}
+        {mine.length > 0 && <AppText colour="inkQuiet">{gateRequestsLater}</AppText>}
         {mine.map((person) => (
           <Member key={person.id} open={open} person={person} homeLabel={home.label} />
         ))}
@@ -106,6 +115,7 @@ function People({ open, home }: { open: OpenHome; home: MyHome }) {
           !lost && (
             <Button
               label="Add household member"
+              disabled={saving !== undefined}
               onPress={() => router.navigate("/add-household-member")}
             />
           )
@@ -114,7 +124,9 @@ function People({ open, home }: { open: OpenHome; home: MyHome }) {
       {others.length > 0 && (
         <View style={styles.section}>
           <AppText look="heading">Also living here</AppText>
-          <AppText colour="inkQuiet">You can't change these people.</AppText>
+          <AppText colour="inkQuiet">
+            They aren't in your household, so you can't change them.
+          </AppText>
           {others.map((person) => (
             <Card key={person.id}>
               <PersonLines person={person} />
@@ -158,18 +170,9 @@ function Member({
   const isMine = saving !== undefined && "id" in saving && saving.id === person.id;
   const answersGate =
     isMine && saving.what === "gate" ? saving.on : (person.mine?.answersGate ?? false);
+  const [isAsking, setAsking] = useState(false);
   const isLocked = saving !== undefined || lost !== undefined;
   const change = () => void setAnswersGate(person, !answersGate);
-  const askToRemove = () =>
-    Alert.alert(
-      `Remove ${person.name}?`,
-      `They lose access to ${homeLabel} straight away. You can add them again later.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Remove", style: "destructive", onPress: () => void remove(person) },
-      ],
-      { cancelable: true },
-    );
   return (
     <Card>
       <PersonLines person={person} />
@@ -179,27 +182,38 @@ function Member({
         accessibilityState={{ checked: answersGate, disabled: isLocked, busy: isMine }}
         disabled={isLocked}
         onPress={change}
-        style={styles.switch}
+        style={[styles.switch, isLocked && !isMine && faded]}
       >
         <AppText style={styles.grow}>Can answer gate requests</AppText>
+        {/* The colour alone doesn't say it to everyone. */}
+        <AppText colour="inkQuiet">{answersGate ? "On" : "Off"}</AppText>
         <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
           <Switch
             value={answersGate}
-            disabled={isLocked}
             trackColor={{ false: colours.controlLine, true: colours.action }}
             thumbColor={colours.onAction}
           />
         </View>
       </Pressable>
       <Button
-        look="danger"
+        look="quietDanger"
         label="Remove"
         spokenLabel={`Remove ${person.name}`}
         busy={isMine && saving.what === "remove"}
         busyLabel="Removing…"
+        spokenBusyLabel={`Removing ${person.name}…`}
         disabled={isLocked}
-        onPress={askToRemove}
+        onPress={() => setAsking(true)}
       />
+      {isAsking && (
+        <Confirm
+          title={`Remove ${isolate(person.name)}?`}
+          message={`They lose access to ${homeLabel} straight away. You can add them again later.`}
+          action="Remove"
+          onConfirm={() => void remove(person)}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </Card>
   );
 }

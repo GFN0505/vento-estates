@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "expo-router/testing-library";
-import { AppState } from "react-native";
+import { AppState, BackHandler } from "react-native";
 import { session } from "../src/session.ts";
 import {
   addRoute,
@@ -16,7 +16,9 @@ import {
   lost,
   noButton,
   obi,
+  ok,
   onPhone,
+  open,
   openSignedIn,
   press,
   refused,
@@ -27,6 +29,7 @@ import {
   signInAs,
   tapTwice,
   type,
+  typeAndTap,
 } from "./phone.ts";
 
 // Answers that come late, and people who don't wait for them.
@@ -86,6 +89,30 @@ describe("signing out while something loads", () => {
     await late.finish(refused(401, "signed_out"));
     await see("Baobab Close");
     expect(onPhone.get("session")).toBe("the-next-token");
+  });
+
+  test("the last person's list that comes late leaves nothing on the phone", async () => {
+    const late = later(listRoute);
+    await openSignedIn();
+    await press("Sign out");
+    await see("See your home and who lives there.");
+    await late.finish(homes(flat2));
+    expect(screen).toHavePathname("/sign-in");
+    expect(sentTo(homeRoute)).toEqual([]);
+    expect(Object.fromEntries(onPhone)).toEqual({});
+  });
+
+  test("the last person's list that comes late isn't shown to the next, or kept for them", async () => {
+    const late = later(listRoute);
+    await openSignedIn();
+    await press("Sign out");
+    answer(listRoute, homes(house14));
+    answer(house14Route, home({ id: "h14", label: "House 14" }));
+    await signInAs("the-next-token");
+    await see("Baobab Close");
+    await late.finish(homes(flat2));
+    expect(screen.queryByText(/Flat 2|Acacia/)).toBeNull();
+    expect(onPhone.get("last-home")).toBe("e2/h14");
   });
 
   test("what they had read about is forgotten too", async () => {
@@ -216,7 +243,7 @@ describe("leaving the app while something is saved", () => {
     answer(homeRoute, refused(404, "no_home_access"));
     answer(listRoute, homes());
     await comeBack();
-    await see("No home is open to you now");
+    await see("No home is linked to your number");
     answer(listRoute, homes(house14));
     await comeBack();
     await see("House 14");
@@ -234,13 +261,28 @@ describe("leaving the app while something is saved", () => {
     await button("Remove Bola");
   });
 
-  test("going back during an Add that is refused: My home says so, and nobody is there", async () => {
+  test("going back does nothing during an Add, so a refusal keeps what was typed", async () => {
+    const listening: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+    const listen = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_, work) => {
+      listening.push(work);
+      return { remove: () => void listening.splice(listening.indexOf(work), 1) };
+    });
     await openAdd();
+    const before = listening.length;
     const adding = later(addRoute);
     await press("Add household member");
     await press("Back to My home");
+    // The last one to listen is asked first.
+    expect(listening).toHaveLength(before + 1);
+    expect(listening.at(-1)?.({ timeStamp: 0 } as never)).toBe(true);
+    expect(screen).toHavePathname("/add-household-member");
     await adding.finish(refused(503, "busy", "This is busy with other changes."));
     await see("This is busy with other changes.");
+    expect(screen.getByLabelText("Full name")).toHaveDisplayValue("Bola");
+    expect(screen.getByLabelText("Phone number")).toHaveDisplayValue("0801 000 0011");
+    expect(listening).toHaveLength(before);
+    listen.mockRestore();
+    await press("Back to My home");
     await see("Nobody yet. Add the people who live with you.");
     expect(sentTo(addRoute)).toHaveLength(1);
   });
@@ -252,13 +294,27 @@ describe("leaving the app while something is saved", () => {
     await press("Back to My home");
     answer(homeRoute, lost);
     await adding.finish(lost);
-    await see(/^We lost the connection, so we can't tell if Bola was added/);
+    await see(/^We didn't get a clear answer, so we can't tell if Bola was added/);
     noButton("Add household member");
     // Coming back looks again by itself.
     answer(homeRoute, home({ people: [bola] }));
     await comeBack();
     await see(/^Bola was added with 0801 000 0011/);
   });
+});
+
+test("losing the home while a change is still being sent: can't tell if it was saved", async () => {
+  answer(homeRoute, home({ people: [bola] }));
+  await openSignedIn();
+  await press(/^My home/);
+  const saving = later(`PATCH ${bolaRoute}`);
+  await fireEvent.press(await screen.findByRole("switch", { name: /^Bola/ }));
+  answer(homeRoute, refused(404, "no_home_access"));
+  answer(listRoute, homes());
+  await comeBack();
+  await see(/ask your estate's manager\. We can't tell if your last change was saved\.$/);
+  await saving.finish(home({ people: [bola] }));
+  await see("No home is linked to your number");
 });
 
 describe("one change after another", () => {
@@ -377,5 +433,70 @@ describe("without internet at any screen", () => {
     await see("You have no internet, so nothing was saved. Connect, then try again.");
     expect(screen.getByRole("switch", { name: /^Bola/ })).not.toBeChecked();
     expect(sentTo(`PATCH ${bolaRoute}`)).toEqual([]);
+  });
+});
+
+describe("tapping straight after typing, on a slow phone", () => {
+  test("Add uses the corrected number on the screen, not the one before it", async () => {
+    await openSignedIn();
+    await press(/^My home/);
+    await press("Add household member");
+    await type("Full name", "Bola");
+    await type("Phone number", "0801 000 0012");
+    answer(addRoute, refused(503, "busy", "This is busy with other changes."));
+    await typeAndTap(
+      screen.getByLabelText("Phone number"),
+      "0801 000 0011",
+      await button("Add household member"),
+    );
+    await see("This is busy with other changes.");
+    expect(sentTo(addRoute).map(({ body }) => body)).toEqual([
+      { fullName: "Bola", phone: "+2348010000011" },
+    ]);
+  });
+
+  test("Sign in asks for a code for the number on the screen", async () => {
+    answer("POST /auth/code", ok({ requestId: "q1", message: "" }));
+    await open();
+    await type("Phone number", "0801 000 0012");
+    await typeAndTap(
+      screen.getByLabelText("Phone number"),
+      "0801 000 0011",
+      await button("Send code"),
+    );
+    await see("Enter your code");
+    expect(sentTo("POST /auth/code")[0]?.body).toEqual({ phone: "0801 000 0011" });
+
+    answer("POST /auth/verify", refused(401, "wrong_code", "That code is wrong or has expired."));
+    await type("6-digit code", "111111");
+    await typeAndTap(screen.getByLabelText("6-digit code"), "222222", await button("Sign in"));
+    await see(/^That code is wrong/);
+    expect(sentTo("POST /auth/verify")[0]?.body).toMatchObject({ code: "222222" });
+  });
+});
+
+describe("the list of homes", () => {
+  test("coming back with a home open finds a second home", async () => {
+    await openSignedIn();
+    await see("Only you live here");
+    noButton("Choose another home");
+    answer(listRoute, homes(flat2, house14));
+    await comeBack();
+    await press("Choose another home");
+    await see("House 14");
+  });
+
+  test("a home they lost isn't offered after the list was loaded again", async () => {
+    answer(listRoute, () => homes({ ...flat2 }, { ...house14 }));
+    await openSignedIn();
+    await press("Flat 2. Main tenant");
+    await see("Only you live here");
+    await comeBack();
+    answer(listRoute, lost);
+    answer(homeRoute, refused(404, "no_home_access"));
+    await press(/^My home/);
+    await see(/^You no longer have access to Flat 2/);
+    await see("House 14");
+    expect(screen.queryByText("Flat 2")).toBeNull();
   });
 });

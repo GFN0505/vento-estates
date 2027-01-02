@@ -40,8 +40,8 @@ export default function ChooseHome() {
             )}
             {homes.length === 0 && !incomplete && (
               <State
-                title="No home is open to you now"
-                message="Ask your estate's manager to add you to your home with the number you signed in with."
+                title="No home is linked to your number"
+                message="Ask your estate's manager, or the person you live with, to add the number you signed in with."
                 action={
                   <Button
                     look="secondary"
