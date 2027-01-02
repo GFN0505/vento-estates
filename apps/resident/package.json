@@ -40,6 +40,9 @@
     "test-renderer": "1.3.0"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "setupFiles": [
+      "./test/setup.ts"
+    ]
   }
 }
