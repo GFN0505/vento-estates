@@ -1,4 +1,5 @@
 export * from "./button.tsx";
+export * from "./confirm.tsx";
 export * from "./field.tsx";
 export * from "./icon.tsx";
 export * from "./loader.ts";

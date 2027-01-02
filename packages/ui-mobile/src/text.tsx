@@ -24,7 +24,8 @@ export function AppText({
 }
 
 const looks = StyleSheet.create({
-  title: { fontSize: 26, lineHeight: 32, fontWeight: "700", letterSpacing: -0.4 },
+  // No line height: with one, Android cuts the tops and tails off large text.
+  title: { fontSize: 26, fontWeight: "700", letterSpacing: -0.4 },
   heading: { fontSize: 18, lineHeight: 24, fontWeight: "600" },
   strong: { fontSize: 16, lineHeight: 24, fontWeight: "600" },
   body: { fontSize: 16, lineHeight: 24, fontVariant: ["tabular-nums"] },

@@ -1,4 +1,4 @@
-import type { ColorValue } from "react-native";
+import { type ColorValue, useWindowDimensions } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 const shapes = {
@@ -11,13 +11,14 @@ const shapes = {
 } as const;
 const inCircle: readonly string[] = ["info", "good", "danger"];
 
-/** For decoration only. The words beside it say the same. */
+/** For decoration only. The words beside it say the same, and it grows with them. */
 export function Icon({ name, colour }: { name: keyof typeof shapes; colour: ColorValue }) {
+  const size = 22 * useWindowDimensions().fontScale;
   const line = { stroke: colour, strokeWidth: 2, strokeLinecap: "round" } as const;
   return (
     <Svg
-      width={22}
-      height={22}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       accessibilityElementsHidden

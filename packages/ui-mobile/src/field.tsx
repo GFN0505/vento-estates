@@ -1,4 +1,4 @@
-import { type ComponentProps, type Ref, useState } from "react";
+import { type ComponentProps, type Ref, useRef, useState } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -12,6 +12,20 @@ import { radius, space, touch, useColours } from "./theme.ts";
 export type FieldRef = TextInputInstance;
 
 /**
+ * What is typed in a field. `latest()` is right even when a tap comes before the screen has caught up
+ * with the last letter, so check and send that one.
+ */
+export function useTyped() {
+  const [text, show] = useState("");
+  const latest = useRef("");
+  const set = (next: string) => {
+    latest.current = next;
+    show(next);
+  };
+  return { text, set, latest: () => latest.current };
+}
+
+/**
  * The phone keeps the text, and `value` is only what it starts with. A screen that sends each letter
  * back can be late when the phone is slow, and then digits change places. For a fresh start, give it
  * a new `key`.
@@ -22,6 +36,8 @@ export function Field({
   hint,
   error,
   ref,
+  onFocus,
+  onBlur,
   ...rest
 }: Omit<ComponentProps<typeof TextInput>, "style" | "ref"> & {
   label: string;
@@ -32,6 +48,8 @@ export function Field({
   const colours = useColours();
   const { fontScale } = useWindowDimensions();
   const [first] = useState(value);
+  const [isFocused, setFocused] = useState(false);
+  const line = isFocused ? 2 : 1;
   return (
     <View style={styles.field}>
       {/* Read out with the field itself, so not again here. */}
@@ -48,6 +66,14 @@ export function Field({
         submitBehavior="submit"
         {...rest}
         defaultValue={first}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
         ref={ref}
         accessibilityLabel={label}
         accessibilityHint={[error, hint].filter(Boolean).join(" ")}
@@ -60,7 +86,11 @@ export function Field({
             minHeight: Math.max(touch, lineHeight * fontScale + 2 * space.s),
             color: colours.ink,
             backgroundColor: colours.surface,
-            borderColor: error ? colours.danger : colours.controlLine,
+            borderColor: error ? colours.danger : isFocused ? colours.brand : colours.controlLine,
+            // The thicker line takes its room from the space inside, so nothing moves.
+            borderWidth: line,
+            paddingHorizontal: space.m - line,
+            paddingVertical: space.s - line,
           },
         ]}
       />
@@ -84,9 +114,6 @@ const lineHeight = 24;
 const styles = StyleSheet.create({
   field: { gap: space.s },
   input: {
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
-    borderWidth: 1,
     borderRadius: radius,
     fontSize: 18,
   },

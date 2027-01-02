@@ -85,6 +85,10 @@ export function createApi({ address, isOnline }: Connection, session?: Session) 
     const problem = (answer as Partial<ApiError> | null)?.error;
     if (!problem) throw unreachable(method);
     if (problem.code === "signed_out") session?.onSignedOut();
+    // The server's words are about a change.
+    if (problem.code === "busy" && method === "GET") {
+      throw new ApiFailure({ ...problem, message: "We're busy right now. Try again in a moment." });
+    }
     throw new ApiFailure(problem);
   }
   return {

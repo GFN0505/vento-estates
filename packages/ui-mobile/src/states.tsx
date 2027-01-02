@@ -123,6 +123,11 @@ export const Retry = ({ busy, onRetry }: { busy: boolean; onRetry: () => void })
   <Button look="secondary" label="Try again" busy={busy} busyLabel="Loading…" onPress={onRetry} />
 );
 
+/** For when nobody can tell if a change was saved. */
+export const CheckNow = ({ busy, onCheck }: { busy: boolean; onCheck: () => void }) => (
+  <Button look="secondary" label="Check now" busy={busy} busyLabel="Checking…" onPress={onCheck} />
+);
+
 const styles = StyleSheet.create({
   loading: { flexDirection: "row", alignItems: "center", gap: space.m, paddingVertical: space.xl },
   state: { gap: space.m, paddingVertical: space.l },

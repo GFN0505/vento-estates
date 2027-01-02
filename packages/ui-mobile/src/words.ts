@@ -26,8 +26,19 @@ export function showPhone(phone: string): string {
 export const phoneError = (phone: string) =>
   normalisePhone(phone) ? undefined : "Enter a full phone number, such as 0803 123 4567.";
 
+/** Hebrew, Arabic, N'Ko, Adlam and others that are read from the right. */
+const fromTheRight =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+
+/**
+ * A name to put in a sentence. An Arabic one would otherwise turn the number and full stop after it
+ * round. For the screen only: never send it or compare it.
+ */
+export const isolate = (name: string) => (fromTheRight.test(name) ? `\u2068${name}\u2069` : name);
+
 /** "Ada", "Ada and Bola", "Ada, Bola and Chidi" */
-export function listNames(names: readonly string[]): string {
+export function listNames(all: readonly string[]): string {
+  const names = all.map(isolate);
   const last = names.at(-1) ?? "";
   return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
 }

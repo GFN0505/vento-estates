@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { listNames, phoneError, showDay, showPhone, showTime } from "../src/words.ts";
+import { isolate, listNames, phoneError, showDay, showPhone, showTime } from "../src/words.ts";
 
 describe("words", () => {
   test("a day", () => expect(showDay("2027-01-04")).toBe("4 Jan 2027"));
@@ -21,5 +21,11 @@ describe("words", () => {
     expect(listNames(["Ada"])).toBe("Ada");
     expect(listNames(["Ada", "Bola"])).toBe("Ada and Bola");
     expect(listNames(["Ada", "Bola", "Chidi"])).toBe("Ada, Bola and Chidi");
+  });
+
+  test("a name from the right keeps its place in a sentence, and others stay as they are", () => {
+    for (const name of ["فاطمة", "דנה", "𞤀𞤣𞤤𞤢𞤥"]) expect(isolate(name)).toBe(`\u2068${name}\u2069`);
+    for (const name of ["Ṣadé Ọláyínká", "Ada", "李"]) expect(isolate(name)).toBe(name);
+    expect(listNames(["Ada", "فاطمة"])).toBe("Ada and \u2068فاطمة\u2069");
   });
 });

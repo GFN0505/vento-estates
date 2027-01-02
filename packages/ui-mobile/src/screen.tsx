@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { faded } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 import { Logo } from "./logo.tsx";
 import { type Message, Notice } from "./states.tsx";
@@ -28,7 +29,7 @@ export function Screen({
   title: string;
   intro?: string | undefined;
   /** The logo is shown when there is nothing to go back to. */
-  back?: { label: string; onPress: () => void };
+  back?: { label: string; onPress: () => void; disabled?: boolean };
   /** Pulling down loads the latest. */
   refresh?: { isLoading: boolean; onRefresh: () => void };
   /** What just happened. It is at the top, and a new one scrolls there. */
@@ -63,8 +64,10 @@ export function Screen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Back to ${back.label}`}
+              accessibilityState={{ disabled: back.disabled ?? false }}
+              disabled={back.disabled}
               onPress={back.onPress}
-              style={styles.back}
+              style={[styles.back, back.disabled && faded]}
             >
               <Icon name="back" colour={colours.link} />
               <AppText look="strong" colour="link" style={styles.shrink}>
