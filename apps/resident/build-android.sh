@@ -5,7 +5,15 @@ set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
   debug) task=assembleDebug NODE_ENV=development ;;
-  release) task=assembleRelease NODE_ENV=production ;;
+  release)
+    task=assembleRelease NODE_ENV=production
+    # The app checks this too, and would close as soon as it opened.
+    case "${EXPO_PUBLIC_API_URL:-}" in
+      https://?*) ;;
+      *) echo "Set EXPO_PUBLIC_API_URL to an https:// address for a release." >&2; exit 1 ;;
+    esac
+    # Gradle doesn't know that the address is part of this, and would keep an old one.
+    rm -rf android/app/build/generated/assets/createBundleReleaseJsAndAssets ;;
   *) echo "Say debug or release." >&2; exit 1 ;;
 esac
 

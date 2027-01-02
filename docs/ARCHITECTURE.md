@@ -31,6 +31,7 @@ packages/
   contracts/       zod schemas shared by server and apps
   db/              Schema, migrations, row-level security, estate access
   domain/          Pure rules: money, permissions, passes, pricing
+  ui-mobile/       Shared parts of the phone apps: requests, session, sign-in, look
   ui-web/          Shared parts of both admin sites
 ```
 
@@ -51,6 +52,8 @@ Worker jobs carry an estate id created by the server and go through the same pat
 ## Sign-in
 
 Sessions are random tokens held as hashes in the database, so they can be ended at once. Web apps use secure, http-only cookies. Mobile apps keep the token in the phone's secure storage. Each code is tied to the request that asked for it. Codes and guesses are limited by phone number and by network address, and the reply is the same whether or not the number is known.
+
+The phone saves only the session token, the last home chosen, and until when the person has seen whom the estate added. All three are in secure storage, are left out of backups, and are deleted on signing out or when the session ends. Homes and people are kept in memory only. Each request says which home it is for, and an answer that access is lost closes that home.
 
 Platform staff sign in with a passkey, on their own site and server, for 8 hours at a time. Blocking a phone number ends its sessions for good: unblocking doesn't bring them back.
 

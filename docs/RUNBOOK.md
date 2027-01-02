@@ -6,11 +6,16 @@ See the main [README](../README.md#run-it-locally). `docker-compose.yml` holds t
 
 ## Resident app
 
-It is a bare app so far: one screen that proves our shared packages work in it. It runs on an Android emulator, as a development build and as a release build. It hasn't run on a real phone or an iPhone.
+It runs on an Android emulator, as a development build and as a release build. It hasn't run on a real phone or an iPhone. Its [screens](SCREENS.md) are Sign in, Choose home, Home, My home and Add household member.
 
 - **Versions:** Expo decides them. Use the list for the installed SDK in `expo/bundledNativeModules.json`, never the newest from npm. Name every native library in the app's `package.json`, even one that only another library needs. Otherwise pnpm installs its newest version, and the Android build fails.
 - **React** must be exactly the version React Native was built with, so it can differ from the web sites.
 - **App ID:** `com.ventoliving.resident`, for Android and iPhone. It can change until the first store release, and never after it.
+- **API address:** `EXPO_PUBLIC_API_URL`, with nothing after the host. It is built into the app. A release build refuses anything but `https`, and so does the app itself when it opens.
+- **Permissions:** Android gives the app the internet and lets it see whether there is a connection. `app.config.ts` blocks the rest that libraries ask for. A development build also keeps two that only React Native's tools use: drawing over other apps, and the local network. After adding a library, look at the release build: `aapt2 dump permissions <apk>`.
+- **Backups** are off, because the session token is on the phone.
+- **Links** that start with `ventoliving://` open the app and nothing more: see `src/app/+native-intent.ts`. Any app or web page can send one, so a link must never skip sign-in.
+- **Settings changed while the app is open,** such as text size, must not restart the screen, or what was typed is lost. `app.config.ts` lists them.
 - Expo makes the `android` and `ios` folders. They are never committed.
 - Don't use `expo start --android` or `expo run:android`. They can start large downloads without asking.
 
@@ -56,11 +61,12 @@ Some libraries ask for other build tools and CMake. `one-toolset.gradle` makes t
      adb shell "run-as $id sh -c 'mkdir -p shared_prefs; cat > shared_prefs/${id}_preferences.xml'"
    ```
 
-4. Run `pnpm start`, then open the app on the phone. Changes to screens appear when you save.
+4. Run the API as in the main README. Codes appear in its terminal.
+5. Run `EXPO_PUBLIC_API_URL=http://10.0.2.2:8787 pnpm start`, then open the app on the phone. Use your API's own port. Changes to screens appear when you save.
 
 Metro accepts only requests addressed to `localhost`, so the app can't use `10.0.2.2` for it. Our API has no such rule: the phone reaches it at `http://10.0.2.2:<port>`. Only the development build may use `http`.
 
-`./build-android.sh release` makes a version that needs no Metro. It is signed with the debug key, so it is only for testing. Uninstall the app before changing between the two.
+`EXPO_PUBLIC_API_URL=https://… ./build-android.sh release` makes a version that needs no Metro. It is signed with the debug key, so it is only for testing. Uninstall the app before changing between the two.
 
 To stop, press Ctrl+C in Metro, run `adb emu kill` with the `adb` above, and stop Gradle with `./gradlew --stop` in `android`, using the `JAVA_HOME` and `GRADLE_USER_HOME` from `build-android.sh`.
 

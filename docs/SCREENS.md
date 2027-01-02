@@ -4,6 +4,18 @@ Status: **planned**, **built** or **checked** (the ui-designer has reviewed it).
 
 Every screen in both sites has the logo, and a light or dark choice at the bottom. Colours and type follow [brand](brand.md).
 
+## Resident app (`apps/resident`)
+
+For phones. Every screen has loading, error and offline states, works at 360 points and with text at twice the size, and follows the phone's light or dark setting. Coming back to the app, or getting internet again, loads the latest. Shared parts are in `packages/ui-mobile`.
+
+| Screen | Address | Who sees it | What it does | Status |
+|---|---|---|---|---|
+| Sign in | `/sign-in` | Anyone | Phone number, then a 6-digit code. People land here when their session ends | Built |
+| Choose home | `/choose-home` | Signed in | Their homes, grouped by estate. One home, or the last one they chose, opens by itself. Says when some couldn't be loaded, and never treats those as lost. People land here if they lose a home, with a message that nothing was saved | Built |
+| Home | `/` | A home is open | The home, its estate, people the estate has added since they last looked, and their last day if they have one. Leads to My home, other homes and signing out | Built |
+| My home | `/my-home` | A home is open | For an owner living there and the main tenant: everyone who lives there. They add and remove their own household and say who can answer gate requests. Others see only their own link | Built |
+| Add household member | `/add-household-member` | Owner living there, main tenant | Name and phone number. After a lost answer it loads the home and shows who is there before it offers Add again | Built |
+
 ## Estate admin (`apps/estate-admin`)
 
 Inside an estate, every address starts with `/e/:estateId`. All screens have loading, error and offline states. Shared parts are in `packages/ui-web`.
