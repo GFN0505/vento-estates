@@ -105,7 +105,7 @@ New errors: `no_home_access` (404, the same for a home that doesn't exist), `own
 
 ## Telling the main resident
 
-My home and Home show "The estate added Bola to your home", from `addedByEstate` and `since`. **OK** saves the latest date on the phone. A new phone shows it again. No table or route, because PR 6 brings Notices.
+My home and Home show "The estate added Bola to your home", from `addedByEstate` and `since`. **Got it** saves the latest date on the phone. A new phone shows it again. No table or route, because PR 6 brings Notices.
 
 ## The app
 
@@ -113,14 +113,14 @@ My home and Home show "The estate added Bola to your home", from `addedByEstate`
 - **`packages/ui-mobile`**, which the guard app also needs: request code, session storage, sign-in screen, theme, Button, Field and state views. Nothing else.
 - **Colours:** `packages/config/src/colours.ts`. `styles.css` stays, and a test fails if the two differ.
 - **Name:** `app.config.ts` reads `brand.displayName`.
-- **Token:** `expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. Sent as `Bearer`, never logged.
+- **Token:** `expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which only an iPhone obeys. Android encrypts it and ties it to the phone. Sent as `Bearer`, never logged.
 - **Sign out** always clears the phone, and ends the session on the server if it can.
 - **Blocked number or ended session:** clear everything, then Sign in. Never say "blocked".
-- **`no_home_access` or `no_estate_access`:** clear that home, reload the list, open Choose home and say nothing was saved.
-- **Several homes:** grouped by estate. One home opens directly. The last choice is remembered. No homes: "Ask your estate's manager."
+- **`no_home_access` or `no_estate_access`:** clear that home, reload the list, open Choose home and say who to ask. Say that the last change wasn't saved only if it was refused, and that we can't tell if its answer was lost.
+- **Several homes:** grouped by estate. One home opens directly. The last choice is remembered. No homes: "No home is linked to your number", and who can add it.
 - **Screens:** Sign in, Choose home, Home, My home, Add household member. Home has no empty pass buttons.
 
-**States:** nothing is saved on the phone but the token, last home and notice date. Offline shows what is in memory with "Last updated 10:42", or an error with **Try again**. Typed details stay. Nothing is queued. After a lost answer on Add, **Try again** is safe.
+**States:** nothing is saved on the phone but the token, last home and notice date. Offline shows what is in memory with "Last updated 10:42", or an error with **Try again**. Typed details stay. Nothing is queued. After a lost answer, the home is loaded before anything else can be changed: My home offers **Check now**, and Add shows who is there.
 
 ## Tests
 

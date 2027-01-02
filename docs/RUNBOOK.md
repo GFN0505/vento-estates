@@ -11,7 +11,7 @@ It runs on an Android emulator, as a development build and as a release build. I
 - **Versions:** Expo decides them. Use the list for the installed SDK in `expo/bundledNativeModules.json`, never the newest from npm. Name every native library in the app's `package.json`, even one that only another library needs. Otherwise pnpm installs its newest version, and the Android build fails.
 - **React** must be exactly the version React Native was built with, so it can differ from the web sites.
 - **App ID:** `com.ventoliving.resident`, for Android and iPhone. It can change until the first store release, and never after it.
-- **API address:** `EXPO_PUBLIC_API_URL`, with nothing after the host. It is built into the app. A release build refuses anything but `https`, and so does the app itself when it opens.
+- **API address:** `EXPO_PUBLIC_API_URL`, with nothing after the host. It is built into the app. A release build refuses anything but `https`, and anything after the host such as a path or a slash. So does the app itself when it opens.
 - **Permissions:** Android gives the app the internet and lets it see whether there is a connection. `app.config.ts` blocks the rest that libraries ask for. A development build also keeps two that only React Native's tools use: drawing over other apps, and the local network. After adding a library, look at the release build: `aapt2 dump permissions <apk>`.
 - **Backups** are off, because the session token is on the phone.
 - **Links** that start with `ventoliving://` open the app and nothing more: see `src/app/+native-intent.ts`. Any app or web page can send one, so a link must never skip sign-in.
